@@ -90,6 +90,8 @@ python servidor.py
 
 Depois, abra <http://localhost:8765>.
 
+Ao publicar uma atualização, troque o número de versão (`?v=…`) no `index.html`, no link do CSS, no import map e no `app.js`. Assim o navegador de quem já usou o site baixa os arquivos novos, em vez de usar cópias antigas.
+
 ## Estrutura
 
 ```

@@ -25,11 +25,27 @@
       try { if (localStorage.getItem('epifacil-sidebar') === 'recolhida') raiz.setAttribute('data-sidebar', 'recolhida'); } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/estilo.css?v=2026-11-29.1">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" defer></script>
-  <script type="module" src="js/app.js"></script>
+  <!-- Versão dos arquivos: troque a cada atualização para o navegador baixar tudo de novo
+       (inclusive os módulos importados dentro do app.js, pelo import map abaixo) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/app.js": "./js/app.js?v=2026-11-29.1",
+      "./js/dados.js": "./js/dados.js?v=2026-11-29.1",
+      "./js/textos.js": "./js/textos.js?v=2026-11-29.1",
+      "./js/navegacao.js": "./js/navegacao.js?v=2026-11-29.1",
+      "./js/historico.js": "./js/historico.js?v=2026-11-29.1",
+      "./js/referencias.js": "./js/referencias.js?v=2026-11-29.1",
+      "./js/dialogo.js": "./js/dialogo.js?v=2026-11-29.1",
+      "./js/oms.js": "./js/oms.js?v=2026-11-29.1"
+    }
+  }
+  </script>
+  <script type="module" src="js/app.js?v=2026-11-29.1"></script>
 </head>
 <body>
   <div class="layout">
