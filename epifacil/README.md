@@ -55,6 +55,19 @@ Outros detalhes de leitura:
 
 A ferramenta sugere o tipo de planilha sozinha, mas dá para trocar na tela de colunas.
 
+## Buscar no DATASUS (TabNet)
+
+O botão **Buscar no DATASUS (TabNet)** faz a tabulação direto no TabNet, sem exportar planilha:
+
+1. Escolha a tabela na lista (dengue, chikungunya, zika, leishmanioses, hepatites, meningite, sífilis, violência, intoxicação, óbitos gerais, infantis, maternos e fetais, internações do SIH e nascidos vivos) ou cole o endereço de qualquer página do TabNet.
+2. Confira linhas, colunas e conteúdo. Por padrão vêm "UF de residência", o ano e o conteúdo principal (casos prováveis, óbitos…).
+3. Marque os períodos. Os 10 anos anteriores vêm marcados; o ano corrente fica de fora porque os dados ainda estão incompletos.
+4. Clique em **Buscar dados**. A tabela entra como uma exportação do TabNet, com a fonte e o agravo já preenchidos na etapa 2.
+
+O TabNet reparte as conexões entre servidores e um deles às vezes não aceita a conexão. O intermediário tenta conectar por até 5 segundos e, se não conseguir, tenta de novo; depois espera até 2 minutos pela tabulação (10 anos de dengue por UF levam cerca de 25 segundos).
+
+O intermediário fica em `servidor.py` (rota `/api/tabnet`) e em `api/tabnet.js` (Vercel, com tempo máximo de 60 segundos por consulta).
+
 ## Buscar dados da OMS
 
 O botão **Buscar dados da OMS** traz indicadores do Global Health Observatory (hipertensão, diabetes, obesidade, mortalidade e mais de 3 mil outros) sem precisar baixar planilha:
@@ -106,8 +119,11 @@ epifacil/
 │   ├── textos.js       interpretações e textos do artigo
 │   ├── referencias.js  UFs, regiões, IDHM e preposições
 │   ├── oms.js          busca no Global Health Observatory (OMS)
+│   ├── tabnet.js       busca no TabNet do DATASUS
+│   ├── combo.js        caixa de busca com sugestões
 │   └── dialogo.js      popups (confirmar, renomear, avisos)
 ├── api/oms.js          intermediário da OMS na Vercel
+├── api/tabnet.js       intermediário do TabNet na Vercel
 ├── r/analises.R        funções estatísticas (só R base)
 └── exemplos/           planilha de exemplo com dados fictícios
 ```

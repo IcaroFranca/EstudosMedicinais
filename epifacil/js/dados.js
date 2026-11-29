@@ -393,7 +393,9 @@ export function interpretarTabela(tabela, opcoes = {}) {
   const colunasAno = cab.map((c, i) => (ehAno(String(c).trim().slice(-4)) && /^\D*(19|20)\d{2}$/.test(String(c).trim()) ? i : -1)).filter((i) => i >= 0);
   if (colunasAno.length >= 3) {
     const primeiraAno = colunasAno[0];
-    const categorias = cab.map((_, i) => i).filter((i) => i < primeiraAno && (cab[i] || i === 0));
+    // Colunas antes dos anos viram categorias, menos "Ignorado", "Em branco" e "Total"
+    const categorias = cab.map((_, i) => i).filter((i) => i < primeiraAno && (cab[i] || i === 0)
+      && (i === 0 || !/ign|branco|total/i.test(String(cab[i]))));
     const nomesCat = categorias.map((i) => cab[i] || 'Local');
     // Texto antes do ano no cabeçalho (ex.: "Homens 2015") vira uma coluna de grupo
     const prefixo = (i) => String(cab[i]).trim().slice(0, -4).trim();

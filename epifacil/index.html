@@ -25,7 +25,7 @@
       try { if (localStorage.getItem('epifacil-sidebar') === 'recolhida') raiz.setAttribute('data-sidebar', 'recolhida'); } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=2026-11-29.5">
+  <link rel="stylesheet" href="css/estilo.css?v=2026-11-29.8">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" defer></script>
@@ -34,19 +34,20 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=2026-11-29.5",
-      "./js/dados.js": "./js/dados.js?v=2026-11-29.5",
-      "./js/textos.js": "./js/textos.js?v=2026-11-29.5",
-      "./js/navegacao.js": "./js/navegacao.js?v=2026-11-29.5",
-      "./js/historico.js": "./js/historico.js?v=2026-11-29.5",
-      "./js/referencias.js": "./js/referencias.js?v=2026-11-29.5",
-      "./js/dialogo.js": "./js/dialogo.js?v=2026-11-29.5",
-      "./js/oms.js": "./js/oms.js?v=2026-11-29.5",
-      "./js/combo.js": "./js/combo.js?v=2026-11-29.5"
+      "./js/app.js": "./js/app.js?v=2026-11-29.8",
+      "./js/dados.js": "./js/dados.js?v=2026-11-29.8",
+      "./js/textos.js": "./js/textos.js?v=2026-11-29.8",
+      "./js/navegacao.js": "./js/navegacao.js?v=2026-11-29.8",
+      "./js/historico.js": "./js/historico.js?v=2026-11-29.8",
+      "./js/referencias.js": "./js/referencias.js?v=2026-11-29.8",
+      "./js/dialogo.js": "./js/dialogo.js?v=2026-11-29.8",
+      "./js/oms.js": "./js/oms.js?v=2026-11-29.8",
+      "./js/combo.js": "./js/combo.js?v=2026-11-29.8",
+      "./js/tabnet.js": "./js/tabnet.js?v=2026-11-29.8"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=2026-11-29.5"></script>
+  <script type="module" src="js/app.js?v=2026-11-29.8"></script>
 </head>
 <body>
   <div class="layout">
@@ -143,7 +144,33 @@
       </label>
       <div class="botoes">
         <button type="button" class="botao secundario" id="usar-exemplo">Usar planilha de exemplo (dados fictícios)</button>
+        <button type="button" class="botao secundario" id="abrir-tabnet" aria-expanded="false" aria-controls="painel-tabnet">Buscar no DATASUS (TabNet)</button>
         <button type="button" class="botao secundario" id="abrir-oms" aria-expanded="false" aria-controls="painel-oms">Buscar dados da OMS</button>
+      </div>
+
+      <div id="painel-tabnet" class="painel-oms oculto">
+        <h3>DATASUS (TabNet)</h3>
+        <p class="ajuda">Casos do SINAN, óbitos do SIM, internações do SIH e nascidos vivos do SINASC, direto do TabNet. Escolha uma tabela da lista ou cole o endereço de qualquer página do TabNet.</p>
+        <label>Tabela
+          <input type="text" id="tn-tabela" placeholder="Clique para ver a lista ou digite (ex.: dengue, óbitos infantis)" autocomplete="off">
+        </label>
+        <p id="tn-escolhida" class="oms-escolhido oculto"></p>
+        <div id="tn-campos" class="oculto">
+          <div class="grade-campos">
+            <label>Linhas (local)<select id="tn-linha"></select></label>
+            <label>Colunas (tempo)<select id="tn-coluna"></select></label>
+            <label>Conteúdo<select id="tn-incremento"></select></label>
+          </div>
+          <div class="tn-anos-topo">
+            <span class="rotulo-campo">Períodos</span>
+            <button type="button" class="link-acao" id="tn-anos-todos">marcar todos</button>
+            <button type="button" class="link-acao" id="tn-anos-10">últimos 10</button>
+            <button type="button" class="link-acao" id="tn-anos-nenhum">desmarcar</button>
+          </div>
+          <div id="tn-anos" class="tn-anos"></div>
+        </div>
+        <button type="button" class="botao principal" id="tn-buscar" disabled>Buscar dados</button>
+        <p id="tn-status" class="ajuda" role="status"></p>
       </div>
 
       <div id="painel-oms" class="painel-oms oculto">

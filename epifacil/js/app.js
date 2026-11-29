@@ -1,5 +1,5 @@
 import {
-  lerArquivo, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
+  lerArquivo, lerTextoCSV, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
   perfilColunas, sugerirModo, parearIC, registrosDeIndicador, traduzirRotulo,
   colunasDeCategoria, rotuladorColuna, registrosDeMicrodados, criarLeitorNumerico,
 } from './dados.js';
@@ -10,6 +10,7 @@ import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from '
 import { confirmar, pedirTexto, avisar } from './dialogo.js';
 import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
 import { criarCombo } from './combo.js';
+import { CATALOGO, FONTE_POR_SISTEMA, sistemaDaTabela, defDoEndereco, carregarFormulario, tabular } from './tabnet.js';
 
 iniciarNavegacao();
 atualizarNavegacao({ temDados: false, analisado: false });
@@ -140,6 +141,131 @@ function carregarAbas(abas, nome) {
     processarTabela();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Busca no DATASUS (TabNet)
+// ---------------------------------------------------------------------------
+const tn = { tabela: null, formulario: null };
+
+$('abrir-tabnet').addEventListener('click', () => {
+  const painel = $('painel-tabnet');
+  const abrir = painel.classList.contains('oculto');
+  painel.classList.toggle('oculto', !abrir);
+  $('abrir-tabnet').setAttribute('aria-expanded', String(abrir));
+  if (abrir) $('tn-tabela').focus();
+});
+
+// Lista de tabelas; aceita também o endereço de qualquer página do TabNet colado no campo
+criarCombo({
+  input: $('tn-tabela'),
+  vazio: 'Nenhuma tabela com esse nome. Você pode colar o endereço de uma página do TabNet.',
+  buscar: async (termo) => {
+    const def = defDoEndereco(termo);
+    if (def) return [{ id: def, rotulo: 'Usar o endereço colado', detalhe: def, dados: { def, nome: def, sistema: sistemaDaTabela(def) } }];
+    const t = semAcentoTexto(termo);
+    return CATALOGO
+      .filter((c) => !t || semAcentoTexto(`${c.nome} ${c.sistema}`).includes(t))
+      .map((c) => ({ id: c.def, rotulo: c.nome, detalhe: c.sistema, dados: c }));
+  },
+  aoEscolher: (item) => escolherTabelaTabnet(item.dados),
+});
+
+async function escolherTabelaTabnet(tabela) {
+  tn.tabela = tabela;
+  tn.formulario = null;
+  $('tn-tabela').value = '';
+  $('tn-escolhida').innerHTML = `Tabela: <strong>${escapar(tabela.nome)}</strong> <small>(${escapar(tabela.sistema || 'TabNet')})</small>`;
+  $('tn-escolhida').classList.remove('oculto');
+  $('tn-campos').classList.add('oculto');
+  $('tn-buscar').disabled = true;
+  $('tn-status').textContent = 'Carregando o formulário do TabNet… (o DATASUS às vezes demora alguns segundos)';
+  try {
+    const f = await carregarFormulario(tabela.def);
+    if (tn.tabela !== tabela) return; // escolheu outra no meio do caminho
+    tn.formulario = f;
+    if (tabela.nome === tabela.def) $('tn-escolhida').innerHTML = `Tabela: <strong>${escapar(f.titulo)}</strong>`;
+    const opcoesSelect = (lista) => lista.map((o) => `<option value="${escapar(o.valor)}">${escapar(o.rotulo)}</option>`).join('');
+    $('tn-linha').innerHTML = opcoesSelect(f.linha);
+    $('tn-coluna').innerHTML = opcoesSelect(f.coluna);
+    $('tn-incremento').innerHTML = opcoesSelect(f.incremento);
+    // Linha: UF (de residência, se houver); Coluna: o primeiro "Ano…"
+    const linhaUF = f.linha.find((o) => /^uf.*resid|unidade da federa.*resid/i.test(o.rotulo))
+      || f.linha.find((o) => /^(uf|unidade da federa)/i.test(o.rotulo));
+    if (linhaUF) $('tn-linha').value = linhaUF.valor;
+    const colunaAno = f.coluna.find((o) => /^ano/i.test(o.rotulo) && !/m[eê]s/i.test(o.rotulo)) || f.coluna.find((o) => /ano/i.test(o.rotulo));
+    if (colunaAno) $('tn-coluna').value = colunaAno.valor;
+    // Ano corrente vem desmarcado (dados ainda incompletos); marca os 10 anteriores
+    const anoAtual = String(new Date().getFullYear());
+    const inicio = f.arquivos[0]?.rotulo.includes(anoAtual) ? 1 : 0;
+    $('tn-anos').innerHTML = f.arquivos.map((a, i) => `<label class="tn-ano"><input type="checkbox" value="${escapar(a.valor)}" ${i >= inicio && i < inicio + 10 ? 'checked' : ''}>${escapar(a.rotulo)}</label>`).join('');
+    $('tn-campos').classList.remove('oculto');
+    $('tn-status').textContent = '';
+    atualizarBotaoTabnet();
+  } catch (e) {
+    $('tn-status').textContent = e.message;
+  }
+}
+
+// Remove colunas de anos que não foram pedidos (só quando a coluna do TabNet é de ano)
+function filtrarColunasDeAno(tabela, anos) {
+  if (!anos.size || !tabela.length) return tabela;
+  const cab = tabela[0];
+  const colunasAno = cab.map((c, i) => (/^(19|20)\d{2}$/.test(String(c).trim()) ? i : -1)).filter((i) => i >= 0);
+  if (colunasAno.length < 2) return tabela;
+  const manter = cab.map((c, i) => !colunasAno.includes(i) || anos.has(String(c).trim()));
+  return tabela.map((linha) => linha.filter((_, i) => manter[i]));
+}
+
+const anosMarcados = () => [...document.querySelectorAll('#tn-anos input:checked')].map((i) => i.value);
+function atualizarBotaoTabnet() {
+  $('tn-buscar').disabled = !(tn.formulario && anosMarcados().length);
+}
+$('tn-anos').addEventListener('change', atualizarBotaoTabnet);
+const marcarAnos = (quantos) => {
+  const caixas = [...document.querySelectorAll('#tn-anos input')];
+  const anoAtual = String(new Date().getFullYear());
+  const inicio = quantos !== Infinity && caixas[0]?.parentElement.textContent.includes(anoAtual) ? 1 : 0;
+  caixas.forEach((i, k) => { i.checked = k >= inicio && k < inicio + quantos; });
+  atualizarBotaoTabnet();
+};
+$('tn-anos-todos').addEventListener('click', () => marcarAnos(Infinity));
+$('tn-anos-10').addEventListener('click', () => marcarAnos(10));
+$('tn-anos-nenhum').addEventListener('click', () => marcarAnos(0));
+
+$('tn-buscar').addEventListener('click', async () => {
+  const botao = $('tn-buscar');
+  botao.disabled = true;
+  $('tn-status').textContent = 'Buscando no TabNet…';
+  try {
+    const csv = await tabular(tn.formulario, {
+      linha: $('tn-linha').value,
+      coluna: $('tn-coluna').value,
+      incremento: $('tn-incremento').value,
+      arquivos: anosMarcados(),
+    });
+    // Fica só com os anos marcados (o TabNet pode devolver anos parciais de outros arquivos)
+    const anosEscolhidos = new Set([...document.querySelectorAll('#tn-anos input:checked')]
+      .map((i) => (i.parentElement.textContent.match(/(19|20)\d{2}/) || [])[0]).filter(Boolean));
+    const tabela = filtrarColunasDeAno(lerTextoCSV(csv), anosEscolhidos);
+    if (tabela.length < 2) throw new Error('O TabNet devolveu uma tabela vazia para essa combinação.');
+    const nome = tn.tabela.nome === tn.tabela.def ? tn.formulario.titulo : tn.tabela.nome;
+    carregarAbas([{ nome: 'TabNet', tabela }], `TabNet – ${nome}`);
+    // Etapa 2 já preenchida com a fonte e o que foi estudado
+    const sistema = tn.tabela.sistema || sistemaDaTabela(tn.tabela.def);
+    if (FONTE_POR_SISTEMA[sistema]) { $('fonte').value = FONTE_POR_SISTEMA[sistema]; $('campo-fonte-outra').classList.add('oculto'); }
+    if (sistema === 'SIM') $('indicador').value = 'mortalidade';
+    if (sistema === 'SIH/SUS') $('indicador').value = 'internação';
+    if (sistema === 'SINAN' && !$('agravo').value) $('agravo').value = nome.replace(/\s*\(.*\)$/, '').toLowerCase();
+    const descricao = `${$('tn-incremento').selectedOptions[0]?.text || ''} por ${$('tn-linha').selectedOptions[0]?.text || ''}`;
+    $('resumo-dados').insertAdjacentHTML('beforeend', `<br><span class="ajuda">TabNet: ${escapar(nome)}, ${escapar(descricao.toLowerCase())}.</span>`);
+    $('tn-status').textContent = '';
+    $('etapa-estudo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('tn-status').textContent = e.message;
+  } finally {
+    atualizarBotaoTabnet();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Busca na OMS (Global Health Observatory)
