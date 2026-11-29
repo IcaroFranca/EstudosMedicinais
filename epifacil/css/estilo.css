@@ -137,6 +137,7 @@ main, .rodape { max-width: 980px; }
 .sidebar a.ativa { color: var(--primaria); font-weight: 600; }
 .sidebar-subitens a.ativa { border-left-color: var(--primaria); background: var(--primaria-clara); }
 .sidebar-etapas > li > a.ativa .marcador { border-color: var(--primaria); color: var(--primaria); }
+.sidebar-etapas > li > a.concluida .marcador { color: #fff; }
 .sidebar a.indisponivel { opacity: .45; pointer-events: none; }
 .sidebar li.oculto-nav { display: none; }
 

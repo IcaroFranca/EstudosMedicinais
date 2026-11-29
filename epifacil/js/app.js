@@ -4,6 +4,7 @@ import {
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
+import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
 
 iniciarNavegacao();
 atualizarNavegacao({ temDados: false, analisado: false });
@@ -159,6 +160,9 @@ function definirRegistros(registros, nomeArquivo = '') {
   }
   registros = consolidar(registros);
   estado.registros = registros;
+  estado.nomeArquivo = nomeArquivo;
+  estado.analiseAtualId = null; // dados novos = análise nova na lista
+  desenharListaAnalises();
 
   const locais = [...new Set(registros.map((r) => r.local))];
   const anos = registros.map((r) => r.ano);
@@ -344,6 +348,7 @@ async function analisar() {
     };
 
     estado.ultimo = { registros, multiplicador, paresCorrelacao, fazerTendencia, ctx };
+    guardarAnaliseAtual(ctx);
 
     mostrarAvisos(avisos);
     $('resultados').classList.remove('oculto');
@@ -864,6 +869,114 @@ function baixar(conteudo, nome, tipo) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// ---------------------------------------------------------------------------
+// Minhas análises
+// ---------------------------------------------------------------------------
+function lerOpcoes() {
+  return {
+    agravo: $('agravo').value,
+    indicador: $('indicador').value,
+    fonte: $('fonte').value,
+    fonteOutra: $('fonte-outra').value,
+    denominador: denominadorEscolhido(),
+    rotuloDenominador: $('rotulo-denominador').value,
+    multiplicador: $('multiplicador').value,
+    tendencia: $('fazer-tendencia').checked,
+    correlacao: $('fazer-correlacao').checked,
+    mapa: $('fazer-mapa').checked,
+  };
+}
+
+function aplicarOpcoes(o) {
+  $('agravo').value = o.agravo ?? '';
+  $('indicador').value = o.indicador ?? 'incidência';
+  $('fonte').value = o.fonte ?? $('fonte').options[0].value;
+  $('fonte-outra').value = o.fonteOutra ?? '';
+  $('campo-fonte-outra').classList.toggle('oculto', $('fonte').value !== 'outra');
+  const radio = document.querySelector(`input[name="denominador"][value="${o.denominador}"]`);
+  if (radio && !radio.closest('.oculto')) radio.checked = true;
+  $('rotulo-denominador').value = o.rotuloDenominador ?? '';
+  atualizarDenominador();
+  $('multiplicador').value = o.multiplicador ?? '100000';
+  $('fazer-tendencia').checked = o.tendencia !== false;
+  $('fazer-correlacao').checked = o.correlacao !== false;
+  $('fazer-mapa').checked = o.mapa !== false;
+}
+
+function guardarAnaliseAtual(ctx) {
+  const registros = estado.registros.map(({ ano, local, casos, populacao, idhm }) => {
+    const r = { ano, local, casos };
+    if (Number.isFinite(populacao)) r.populacao = populacao;
+    if (Number.isFinite(idhm)) r.idhm = idhm;
+    return r;
+  });
+  const nomePadrao = `${$('agravo').value.trim() || 'Análise'} (${ctx.anoInicio}–${ctx.anoFim})`;
+  const id = salvarAnalise({
+    id: estado.analiseAtualId,
+    nome: nomePadrao,
+    arquivo: estado.nomeArquivo || '',
+    locais: new Set(registros.map((r) => r.local)).size,
+    registros,
+    opcoes: lerOpcoes(),
+  });
+  estado.analiseAtualId = id;
+  estado.falhaAoSalvar = id === null;
+  desenharListaAnalises();
+}
+
+const ICONE_LAPIS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+
+function desenharListaAnalises() {
+  const el = $('lista-analises');
+  const lista = listarAnalises();
+  if (!lista.length) {
+    el.innerHTML = estado.falhaAoSalvar
+      ? '<p class="vazio">Este navegador não deixou salvar as análises.</p>'
+      : '<p class="vazio">Suas análises aparecem aqui depois de clicar em Analisar. Ficam salvas só neste navegador.</p>';
+    return;
+  }
+  el.innerHTML = lista.map((a) => {
+    const data = new Date(a.atualizadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return `<div class="item-analise${a.id === estado.analiseAtualId ? ' atual' : ''}" data-id="${a.id}">
+      <button type="button" class="abrir" title="Abrir esta análise"><strong>${escapar(a.nome)}</strong><span>${data} · ${a.locais} ${a.locais === 1 ? 'local' : 'locais'}</span></button>
+      <button type="button" class="acao renomear" aria-label="Renomear ${escapar(a.nome)}" title="Renomear">${ICONE_LAPIS}</button>
+      <button type="button" class="acao excluir" aria-label="Excluir ${escapar(a.nome)}" title="Excluir">${ICONE_LIXEIRA}</button>
+    </div>`;
+  }).join('');
+}
+
+$('lista-analises').addEventListener('click', (e) => {
+  const item = e.target.closest('.item-analise');
+  if (!item) return;
+  const analise = listarAnalises().find((a) => a.id === item.dataset.id);
+  if (!analise) return;
+  if (e.target.closest('.renomear')) {
+    const nome = prompt('Novo nome da análise:', analise.nome);
+    if (nome && nome.trim()) { renomearAnalise(analise.id, nome.trim()); desenharListaAnalises(); }
+  } else if (e.target.closest('.excluir')) {
+    if (confirm(`Excluir "${analise.nome}"? Isso não pode ser desfeito.`)) {
+      excluirAnalise(analise.id);
+      if (estado.analiseAtualId === analise.id) estado.analiseAtualId = null;
+      desenharListaAnalises();
+    }
+  } else if (e.target.closest('.abrir')) {
+    abrirAnaliseSalva(analise);
+  }
+});
+
+function abrirAnaliseSalva(analise) {
+  $('mapeamento').classList.add('oculto');
+  estado.ignorados = [];
+  definirRegistros(analise.registros.map((r) => ({ ...r })), analise.arquivo);
+  aplicarOpcoes(analise.opcoes || {});
+  estado.analiseAtualId = analise.id;
+  desenharListaAnalises();
+  analisar();
+}
+
+desenharListaAnalises();
 
 // ---------------------------------------------------------------------------
 // Tema claro/escuro
