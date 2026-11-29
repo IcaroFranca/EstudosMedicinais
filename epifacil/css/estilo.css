@@ -128,6 +128,11 @@ select:hover { border-color: var(--primaria); }
     padding: 4px;
     margin-top: 4px;
     box-shadow: 0 8px 24px rgba(16, 24, 40, .18);
+    /* Sempre abre para baixo, mesmo perto do fim da tela (o padrão vira para cima) */
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: none;
+    max-height: 280px;
+    overflow-y: auto;
   }
   option {
     font: inherit;
