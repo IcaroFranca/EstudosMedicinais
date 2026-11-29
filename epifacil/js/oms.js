@@ -52,8 +52,16 @@ async function chamar(caminho, parametros = {}) {
 // Indicadores
 // ---------------------------------------------------------------------------
 let indicadores = null;
+// Alguns nomes da OMS vêm com códigos de HTML ("&#8805;" no lugar de "≥")
+function decodificarHtml(texto) {
+  if (!/&[#a-z0-9]+;/i.test(texto)) return texto;
+  return new DOMParser().parseFromString(texto, 'text/html').documentElement.textContent;
+}
+
 export async function carregarIndicadores() {
-  if (!indicadores) indicadores = chamar('Indicator');
+  if (!indicadores) {
+    indicadores = chamar('Indicator').then((lista) => lista.map((i) => ({ ...i, IndicatorName: decodificarHtml(i.IndicatorName) })));
+  }
   return indicadores;
 }
 
@@ -73,24 +81,57 @@ const SINONIMOS = {
 };
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// Indicadores mais usados, com nome em português (aparecem antes de digitar)
+export const SUGESTOES = [
+  { codigo: 'NCD_HYP_PREVALENCE_A', nomePt: 'prevalência de hipertensão (30–79 anos, padronizada por idade)' },
+  { codigo: 'NCD_HYP_CONTROL_A', nomePt: 'hipertensão controlada (30–79 anos, padronizada por idade)' },
+  { codigo: 'NCD_HYP_TREATMENT_A', nomePt: 'tratamento da hipertensão (30–79 anos, padronizado por idade)' },
+  { codigo: 'NCD_DIABETES_PREVALENCE_AGESTD', nomePt: 'prevalência de diabetes (padronizada por idade)' },
+  { codigo: 'NCD_BMI_30A', nomePt: 'prevalência de obesidade em adultos (IMC ≥ 30, padronizada por idade)' },
+  { codigo: 'NCD_BMI_25A', nomePt: 'prevalência de sobrepeso em adultos (IMC ≥ 25, padronizada por idade)' },
+  { codigo: 'NCD_PAA', nomePt: 'atividade física insuficiente em adultos (padronizada por idade)' },
+  { codigo: 'M_Est_tob_curr_std', nomePt: 'prevalência de uso de tabaco (padronizada por idade)' },
+  { codigo: 'SA_0000001688', nomePt: 'consumo de álcool per capita (litros de álcool puro, 15 anos ou mais)' },
+  { codigo: 'WHOSIS_000001', nomePt: 'expectativa de vida ao nascer (anos)' },
+  { codigo: 'MDG_0000000001', nomePt: 'taxa de mortalidade infantil (por 1.000 nascidos vivos)' },
+  { codigo: 'MDG_0000000007', nomePt: 'mortalidade em menores de 5 anos (por 1.000 nascidos vivos)' },
+  { codigo: 'MDG_0000000026', nomePt: 'razão de mortalidade materna (por 100 mil nascidos vivos)' },
+  { codigo: 'MH_12', nomePt: 'taxa de suicídio (padronizada por idade, por 100 mil)' },
+  { codigo: 'RS_198', nomePt: 'taxa de mortalidade no trânsito (por 100 mil)' },
+  { codigo: 'MDG_0000000020', nomePt: 'incidência de tuberculose (por 100 mil por ano)' },
+];
+const NOME_PT = Object.fromEntries(SUGESTOES.map((s) => [s.codigo, s.nomePt]));
+
 export async function buscarIndicadores(termo) {
   const lista = await carregarIndicadores();
-  const palavras = semAcento(termo).split(/\s+/).filter((p) => p.length >= 2);
-  if (!palavras.length) return [];
+  const nomeIngles = Object.fromEntries(lista.map((i) => [i.IndicatorCode, i.IndicatorName]));
+  const palavras = semAcento(termo).split(/\s+/).filter((p) => p.length >= 1);
+  // Antes de digitar: os mais usados
+  if (!palavras.length) {
+    return SUGESTOES.filter((s) => nomeIngles[s.codigo]).map((s) => ({ codigo: s.codigo, nome: nomeIngles[s.codigo], nomePt: s.nomePt }));
+  }
   // Cada palavra vale pelo termo original ou pela tradução
   const alternativas = palavras.map((p) => [p, ...(SINONIMOS[p] ? [SINONIMOS[p]] : [])]);
   return lista
     .map((i) => {
       const nome = semAcento(i.IndicatorName);
       const codigo = semAcento(i.IndicatorCode);
-      if (!alternativas.every((alts) => alts.some((a) => nome.includes(a) || codigo.includes(a)))) return null;
-      // Nomes mais curtos e padronizados por idade primeiro
-      const pontos = nome.length + (nome.includes('age-standardized') ? -40 : 0) + (nome.includes('crude') ? 10 : 0);
-      return { codigo: i.IndicatorCode, nome: i.IndicatorName, pontos };
+      const pt = semAcento(NOME_PT[i.IndicatorCode] || '');
+      if (!alternativas.every((alts) => alts.some((a) => nome.includes(a) || codigo.includes(a) || pt.includes(a)))) return null;
+      // Os mais usados primeiro; depois nomes mais curtos e padronizados por idade
+      const pontos = nome.length + (nome.includes('age-standardized') ? -40 : 0) + (nome.includes('crude') ? 10 : 0) + (pt ? -200 : 0);
+      return { codigo: i.IndicatorCode, nome: i.IndicatorName, nomePt: NOME_PT[i.IndicatorCode], pontos };
     })
     .filter(Boolean)
     .sort((a, b) => a.pontos - b.pontos)
-    .slice(0, 30);
+    .slice(0, 40);
+}
+
+// Países e regiões que contêm o termo (sem acento); vazio = todos
+export async function buscarLocais(termo, jaEscolhidos = []) {
+  const todos = await carregarLocais();
+  const t = semAcento(termo);
+  return todos.filter((l) => !jaEscolhidos.includes(l.codigo) && (!t || semAcento(l.nome).includes(t)));
 }
 
 // ---------------------------------------------------------------------------

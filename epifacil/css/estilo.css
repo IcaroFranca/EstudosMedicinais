@@ -323,6 +323,20 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1480px; }
 .area-arquivo strong { font-weight: 600; font-size: .95rem; }
 .area-arquivo span { color: var(--texto-suave); font-size: .85rem; }
 
+/* Caixa de busca com sugestões */
+.combo { position: relative; display: flex; flex-direction: column; }
+.combo-lista {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 25;
+  max-height: 300px; overflow-y: auto; padding: 4px;
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio-grande); box-shadow: var(--sombra-flutuante);
+}
+.combo-lista[hidden] { display: none; }
+.combo-opcao { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: var(--raio); cursor: pointer; font-size: .88rem; font-weight: 400; color: var(--texto); }
+.combo-opcao small { font-size: .74rem; color: var(--texto-suave); font-family: var(--fonte-mono); }
+.combo-opcao:hover, .combo-opcao.ativo { background: var(--primaria-clara); }
+.combo-opcao mark { background: none; color: var(--destaque); font-weight: 600; }
+.combo-aviso { margin: 0; padding: 8px 10px; font-size: .85rem; color: var(--texto-suave); }
+
 /* Busca na OMS */
 .painel-oms { margin-top: 14px; padding: 16px; border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--superficie); display: flex; flex-direction: column; gap: 10px; }
 .painel-oms h3 { margin: 0; }

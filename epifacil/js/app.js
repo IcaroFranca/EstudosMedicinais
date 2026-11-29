@@ -8,7 +8,8 @@ import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
 import { confirmar, pedirTexto, avisar } from './dialogo.js';
-import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarDados } from './oms.js';
+import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
+import { criarCombo } from './combo.js';
 
 iniciarNavegacao();
 atualizarNavegacao({ temDados: false, analisado: false });
@@ -163,51 +164,36 @@ $('abrir-oms').addEventListener('click', async () => {
   }
 });
 
-let esperaBusca = null;
-$('oms-busca').addEventListener('input', () => {
-  clearTimeout(esperaBusca);
-  esperaBusca = setTimeout(async () => {
-    const termo = $('oms-busca').value.trim();
-    if (termo.length < 2) { $('oms-indicadores').innerHTML = ''; return; }
-    try {
-      const achados = await buscarIndicadores(termo);
-      $('oms-indicadores').innerHTML = achados.length
-        ? achados.map((i) => `<button type="button" role="option" data-codigo="${escapar(i.codigo)}" data-nome="${escapar(i.nome)}">${escapar(i.nome)}<small>${escapar(i.codigo)}</small></button>`).join('')
-        : '<p class="ajuda">Nenhum indicador encontrado. Tente outra palavra, em português ou inglês.</p>';
-    } catch (e) {
-      $('oms-status').textContent = e.message;
-    }
-  }, 250);
+// Indicador: lista dos mais usados ao clicar; filtra a cada letra
+criarCombo({
+  input: $('oms-busca'),
+  vazio: 'Nenhum indicador encontrado. Tente outra palavra, em português ou inglês.',
+  buscar: async (termo) => (await buscarIndicadores(termo)).map((i) => ({
+    id: i.codigo, rotulo: i.nomePt ? `${i.nomePt.charAt(0).toUpperCase()}${i.nomePt.slice(1)}` : i.nome,
+    detalhe: i.nomePt ? `${i.nome} · ${i.codigo}` : i.codigo, dados: i,
+  })),
+  aoEscolher: (item) => {
+    oms.indicador = item.dados;
+    $('oms-escolhido').innerHTML = `Indicador: <strong>${escapar(item.rotulo)}</strong>`;
+    $('oms-escolhido').classList.remove('oculto');
+    $('oms-busca').value = '';
+    atualizarBotaoOms();
+    $('oms-local-busca').focus();
+  },
 });
 
-$('oms-indicadores').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-codigo]');
-  if (!b) return;
-  oms.indicador = { codigo: b.dataset.codigo, nome: b.dataset.nome };
-  $('oms-escolhido').innerHTML = `Indicador: <strong>${escapar(oms.indicador.nome)}</strong>`;
-  $('oms-escolhido').classList.remove('oculto');
-  $('oms-indicadores').innerHTML = '';
-  $('oms-busca').value = '';
-  atualizarBotaoOms();
-  $('oms-local-busca').focus();
-});
-
-$('oms-local-busca').addEventListener('input', async () => {
-  const termo = semAcentoTexto($('oms-local-busca').value.trim());
-  if (termo.length < 2) { $('oms-locais-sugestoes').innerHTML = ''; return; }
-  const todos = await carregarLocais();
-  const achados = todos.filter((l) => semAcentoTexto(l.nome).includes(termo) && !oms.locais.some((x) => x.codigo === l.codigo)).slice(0, 8);
-  $('oms-locais-sugestoes').innerHTML = achados.map((l) => `<button type="button" role="option" data-codigo="${escapar(l.codigo)}">${escapar(l.nome)}</button>`).join('');
-});
-
-$('oms-locais-sugestoes').addEventListener('click', async (e) => {
-  const b = e.target.closest('button[data-codigo]');
-  if (!b) return;
-  const local = (await carregarLocais()).find((l) => l.codigo === b.dataset.codigo);
-  if (local) oms.locais.push(local);
-  $('oms-locais-sugestoes').innerHTML = '';
-  $('oms-local-busca').value = '';
-  desenharLocaisOms();
+// Países e regiões: lista completa ao clicar; filtra a cada letra
+criarCombo({
+  input: $('oms-local-busca'),
+  vazio: 'Nenhum país ou região com esse nome.',
+  buscar: async (termo) => (await buscarLocais(termo, oms.locais.map((l) => l.codigo))).map((l) => ({
+    id: l.codigo, rotulo: l.nome, detalhe: l.tipo === 'COUNTRY' ? '' : 'Região', dados: l,
+  })),
+  aoEscolher: (item) => {
+    oms.locais.push(item.dados);
+    $('oms-local-busca').value = '';
+    desenharLocaisOms();
+  },
 });
 
 $('oms-locais').addEventListener('click', (e) => {
@@ -243,13 +229,14 @@ $('oms-buscar').addEventListener('click', async () => {
     // Vai direto para o modo de valores prontos
     document.querySelector('input[name="modo-dados"][value="indicador"]').checked = true;
     atualizarModoMapeamento();
-    $('nome-indicador').value = oms.indicador.nome;
+    const nomeTexto = oms.indicador.nomePt || oms.indicador.nome;
+    $('nome-indicador').value = nomeTexto;
     $('aplicar-colunas').click();
-    $('nome-indicador').value = oms.indicador.nome;
+    $('nome-indicador').value = nomeTexto;
     $('fonte').value = 'Organização Mundial da Saúde (OMS)';
     $('campo-fonte-outra').classList.add('oculto');
     $('resumo-dados').insertAdjacentHTML('beforeend',
-      `<br><span class="ajuda">Dados da OMS (${escapar(oms.indicador.codigo)}), ${total.toLocaleString('pt-BR')} linhas. O nome do indicador está em inglês: troque por um nome em português na etapa 2 para o texto do artigo. <button type="button" class="link-acao" id="revisar-colunas">Revisar colunas</button>.</span>`);
+      `<br><span class="ajuda">Dados da OMS (${escapar(oms.indicador.codigo)}), ${total.toLocaleString('pt-BR')} linhas. ${oms.indicador.nomePt ? 'O nome em português já foi preenchido na etapa 2.' : 'O nome do indicador está em inglês: troque por um nome em português na etapa 2 para o texto do artigo.'} <button type="button" class="link-acao" id="revisar-colunas">Revisar colunas</button>.</span>`);
     $('oms-status').textContent = '';
     $('etapa-estudo').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
