@@ -124,7 +124,29 @@
         <strong>Clique para escolher o arquivo</strong>
         <span>ou arraste e solte aqui (CSV, XLSX)</span>
       </label>
-      <button type="button" class="botao secundario" id="usar-exemplo">Usar planilha de exemplo (dados fictícios)</button>
+      <div class="botoes">
+        <button type="button" class="botao secundario" id="usar-exemplo">Usar planilha de exemplo (dados fictícios)</button>
+        <button type="button" class="botao secundario" id="abrir-oms" aria-expanded="false" aria-controls="painel-oms">Buscar dados da OMS</button>
+      </div>
+
+      <div id="painel-oms" class="painel-oms oculto">
+        <h3>Dados da Organização Mundial da Saúde</h3>
+        <p class="ajuda">Indicadores do Global Health Observatory, como prevalência de hipertensão, diabetes, obesidade e mortalidade. Os nomes estão em inglês, mas dá para buscar em português.</p>
+        <label>Indicador
+          <input type="text" id="oms-busca" placeholder="ex.: hipertensão, diabetes, obesidade" autocomplete="off">
+        </label>
+        <div id="oms-indicadores" class="lista-opcoes" role="listbox" aria-label="Indicadores encontrados"></div>
+        <p id="oms-escolhido" class="oms-escolhido oculto"></p>
+
+        <label>Países e regiões
+          <input type="text" id="oms-local-busca" placeholder="ex.: Brasil, Argentina, Mundo" autocomplete="off">
+        </label>
+        <div id="oms-locais-sugestoes" class="lista-opcoes" role="listbox" aria-label="Países encontrados"></div>
+        <div id="oms-locais" class="chips-escolhidos"></div>
+
+        <button type="button" class="botao principal" id="oms-buscar" disabled>Buscar dados</button>
+        <p id="oms-status" class="ajuda" role="status"></p>
+      </div>
 
       <div id="opcoes-leitura" class="opcoes-leitura oculto">
         <label id="campo-aba">Aba da planilha<select id="aba"></select></label>

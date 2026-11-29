@@ -62,14 +62,59 @@ const GRUPOS_FIXOS = {
   masculino: 'no sexo masculino', feminino: 'no sexo feminino',
   'ambos os sexos': 'em ambos os sexos', total: 'no total', mundo: 'no mundo', brasil: 'no Brasil',
 };
+// Países mais citados com o artigo certo ("na Argentina", "nos Estados Unidos"); os demais ficam com "em"
+const PREPOSICAO_PAIS = {
+  brasil: 'no', argentina: 'na', chile: 'no', uruguai: 'no', paraguai: 'no', bolivia: 'na', peru: 'no', colombia: 'na',
+  venezuela: 'na', equador: 'no', mexico: 'no', 'estados unidos': 'nos', canada: 'no', espanha: 'na', franca: 'na',
+  italia: 'na', alemanha: 'na', 'reino unido': 'no', china: 'na', india: 'na', japao: 'no', russia: 'na',
+  'africa do sul': 'na', inglaterra: 'na', suica: 'na', suecia: 'na', noruega: 'na', holanda: 'na', 'paises baixos': 'nos',
+  australia: 'na', 'nova zelandia': 'na', coreia: 'na', 'coreia do sul': 'na', nigeria: 'na', etiopia: 'na', egito: 'no',
+  'arabia saudita': 'na', indonesia: 'na', filipinas: 'nas', tailandia: 'na', vietna: 'no', ira: 'no', iraque: 'no',
+  turquia: 'na', grecia: 'na', polonia: 'na', ucrania: 'na', belgica: 'na', austria: 'na', irlanda: 'na', dinamarca: 'na',
+  finlandia: 'na', hungria: 'na', romenia: 'na', 'republica dominicana': 'na', guatemala: 'na', nicaragua: 'na',
+  'costa rica': 'na', jamaica: 'na', guiana: 'na', 'guiana francesa': 'na',
+};
+const semAcentoMin = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Nomes de todos os pa\u00edses em portugu\u00eas (o navegador sabe), para reconhecer "Portugal", "Angola"\u2026
+const NOMES_PAISES = (() => {
+  const nomes = new Set();
+  try {
+    const dn = new Intl.DisplayNames(['pt-BR'], { type: 'region' });
+    const letras = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (const a of letras) for (const b of letras) {
+      const nome = dn.of(a + b);
+      if (nome && nome !== a + b) nomes.add(semAcentoMin(nome));
+    }
+  } catch { /* navegador sem suporte: fica s\u00f3 a lista fixa */ }
+  return nomes;
+})();
+const ehPais = (nome) => !!PREPOSICAO_PAIS[semAcentoMin(nome)] || NOMES_PAISES.has(semAcentoMin(nome));
+
+function emLugar(nome) {
+  const chave = semAcentoMin(nome);
+  if (chave === 'mundo') return 'no mundo';
+  if (/\(oms\)$/.test(chave)) return `na região ${nome.replace(/\s*\(OMS\)$/, '')} da OMS`;
+  return `${PREPOSICAO_PAIS[chave] || 'em'} ${nome}`;
+}
+
 function emSerie(m) {
   if (m.id?.nivel === 'uf') return `${preposicaoUF(m.id.sigla)} ${m.local}`;
   if (m.id?.nivel === 'regiao') return `na região ${m.local}`;
   if (m.id?.nivel === 'brasil') return 'no Brasil';
-  const chave = String(m.local).toLowerCase();
+  const local = String(m.local);
+  const chave = local.toLowerCase();
   if (GRUPOS_FIXOS[chave]) return GRUPOS_FIXOS[chave];
-  if (/^\d+[–-]\d+ anos$|anos ou mais$/.test(m.local)) return `na faixa de ${m.local}`;
-  return `no grupo ${m.local}`;
+  if (/^\d+[–-]\d+ anos$|anos ou mais$/.test(local)) return `na faixa de ${local}`;
+  // Série combinada ("Argentina · Homens"): "na Argentina, entre os homens"
+  const partes = local.split(' · ');
+  if (partes.length > 1) {
+    const [lugar, ...grupos] = partes;
+    const comoGrupo = (g) => GRUPOS_FIXOS[g.toLowerCase()] || `no grupo ${g}`;
+    return `${emLugar(lugar)}, ${grupos.map(comoGrupo).join(', ')}`;
+  }
+  if (ehPais(local) || semAcentoMin(local) === 'mundo' || /\(OMS\)$/.test(local)) return emLugar(local);
+  return `no grupo ${local}`;
 }
 
 // ---------------------------------------------------------------------------

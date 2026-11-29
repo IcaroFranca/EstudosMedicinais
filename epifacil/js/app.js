@@ -8,6 +8,7 @@ import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
 import { confirmar, pedirTexto, avisar } from './dialogo.js';
+import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarDados } from './oms.js';
 
 iniciarNavegacao();
 atualizarNavegacao({ temDados: false, analisado: false });
@@ -114,9 +115,19 @@ $('usar-exemplo').addEventListener('click', async () => {
 async function abrirArquivo(arquivo) {
   try {
     const { abas } = await lerArquivo(arquivo);
+    carregarAbas(abas, arquivo.name);
+  } catch (e) {
+    console.error(e);
+    mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${escapar(e.message || '')}`);
+  }
+}
+
+// Usado tanto por arquivos quanto pelos dados baixados da OMS
+function carregarAbas(abas, nome) {
+  {
     if (!abas.length) throw new Error('A planilha está vazia.');
     estado.arquivo = { abas };
-    estado.nomeArquivo = arquivo.name;
+    estado.nomeArquivo = nome;
     // Aba com mais linhas é a sugestão inicial
     const maior = abas.reduce((m, a, i) => (a.tabela.length > abas[m].tabela.length ? i : m), 0);
     $('aba').innerHTML = abas.map((a, i) => `<option value="${i}">${escapar(a.nome)} (${a.tabela.length} linhas)</option>`).join('');
@@ -126,11 +137,127 @@ async function abrirArquivo(arquivo) {
     prepararLinhasCabecalho(null);
     $('opcoes-leitura').classList.remove('oculto');
     processarTabela();
-  } catch (e) {
-    console.error(e);
-    mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${escapar(e.message || '')}`);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Busca na OMS (Global Health Observatory)
+// ---------------------------------------------------------------------------
+const oms = { indicador: null, locais: [] };
+
+$('abrir-oms').addEventListener('click', async () => {
+  const painel = $('painel-oms');
+  const abrir = painel.classList.contains('oculto');
+  painel.classList.toggle('oculto', !abrir);
+  $('abrir-oms').setAttribute('aria-expanded', String(abrir));
+  if (!abrir) return;
+  $('oms-busca').focus();
+  try {
+    $('oms-status').textContent = 'Carregando a lista de indicadores da OMS…';
+    const [, todos] = await Promise.all([carregarIndicadores(), carregarLocais()]);
+    if (!oms.locais.length) { const br = todos.find((l) => l.codigo === 'BRA'); if (br) oms.locais.push(br); }
+    desenharLocaisOms();
+    $('oms-status').textContent = '';
+  } catch (e) {
+    $('oms-status').textContent = e.message;
+  }
+});
+
+let esperaBusca = null;
+$('oms-busca').addEventListener('input', () => {
+  clearTimeout(esperaBusca);
+  esperaBusca = setTimeout(async () => {
+    const termo = $('oms-busca').value.trim();
+    if (termo.length < 2) { $('oms-indicadores').innerHTML = ''; return; }
+    try {
+      const achados = await buscarIndicadores(termo);
+      $('oms-indicadores').innerHTML = achados.length
+        ? achados.map((i) => `<button type="button" role="option" data-codigo="${escapar(i.codigo)}" data-nome="${escapar(i.nome)}">${escapar(i.nome)}<small>${escapar(i.codigo)}</small></button>`).join('')
+        : '<p class="ajuda">Nenhum indicador encontrado. Tente outra palavra, em português ou inglês.</p>';
+    } catch (e) {
+      $('oms-status').textContent = e.message;
+    }
+  }, 250);
+});
+
+$('oms-indicadores').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-codigo]');
+  if (!b) return;
+  oms.indicador = { codigo: b.dataset.codigo, nome: b.dataset.nome };
+  $('oms-escolhido').innerHTML = `Indicador: <strong>${escapar(oms.indicador.nome)}</strong>`;
+  $('oms-escolhido').classList.remove('oculto');
+  $('oms-indicadores').innerHTML = '';
+  $('oms-busca').value = '';
+  atualizarBotaoOms();
+  $('oms-local-busca').focus();
+});
+
+$('oms-local-busca').addEventListener('input', async () => {
+  const termo = semAcentoTexto($('oms-local-busca').value.trim());
+  if (termo.length < 2) { $('oms-locais-sugestoes').innerHTML = ''; return; }
+  const todos = await carregarLocais();
+  const achados = todos.filter((l) => semAcentoTexto(l.nome).includes(termo) && !oms.locais.some((x) => x.codigo === l.codigo)).slice(0, 8);
+  $('oms-locais-sugestoes').innerHTML = achados.map((l) => `<button type="button" role="option" data-codigo="${escapar(l.codigo)}">${escapar(l.nome)}</button>`).join('');
+});
+
+$('oms-locais-sugestoes').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-codigo]');
+  if (!b) return;
+  const local = (await carregarLocais()).find((l) => l.codigo === b.dataset.codigo);
+  if (local) oms.locais.push(local);
+  $('oms-locais-sugestoes').innerHTML = '';
+  $('oms-local-busca').value = '';
+  desenharLocaisOms();
+});
+
+$('oms-locais').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-remover]');
+  if (!b) return;
+  oms.locais = oms.locais.filter((l) => l.codigo !== b.dataset.remover);
+  desenharLocaisOms();
+});
+
+function desenharLocaisOms() {
+  $('oms-locais').innerHTML = oms.locais.map((l) => `<span class="chip-escolhido">${escapar(l.nome)}<button type="button" data-remover="${escapar(l.codigo)}" aria-label="Tirar ${escapar(l.nome)}">×</button></span>`).join('');
+  atualizarBotaoOms();
+}
+function atualizarBotaoOms() {
+  $('oms-buscar').disabled = !(oms.indicador && oms.locais.length);
+}
+
+$('oms-buscar').addEventListener('click', async () => {
+  const botao = $('oms-buscar');
+  botao.disabled = true;
+  $('oms-status').textContent = 'Buscando os dados na OMS…';
+  try {
+    const { tabela, total } = await buscarDados(oms.indicador.codigo, oms.locais);
+    if (!total) {
+      $('oms-status').textContent = 'A OMS não tem dados desse indicador para os locais escolhidos.';
+      return;
+    }
+    // Indicadores em porcentagem: a coluna de valor leva "(%)" para a unidade sair certa no texto
+    if (/\(%\)|prevalence|coverage|proportion|percent/i.test(oms.indicador.nome)) {
+      tabela[0] = tabela[0].map((c) => (c.startsWith('Valor') ? c.replace('Valor', 'Valor (%)') : c));
+    }
+    carregarAbas([{ nome: 'OMS', tabela }], `OMS – ${oms.indicador.codigo}`);
+    // Vai direto para o modo de valores prontos
+    document.querySelector('input[name="modo-dados"][value="indicador"]').checked = true;
+    atualizarModoMapeamento();
+    $('nome-indicador').value = oms.indicador.nome;
+    $('aplicar-colunas').click();
+    $('nome-indicador').value = oms.indicador.nome;
+    $('fonte').value = 'Organização Mundial da Saúde (OMS)';
+    $('campo-fonte-outra').classList.add('oculto');
+    $('resumo-dados').insertAdjacentHTML('beforeend',
+      `<br><span class="ajuda">Dados da OMS (${escapar(oms.indicador.codigo)}), ${total.toLocaleString('pt-BR')} linhas. O nome do indicador está em inglês: troque por um nome em português na etapa 2 para o texto do artigo. <button type="button" class="link-acao" id="revisar-colunas">Revisar colunas</button>.</span>`);
+    $('oms-status').textContent = '';
+    $('etapa-estudo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('oms-status').textContent = e.message;
+  } finally {
+    atualizarBotaoOms();
+  }
+});
 
 const tabelaAtual = () => estado.arquivo.abas[Number($('aba').value)].tabela;
 
@@ -656,7 +783,9 @@ async function analisar() {
       ultimo: lista.reduce((a, b) => (b.ano > a.ano ? b : a)),
     }));
     // Brasil total não entra na comparação entre locais
-    const mediasComparaveis = medias.length > 1 ? medias.filter((m) => m.id?.nivel !== 'brasil') : medias;
+    // "Brasil (total)" só sai da comparação quando as outras séries são estados ou regiões do próprio Brasil
+    const temSubdivisoes = medias.some((m) => m.id?.nivel === 'uf' || m.id?.nivel === 'regiao');
+    const mediasComparaveis = medias.length > 1 && temSubdivisoes ? medias.filter((m) => m.id?.nivel !== 'brasil') : medias;
 
     // Correlação com IDHM: coluna da planilha ou IDHM 2010 embutido (só UFs)
     let paresCorrelacao = [];

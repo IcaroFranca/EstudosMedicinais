@@ -55,6 +55,19 @@ Outros detalhes de leitura:
 
 A ferramenta sugere o tipo de planilha sozinha, mas dá para trocar na tela de colunas.
 
+## Buscar dados da OMS
+
+O botão **Buscar dados da OMS** traz indicadores do Global Health Observatory (hipertensão, diabetes, obesidade, mortalidade e mais de 3 mil outros) sem precisar baixar planilha:
+
+1. Busque o indicador. Os nomes estão em inglês, mas a busca entende termos em português ("hipertensão", "obesidade", "mortalidade infantil").
+2. Escolha países e regiões. Os nomes aparecem em português; dá para incluir "Mundo" e as regiões da OMS.
+3. Clique em **Buscar dados**. Os dados entram no modo de valores prontos, com intervalo de incerteza e grupos (sexo, faixa etária) quando existirem.
+
+A API da OMS não permite chamadas direto do navegador. Por isso as buscas passam por um intermediário que só acessa a API da OMS:
+
+- no computador: a rota `/api/oms` do `servidor.py`;
+- na Vercel: a função `api/oms.js` (publicada junto com o site, sem configuração extra).
+
 Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE), as 5 regiões e "Brasil". Para municípios, inclua uma coluna de população.
 
 ## Fontes de dados
