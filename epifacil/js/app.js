@@ -395,7 +395,7 @@ function textoNivel(registros) {
 // ---------------------------------------------------------------------------
 // Desenho dos resultados
 // ---------------------------------------------------------------------------
-const CORES = ['#0f6e6e', '#d1495b', '#edae49', '#00798c', '#30638e', '#8d6a9f', '#6a994e', '#bc4749', '#3d405b', '#e07a5f'];
+const CORES = ['#6469f2', '#d1495b', '#edae49', '#00798c', '#30638e', '#8d6a9f', '#6a994e', '#bc4749', '#3d405b', '#e07a5f'];
 const graficos = {};
 
 // Paleta de 27 cores: matizes espaçados pelo ângulo de ouro (~137,5°), alternando saturação e
@@ -425,7 +425,7 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
 
   graficos.taxas?.destroy();
   Chart.defaults.color = corDoTexto();
-  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.font.family = 'Geist, system-ui, sans-serif';
   graficos.taxas = criarGrafico('grafico-taxas', {
     type: 'line',
     data: {
@@ -471,7 +471,7 @@ function criarGrafico(idCanvas, config) {
 
 // PNG para artigo: fundo branco, texto escuro (mesmo no tema escuro) e 3x a resolução.
 const PNG_ESCALA = 3;
-const TEXTO_PNG = '#1c2430';
+const TEXTO_PNG = '#0a1830';
 
 async function exportarGraficoPNG(grafico, nomeArquivo, largura = 1000, altura = 600) {
   if (!grafico) return;
@@ -794,7 +794,7 @@ async function desenharMapa(medias, multiplicador, rotulo, avisos) {
       // Sigla branca sobre estados com cor escura, escura sobre os claros
       .style('fill', (f) => {
         const m = valores.get(f.properties.codarea);
-        return m && d3.hsl(escala(m.taxa)).l < 0.45 ? '#ffffff' : '#1c2430';
+        return m && d3.hsl(escala(m.taxa)).l < 0.45 ? '#ffffff' : '#0a1830';
       })
       .text((f) => valores.get(f.properties.codarea)?.id?.sigla || '');
   }
@@ -877,7 +877,7 @@ function svgDoMapaParaArquivo() {
   svg.setAttribute('width', largura);
   svg.setAttribute('height', altura);
   const estilo = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  estilo.textContent = `.uf{stroke:#ffffff;stroke-width:.8} text{fill:${TEXTO_PNG};font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px}`;
+  estilo.textContent = `.uf{stroke:#ffffff;stroke-width:.8} text{fill:${TEXTO_PNG};font-family:Geist,Arial,Helvetica,sans-serif;font-size:11px}`;
   const fundo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   fundo.setAttribute('width', largura);
   fundo.setAttribute('height', altura);
@@ -1127,7 +1127,8 @@ function temaEfetivo() {
 
 function aplicarTema() {
   document.documentElement.setAttribute('data-tema-efetivo', temaEfetivo());
-  $('botao-tema').setAttribute('aria-label', temaEfetivo() === 'dark' ? 'Mudar para o modo claro' : 'Mudar para o modo escuro');
+  const escolhido = document.documentElement.getAttribute('data-theme') || 'system';
+  document.querySelectorAll('.seletor-tema button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.tema === escolhido)));
   // Os gráficos guardam as cores do momento em que foram desenhados; atualiza eixos e legendas.
   const cor = corDoTexto();
   Chart.defaults.color = cor;
@@ -1143,11 +1144,18 @@ function aplicarTema() {
   }
 }
 
-$('botao-tema').addEventListener('click', () => {
-  const novo = temaEfetivo() === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', novo);
-  try { localStorage.setItem('epifacil-tema', novo); } catch { /* sem armazenamento: vale só nesta visita */ }
-  aplicarTema();
+// Seletor de tema: claro, escuro ou seguir o sistema
+document.querySelectorAll('.seletor-tema button').forEach((botao) => {
+  botao.addEventListener('click', () => {
+    const tema = botao.dataset.tema;
+    try {
+      if (tema === 'system') localStorage.removeItem('epifacil-tema');
+      else localStorage.setItem('epifacil-tema', tema);
+    } catch { /* sem armazenamento: vale só nesta visita */ }
+    if (tema === 'system') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', tema);
+    aplicarTema();
+  });
 });
 // Sem escolha manual, acompanha o tema do sistema
 consultaEscuro.addEventListener('change', aplicarTema);

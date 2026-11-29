@@ -18,7 +18,10 @@ Outros recursos:
 - **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
 - **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
 - Gráficos e mapa para baixar em PNG de alta resolução, com fundo branco.
-- Modo claro e escuro.
+- Tema claro, escuro ou seguindo o sistema.
+- Sidebar retrátil, colada na borda esquerda, com a escolha lembrada.
+
+O visual segue o padrão do Portal de Chamados da Flexibase: fontes Geist e Geist Mono, cinzas neutros, cor principal roxo-azulada (#6469F2), rótulos em mono e cantos de 6 px.
 
 Os cálculos rodam em **R dentro do navegador** ([webR](https://docs.r-wasm.org/webr/)). Os dados não saem do computador: a ferramenta só consulta o IBGE informando anos e locais.
 

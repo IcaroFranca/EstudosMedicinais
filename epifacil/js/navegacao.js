@@ -34,6 +34,26 @@ export function iniciarNavegacao() {
   celular.addEventListener('change', ajustarTela);
   ajustarTela();
 
+  // Recolher/expandir a sidebar no computador (fica lembrado)
+  const raiz = document.documentElement;
+  const recolher = $('botao-recolher');
+  const atualizarRecolher = () => {
+    const recolhida = raiz.getAttribute('data-sidebar') === 'recolhida';
+    recolher.setAttribute('aria-expanded', String(!recolhida));
+    recolher.setAttribute('aria-label', recolhida ? 'Expandir a barra lateral' : 'Recolher a barra lateral');
+    recolher.title = recolhida ? 'Expandir' : 'Recolher';
+  };
+  recolher.addEventListener('click', () => {
+    const recolher_ = raiz.getAttribute('data-sidebar') !== 'recolhida';
+    if (recolher_) raiz.setAttribute('data-sidebar', 'recolhida');
+    else raiz.removeAttribute('data-sidebar');
+    try { localStorage.setItem('epifacil-sidebar', recolher_ ? 'recolhida' : 'aberta'); } catch { /* sem armazenamento */ }
+    atualizarRecolher();
+    // Gráficos se ajustam à nova largura depois da transição
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+  });
+  atualizarRecolher();
+
   // Seção ativa: a primeira seção (na ordem da página) que está na faixa superior da tela
   observador = new IntersectionObserver((entradas) => {
     for (const e of entradas) visiveis.set(e.target.id, e.isIntersecting);
