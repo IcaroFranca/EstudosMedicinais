@@ -322,6 +322,8 @@ tr.clicavel:hover td, tr.selecionado td { background: var(--primaria-clara); }
 
 .grafico { position: relative; height: 360px; }
 .grafico.pequeno { height: 320px; }
+/* Tabela de tendência com rolagem própria, para o gráfico logo abaixo ficar à vista */
+.tabela-tendencia { max-height: 320px; overflow-y: auto; border: 1px solid var(--borda); border-radius: 8px; }
 .explicacao { margin-top: 12px; padding: 12px 16px; border-left: 4px solid var(--primaria); background: var(--primaria-clara); border-radius: 0 8px 8px 0; }
 .explicacao:empty { display: none; }
 

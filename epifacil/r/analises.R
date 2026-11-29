@@ -27,10 +27,12 @@ prais_winsten <- function(ano, taxa, max_iter = 100, tol = 1e-8) {
   }
   # Taxas iguais a zero não têm log; soma-se um valor mínimo e o fato é avisado.
   ajuste_zero <- FALSE
+  deslocamento <- 0
   if (any(taxa <= 0)) {
     ajuste_zero <- TRUE
     menor_positivo <- if (any(taxa > 0)) min(taxa[taxa > 0]) else 1
-    taxa <- taxa + menor_positivo / 2
+    deslocamento <- menor_positivo / 2
+    taxa <- taxa + deslocamento
   }
   y <- log10(taxa)
   X <- cbind(1, ano)
@@ -81,7 +83,9 @@ prais_winsten <- function(ano, taxa, max_iter = 100, tol = 1e-8) {
     n = n,
     ano_inicio = min(ano),
     ano_fim = max(ano),
+    b0 = unname(b[1]),
     b1 = unname(b[2]),
+    deslocamento = deslocamento,
     ep_b1 = unname(ep[2]),
     rho = rho,
     durbin_watson = dw,

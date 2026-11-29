@@ -33,7 +33,8 @@ async function iniciarR() {
     const { WebR } = await import(WEBR_URL);
     webR = new WebR();
     await webR.init();
-    estado.codigoR = await (await fetch('r/analises.R')).text();
+    // no-cache: depois de uma atualização, o navegador confere se o arquivo R mudou
+    estado.codigoR = await (await fetch('r/analises.R', { cache: 'no-cache' })).text();
     await webR.evalRVoid(estado.codigoR);
     const versao = await webR.evalRString('R.version.string');
     estado.versaoR = `versão ${(versao.match(/\d+\.\d+\.\d+/) || ['?'])[0]}`;
@@ -638,10 +639,80 @@ function desenharTendencias(tendencias, indicador) {
     tabela.querySelectorAll('tr').forEach((tr) => tr.classList.toggle('selecionado', tr.dataset.i === String(i)));
     const t = ordem[i];
     $('explica-tendencia').innerHTML = `<strong>${escapar(t.local)}:</strong> ${escapar(T.interpretarTendencia(t, indicador))}`;
+    desenharGraficoTendencia(t, indicador);
   };
   tabela.querySelectorAll('tr.clicavel').forEach((tr) => tr.addEventListener('click', () => explicar(Number(tr.dataset.i))));
   explicar(0);
 }
+
+// Pontos de cada ano e a reta da regressão de Prais-Winsten (taxa = 10^(b0 + b1·ano)).
+function desenharGraficoTendencia(t, indicador) {
+  graficos.tendencia?.destroy();
+  graficos.tendencia = null;
+  const caixa = $('grafico-tendencia').parentElement;
+  caixa.classList.toggle('oculto', !!t.erro);
+  $('baixar-grafico-tendencia').classList.toggle('oculto', !!t.erro);
+  if (t.erro) return;
+
+  const u = estado.ultimo;
+  const serie = u.registros.filter((r) => r.local === t.local).sort((a, b) => a.ano - b.ano);
+  const anos = serie.map((r) => r.ano);
+  const estilo = getComputedStyle(document.documentElement);
+  const corTendencia = {
+    crescente: estilo.getPropertyValue('--cresce').trim(),
+    decrescente: estilo.getPropertyValue('--cai').trim(),
+  }[t.tendencia] || estilo.getPropertyValue('--estavel').trim();
+  const ajustada = anos.map((a) => Math.max(0, 10 ** (t.b0 + t.b1 * a) - (t.deslocamento || 0)));
+  const unidade = T.textoMultiplicador(u.multiplicador, u.ctx.rotuloDenominador);
+
+  graficos.tendencia = criarGrafico('grafico-tendencia', {
+    type: 'line',
+    data: {
+      labels: anos,
+      datasets: [
+        {
+          label: `${indicador.charAt(0).toUpperCase()}${indicador.slice(1)} observada`,
+          data: serie.map((r) => r.taxa),
+          showLine: false,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          borderColor: CORES[0],
+          backgroundColor: CORES[0],
+        },
+        {
+          label: `Tendência ${t.tendencia} (Prais-Winsten)`,
+          data: ajustada,
+          borderColor: corTendencia,
+          backgroundColor: corTendencia,
+          borderDash: [6, 4],
+          borderWidth: 2.5,
+          pointRadius: 0,
+          tension: 0,
+        },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        title: {
+          display: true,
+          text: `${t.local}: VPA ${T.fmt(t.vpa)}% (IC95%: ${T.fmt(t.ic_inf)} a ${T.fmt(t.ic_sup)}; ${T.fmtP(t.p)})`,
+          font: { size: 14, weight: '600' },
+        },
+        legend: { position: 'bottom', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${T.fmt(c.parsed.y)}` } },
+      },
+      scales: { y: { title: { display: true, text: `Taxa por ${unidade}` }, beginAtZero: true } },
+    },
+  });
+}
+
+$('baixar-grafico-tendencia').addEventListener('click', () => {
+  const titulo = graficos.tendencia?.$configOriginal.options.plugins.title.text || 'tendencia';
+  const nome = titulo.split(':')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_').toLowerCase();
+  exportarGraficoPNG(graficos.tendencia, `tendencia_${nome}.png`, 1000, 620);
+});
 
 function desenharCorrelacao(correlacao, pares, indicador) {
   const cartao = $('cartao-correlacao');
@@ -1002,6 +1073,7 @@ function aplicarTema() {
       if (escala.title) escala.title.color = cor;
     }
     if (g.options.plugins?.legend?.labels) g.options.plugins.legend.labels.color = cor;
+    if (g.options.plugins?.title) g.options.plugins.title.color = getComputedStyle(document.documentElement).getPropertyValue('--texto').trim();
     g.update('none');
   }
 }
