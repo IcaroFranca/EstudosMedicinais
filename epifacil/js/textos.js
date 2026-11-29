@@ -49,10 +49,10 @@ export function interpretarTendencia(t, indicador) {
   if (t.erro) return t.erro;
   const periodo = `${t.ano_inicio} a ${t.ano_fim}`;
   if (t.tendencia === 'estacionária') {
-    return `Entre ${periodo}, a ${indicador} ficou estável: a variação de ${fmt(t.vpa)}% ao ano não foi estatisticamente significativa (${fmtP(t.p)}). O intervalo de confiança (${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%) inclui o zero, então não dá para afirmar que houve aumento ou queda.`;
+    return `De ${periodo}, a ${indicador} ficou estável: a variação de ${fmt(t.vpa)}% ao ano não foi estatisticamente significativa (${fmtP(t.p)}). O intervalo de confiança (${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%) inclui o zero, então não dá para afirmar que houve aumento ou queda.`;
   }
   const verbo = t.tendencia === 'crescente' ? 'aumentou' : 'diminuiu';
-  return `Entre ${periodo}, a ${indicador} ${verbo} em média ${fmt(Math.abs(t.vpa))}% ao ano (IC95%: ${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%; ${fmtP(t.p)}). Como o intervalo de confiança não inclui o zero, a tendência é ${t.tendencia} com significância estatística.`;
+  return `De ${periodo}, a ${indicador} ${verbo} em média ${fmt(Math.abs(t.vpa))}% ao ano (IC95%: ${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%; ${fmtP(t.p)}). Como o intervalo de confiança não inclui o zero, a tendência é ${t.tendencia} com significância estatística.`;
 }
 
 export function interpretarCorrelacao(c, nomeX, nomeY) {
@@ -76,7 +76,68 @@ export function interpretarCorrelacao(c, nomeX, nomeY) {
 // ---------------------------------------------------------------------------
 // Texto para o artigo
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Valores já calculados (prevalência, proporção, taxa pronta…)
+// ---------------------------------------------------------------------------
+const comUnidade = (v, ctx) => `${fmt(v)}${ctx.unidade === '%' ? '%' : ''}`;
+const comIC = (r, ctx) => (Number.isFinite(r.ic_inf) && Number.isFinite(r.ic_sup)
+  ? `${comUnidade(r.taxa, ctx)} (IC95%: ${comUnidade(r.ic_inf, ctx)} a ${comUnidade(r.ic_sup, ctx)})`
+  : comUnidade(r.taxa, ctx));
+
+function textoMetodosIndicador(ctx) {
+  const partes = [];
+  const recorte = ctx.contexto.length ? ` (${ctx.contexto.join('; ')})` : '';
+  const grupos = ctx.medias.length > 1 ? `, segundo ${listaNatural(ctx.medias.map((m) => m.local))}` : '';
+  partes.push(`Trata-se de um estudo ecológico de séries temporais sobre a ${ctx.nomeIndicador}${recorte}, com dados de ${ctx.fonte}, referentes ao período de ${ctx.anoInicio} a ${ctx.anoFim}${grupos}.`);
+  partes.push(`Foram utilizadas as estimativas já calculadas e publicadas pela fonte${ctx.temIC ? ', acompanhadas de seus intervalos de 95%' : ''}${ctx.filtros.length ? `, considerando ${ctx.filtros.join('; ')}` : ''}.`);
+  if (ctx.temTendencia) {
+    partes.push(
+      'A análise de tendência temporal foi realizada por regressão linear generalizada de Prais-Winsten, que corrige a autocorrelação serial de primeira ordem, tendo como variável dependente o logaritmo na base 10 dos valores do indicador e como variável independente o ano. A variação percentual anual (VPA) e seu intervalo de confiança de 95% (IC95%) foram calculados conforme Antunes e Cardoso (2015). A tendência foi classificada como crescente ou decrescente quando p < 0,05 e o IC95% não incluiu o zero, e como estacionária nos demais casos.'
+    );
+  }
+  if (ctx.correlacao && !ctx.correlacao.erro) {
+    partes.push(`A correlação entre o valor médio do indicador no período e o IDHM foi avaliada pelo coeficiente de ${nomeMetodo(ctx.correlacao.metodo)}, escolhido após avaliação da normalidade pelo teste de Shapiro-Wilk, e classificada segundo Mukaka (2012).`);
+  }
+  partes.push(`Adotou-se nível de significância de 5%. As análises foram realizadas no software R (${ctx.versaoR}).`);
+  return partes.join(' ');
+}
+
+function textoResultadosIndicador(ctx) {
+  const partes = [];
+  const nome = ctx.nomeIndicador;
+  const ms = ctx.medias;
+  if (ms.length === 1) {
+    const m = ms[0];
+    partes.push(`A ${nome} foi de ${comIC(m.primeiro, ctx)} em ${m.primeiro.ano} e de ${comIC(m.ultimo, ctx)} em ${m.ultimo.ano}.`);
+  } else if (ms.length <= 4) {
+    const em = (m, r) => `${comIC(r, ctx)} em ${m.local}`;
+    partes.push(`Em ${ctx.anoInicio}, a ${nome} foi de ${listaNatural(ms.map((m) => em(m, m.primeiro)))}. Em ${ctx.anoFim}, foi de ${listaNatural(ms.map((m) => em(m, m.ultimo)))}.`);
+  } else {
+    const ordem = [...ms].sort((a, b) => b.taxa - a.taxa);
+    partes.push(`Os maiores valores médios de ${nome} no período foram observados em ${listaNatural(ordem.slice(0, 2).map((m) => `${m.local} (${comUnidade(m.taxa, ctx)})`))}, e o menor em ${ordem.at(-1).local} (${comUnidade(ordem.at(-1).taxa, ctx)}).`);
+  }
+  if (ctx.tendencias?.length) {
+    const validas = ctx.tendencias.filter((t) => !t.erro);
+    const descreve = (lista) => listaNatural(lista.map((t) => `${ms.length > 1 ? `${t.local} ` : ''}(VPA: ${fmt(t.vpa)}%; IC95%: ${fmt(t.ic_inf)} a ${fmt(t.ic_sup)})`.trim()));
+    for (const tipo of ['crescente', 'decrescente', 'estacionária']) {
+      const lista = validas.filter((t) => t.tendencia === tipo);
+      if (!lista.length) continue;
+      partes.push(ms.length > 1
+        ? `A tendência foi ${tipo} em ${descreve(lista)}.`
+        : `A tendência foi ${tipo} ${descreve(lista)}.`);
+    }
+  }
+  const c = ctx.correlacao;
+  if (c && !c.erro) {
+    partes.push(c.p < 0.05
+      ? `Observou-se correlação ${c.coeficiente > 0 ? 'positiva' : 'negativa'} e ${forcaCorrelacao(c.coeficiente)} entre o indicador e o IDHM (${simboloMetodo(c.metodo)} = ${fmt(c.coeficiente)}; ${fmtP(c.p)}).`
+      : `Não houve correlação estatisticamente significativa entre o indicador e o IDHM (${simboloMetodo(c.metodo)} = ${fmt(c.coeficiente)}; ${fmtP(c.p)}).`);
+  }
+  return partes.join(' ');
+}
+
 export function textoMetodos(ctx) {
+  if (ctx.modo === 'indicador') return textoMetodosIndicador(ctx);
   const partes = [];
   partes.push(
     `Trata-se de um estudo ecológico de séries temporais sobre ${ctx.agravo}, com dados de ${ctx.fonte}, referentes ao período de ${ctx.anoInicio} a ${ctx.anoFim}, segundo ${ctx.nivelTexto}.`
@@ -126,6 +187,7 @@ function emLocais(itens, ctx, rotulo = () => '') {
 }
 
 export function textoResultados(ctx) {
+  if (ctx.modo === 'indicador') return textoResultadosIndicador(ctx);
   const partes = [];
   const mult = textoMultiplicador(ctx.multiplicador, ctx.rotuloDenominador);
   const [evento, verbo, prep] = EVENTO[ctx.indicador] || ['casos', 'registrados', 'de'];

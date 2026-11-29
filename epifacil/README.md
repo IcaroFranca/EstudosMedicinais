@@ -17,18 +17,27 @@ Outros recursos:
 - **Sidebar de navegação**, com o índice da análise, a seção visível em destaque e as etapas concluídas marcadas. No celular, vira um menu lateral.
 - **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
 - **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
-- Gráficos e mapa para baixar em PNG de alta resolução, com fundo branco.
+- Gráficos e mapa para baixar em PNG de alta resolução, nas cores do tema da tela (claro ou escuro). O relatório em PDF sai sempre claro.
 - Tema claro, escuro ou seguindo o sistema.
 - Sidebar retrátil, colada na borda esquerda, com a escolha lembrada.
 
-O visual segue o padrão do Portal de Chamados da Flexibase: fontes Geist e Geist Mono, cinzas neutros, cor principal roxo-azulada (#6469F2), rótulos em mono e cantos de 6 px.
+O visual segue a estrutura do Portal de Chamados da Flexibase (sidebar, barra superior, fontes Geist e Geist Mono, rótulos em mono), com cor principal azul-marinho (#16305B) e tema escuro em tons de azul.
 
 Os cálculos rodam em **R dentro do navegador** ([webR](https://docs.r-wasm.org/webr/)). Os dados não saem do computador: a ferramenta só consulta o IBGE informando anos e locais.
 
 ## Formatos de planilha aceitos
 
 - **TabNet (CSV)**: linhas com UF ou região e anos nas colunas, como o DATASUS exporta. Linhas de "Total", "Ignorado" e o rodapé são descartados automaticamente.
-- **Tabela comum (CSV ou Excel)**: uma linha por ano e local, com colunas de ano, local e número de casos. Colunas de população/denominador e IDHM são opcionais.
+- **Tabela de contagens (CSV ou Excel)**: uma linha por ano e local, com colunas de ano, local e número de casos. Colunas de população/denominador e IDHM são opcionais.
+- **Valores já calculados (CSV ou Excel)**: qualquer planilha com uma coluna de ano e indicadores prontos (prevalência, proporção, taxa, média), como as bases da NCD-RisC, GBD, OMS, Vigitel ou PNS. A ferramenta:
+  - reconhece o papel de cada coluna (ano, números, categorias e colunas que não variam);
+  - liga sozinha as colunas de limite inferior e superior do intervalo de confiança pelo nome;
+  - permite comparar grupos de qualquer coluna de texto (sexo, faixa etária, país…) ou filtrar um valor;
+  - converte proporções de 0 a 1 em %;
+  - usa as colunas que não variam como recorte no texto (por exemplo, "padronizado por idade, 30–79 anos");
+  - traduz rótulos comuns (Men → Homens, Women → Mulheres, World → Mundo).
+
+A ferramenta sugere o tipo de planilha sozinha, mas dá para trocar na tela de colunas.
 
 Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE), as 5 regiões e "Brasil". Para municípios, inclua uma coluna de população.
 

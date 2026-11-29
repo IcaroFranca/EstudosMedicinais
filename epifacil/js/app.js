@@ -1,5 +1,6 @@
 import {
   lerArquivo, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
+  perfilColunas, sugerirModo, parearIC, registrosDeIndicador, traduzirRotulo,
 } from './dados.js';
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
@@ -112,6 +113,7 @@ async function abrirArquivo(arquivo) {
   try {
     const tabela = await lerArquivo(arquivo);
     const tab = interpretarTabela(tabela);
+    estado.nomeArquivo = arquivo.name;
     if (tab.formato === 'largo') {
       $('mapeamento').classList.add('oculto');
       estado.ignorados = tab.ignorados;
@@ -127,27 +129,156 @@ async function abrirArquivo(arquivo) {
 }
 
 function mostrarMapeamento(tab) {
-  const opcoes = (incluirNenhuma) =>
+  const perfil = perfilColunas(tab.cabecalho, tab.linhas);
+  estado.perfil = perfil;
+  const opcoes = (lista, incluirNenhuma) =>
     (incluirNenhuma ? '<option value="-1">(não tem)</option>' : '') +
-    tab.cabecalho.map((c, i) => `<option value="${i}">${escapar(c || `Coluna ${i + 1}`)}</option>`).join('');
+    lista.map((p) => `<option value="${p.indice}">${escapar(p.nome)}</option>`).join('');
+
+  // Modo "números de casos"
   const campos = { ano: false, local: true, casos: false, populacao: true, idhm: true };
   for (const [campo, opcional] of Object.entries(campos)) {
     const sel = $(`col-${campo}`);
-    sel.innerHTML = opcoes(opcional);
+    sel.innerHTML = opcoes(perfil, opcional);
     const sugestao = tab.sugestao[campo];
     sel.value = String(sugestao >= 0 ? sugestao : (opcional ? -1 : 0));
   }
+
+  // Modo "valores já calculados"
+  const anos = perfil.filter((p) => p.ano);
+  const numericas = perfil.filter((p) => p.numerico && !p.ano);
+  $('ind-ano').innerHTML = opcoes(anos.length ? anos : perfil, false);
+  $('ind-valor').innerHTML = opcoes(numericas.length ? numericas : perfil, false);
+  $('ind-ic-inf').innerHTML = opcoes(numericas, true);
+  $('ind-ic-sup').innerHTML = opcoes(numericas, true);
+  const indicadorInicial = numericas.find((p) => !p.ic) || numericas[0];
+  if (indicadorInicial) $('ind-valor').value = String(indicadorInicial.indice);
+  aoTrocarIndicador();
+
+  // Colunas de texto: comparar grupos ou filtrar um valor; as que não variam viram contexto
+  const categorias = perfil.filter((p) => !p.numerico && !p.constante && !p.codigo);
+  $('colunas-categoria').innerHTML = categorias.map((p) => `
+    <label>${escapar(p.nome)}
+      <select data-coluna="${p.indice}">
+        <option value="__separar">Comparar todos (${p.distintos.length})</option>
+        ${p.distintos.slice(0, 300).map((v) => `<option value="${escapar(v)}">Só ${escapar(traduzirRotulo(v))}</option>`).join('')}
+      </select>
+    </label>`).join('');
+  const constantes = perfil.filter((p) => p.constante && !p.numerico && !p.codigo && p.distintos[0] && !/^(na|n\/a)$/i.test(p.distintos[0]));
+  estado.contextoColunas = constantes.map((p) => traduzirRotulo(p.distintos[0]));
+  $('contexto-colunas').classList.toggle('oculto', !constantes.length);
+  $('contexto-colunas').innerHTML = constantes.length
+    ? `Valem para a planilha toda: ${constantes.map((p) => `<strong>${escapar(p.nome)}</strong> = ${escapar(traduzirRotulo(p.distintos[0]))}`).join('; ')}.`
+    : '';
+
+  const modo = sugerirModo(perfil);
+  document.querySelector(`input[name="modo-dados"][value="${modo}"]`).checked = true;
+  atualizarModoMapeamento();
   $('mapeamento').classList.remove('oculto');
-  mostrarResumo('Escolha abaixo qual coluna corresponde a cada informação e clique em <strong>Usar estas colunas</strong>.');
+  mostrarResumo(modo === 'indicador'
+    ? 'Esta planilha parece trazer <strong>valores já calculados</strong>. Confira abaixo as colunas e clique em <strong>Usar estas colunas</strong>.'
+    : 'Escolha abaixo qual coluna corresponde a cada informação e clique em <strong>Usar estas colunas</strong>.');
 }
 
+const modoMapeamento = () => document.querySelector('input[name="modo-dados"]:checked')?.value || 'contagens';
+function atualizarModoMapeamento() {
+  const indicador = modoMapeamento() === 'indicador';
+  $('campos-contagens').classList.toggle('oculto', indicador);
+  $('campos-indicador').classList.toggle('oculto', !indicador);
+}
+document.querySelectorAll('input[name="modo-dados"]').forEach((r) => r.addEventListener('change', atualizarModoMapeamento));
+
+// Ao escolher o indicador: acha as colunas de IC e sugere a escala
+function aoTrocarIndicador() {
+  const perfil = estado.perfil;
+  const i = Number($('ind-valor').value);
+  if (!perfil || !perfil[i]) return;
+  const ic = parearIC(perfil, i);
+  $('ind-ic-inf').value = String(ic.inf);
+  $('ind-ic-sup').value = String(ic.sup);
+  $('ind-escala').value = perfil[i].entre0e1 ? '100' : '1';
+}
+$('ind-valor').addEventListener('change', aoTrocarIndicador);
+
 $('aplicar-colunas').addEventListener('click', () => {
+  estado.ignorados = [];
+  if (modoMapeamento() === 'indicador') {
+    const perfil = estado.perfil;
+    const cfg = {
+      ano: Number($('ind-ano').value),
+      valor: Number($('ind-valor').value),
+      icInf: Number($('ind-ic-inf').value),
+      icSup: Number($('ind-ic-sup').value),
+      escala: Number($('ind-escala').value),
+      colunas: [...document.querySelectorAll('#colunas-categoria select')].map((s) => ({
+        indice: Number(s.dataset.coluna),
+        modo: s.value === '__separar' ? 'separar' : 'filtrar',
+        valor: s.value,
+      })),
+      rotuloUnico: estado.contextoColunas.join(' · ') || 'Total',
+    };
+    const { registros, repetidos } = registrosDeIndicador(estado.tabelaLonga, perfil, cfg);
+    const nomeColuna = perfil[cfg.valor].nome;
+    definirRegistrosIndicador(registros, {
+      nomeColuna,
+      unidade: cfg.escala === 100 ? '%' : '',
+      temIC: registros.some((r) => Number.isFinite(r.ic_inf) && Number.isFinite(r.ic_sup)),
+      contexto: estado.contextoColunas,
+      repetidos,
+      filtros: cfg.colunas.filter((c) => c.modo === 'filtrar').map((c) => `${perfil[c.indice].nome} = ${traduzirRotulo(c.valor)}`),
+    }, estado.nomeArquivo);
+    return;
+  }
   const colunas = {};
   for (const campo of ['ano', 'local', 'casos', 'populacao', 'idhm']) colunas[campo] = Number($(`col-${campo}`).value);
   const registros = registrosDoFormatoLongo(estado.tabelaLonga, colunas);
-  estado.ignorados = [];
-  definirRegistros(consolidar(registros));
+  definirRegistros(consolidar(registros), estado.nomeArquivo);
 });
+
+// Valores já calculados: guarda, mostra resumo e prévia, e prepara a etapa 2
+function definirRegistrosIndicador(registros, meta, nomeArquivo = '') {
+  if (!registros.length) {
+    mostrarResumo('<strong>Não encontrei valores por ano.</strong> Confira as colunas de ano e de indicador.');
+    return;
+  }
+  for (const r of registros) {
+    r.id = identificarLocal(r.local);
+    if (r.id) r.local = r.id.nome;
+  }
+  estado.modo = 'indicador';
+  estado.meta = meta;
+  estado.registros = registros;
+  estado.nomeArquivo = nomeArquivo;
+  estado.analiseAtualId = null;
+  desenharListaAnalises();
+
+  const grupos = [...new Set(registros.map((r) => r.local))];
+  const anos = registros.map((r) => r.ano);
+  let html = `<strong>${nomeArquivo ? escapar(nomeArquivo) + ': ' : ''}valores carregados.</strong> `;
+  html += `${escapar(meta.nomeColuna)}, de ${Math.min(...anos)} a ${Math.max(...anos)}, `;
+  html += `${grupos.length} ${grupos.length === 1 ? 'série' : 'séries'} (${grupos.slice(0, 6).map(escapar).join(', ')}${grupos.length > 6 ? '…' : ''})`;
+  html += meta.temIC ? ', com intervalo de confiança.' : '.';
+  if (meta.contexto.length) html += `<br>Recorte: ${meta.contexto.map(escapar).join('; ')}.`;
+  if (meta.filtros.length) html += `<br>Filtros: ${meta.filtros.map(escapar).join('; ')}.`;
+  if (meta.repetidos) html += `<br><strong>Atenção:</strong> ${meta.repetidos} linha(s) repetiam ano e grupo; usei a média. Se não era isso, separe ou filtre outra coluna.`;
+  mostrarResumo(html);
+  mostrarPrevia(registros);
+
+  if (!$('nome-indicador').value) $('nome-indicador').value = meta.nomeColuna;
+  prepararEtapaEstudo();
+}
+
+// Mostra só os campos da etapa 2 que fazem sentido para o tipo de dado
+function prepararEtapaEstudo() {
+  const indicador = estado.modo === 'indicador';
+  $('campo-nome-indicador').classList.toggle('oculto', !indicador);
+  $('campo-tipo-taxa').classList.toggle('oculto', indicador);
+  $('grupo-denominador').classList.toggle('oculto', indicador);
+  $('etapa-estudo').classList.remove('desativado');
+  $('analisar').disabled = false;
+  $('resultados').classList.add('oculto');
+  atualizarNavegacao({ temDados: true, analisado: false });
+}
 
 function definirRegistros(registros, nomeArquivo = '') {
   if (!registros.length) {
@@ -160,6 +291,8 @@ function definirRegistros(registros, nomeArquivo = '') {
     if (r.id) r.local = r.id.nome;
   }
   registros = consolidar(registros);
+  estado.modo = 'contagens';
+  estado.meta = null;
   estado.registros = registros;
   estado.nomeArquivo = nomeArquivo;
   estado.analiseAtualId = null; // dados novos = análise nova na lista
@@ -187,12 +320,8 @@ function definirRegistros(registros, nomeArquivo = '') {
   $('opcao-coluna').classList.toggle('oculto', !temPop);
   document.querySelector(`input[name="denominador"][value="${temPop ? 'coluna' : 'ibge'}"]`).checked = true;
   atualizarDenominador();
-
-  $('etapa-estudo').classList.remove('desativado');
-  $('analisar').disabled = false;
   // Dados novos: resultados antigos deixam de valer
-  $('resultados').classList.add('oculto');
-  atualizarNavegacao({ temDados: true, analisado: false });
+  prepararEtapaEstudo();
 }
 
 function mostrarResumo(html) {
@@ -204,13 +333,16 @@ function mostrarResumo(html) {
 function mostrarPrevia(registros) {
   const anos = [...new Set(registros.map((r) => r.ano))].sort((a, b) => a - b);
   const locais = [...new Set(registros.map((r) => r.local))];
-  const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, r.casos]));
-  let html = '<table><thead><tr><th>Local</th>' + anos.map((a) => `<th>${a}</th>`).join('') + '</tr></thead><tbody>';
+  const indicador = estado.modo === 'indicador';
+  const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, indicador ? r.taxa : r.casos]));
+  const formatar = (v) => (indicador ? T.fmt(v) : T.fmtInt(v));
+  let html = `<table><thead><tr><th>${indicador ? 'Série' : 'Local'}</th>` + anos.map((a) => `<th>${a}</th>`).join('') + '</tr></thead><tbody>';
   for (const l of locais.slice(0, 8)) {
-    html += `<tr><td>${escapar(l)}</td>` + anos.map((a) => `<td>${T.fmtInt(valor.get(`${l}|${a}`))}</td>`).join('') + '</tr>';
+    html += `<tr><td>${escapar(l)}</td>` + anos.map((a) => `<td>${formatar(valor.get(`${l}|${a}`))}</td>`).join('') + '</tr>';
   }
   html += '</tbody></table>';
-  if (locais.length > 8) html += `<p class="ajuda">Mostrando 8 de ${locais.length} locais (número de casos).</p>`;
+  const unidade = indicador ? (estado.meta?.unidade ? `valores em ${estado.meta.unidade}` : 'valores') : 'número de casos';
+  if (locais.length > 8) html += `<p class="ajuda">Mostrando 8 de ${locais.length} (${unidade}).</p>`;
   const el = $('previa');
   el.innerHTML = html;
   el.classList.remove('oculto');
@@ -244,11 +376,17 @@ async function analisar() {
     await rPronto;
     botao.textContent = 'Analisando…';
 
-    const usarIBGE = denominadorEscolhido() === 'ibge';
-    const multiplicador = Number($('multiplicador').value);
-    const rotuloDenominador = usarIBGE ? '' : $('rotulo-denominador').value.trim();
+    const modoIndicador = estado.modo === 'indicador';
+    const usarIBGE = !modoIndicador && denominadorEscolhido() === 'ibge';
+    const multiplicador = modoIndicador ? null : Number($('multiplicador').value);
+    const rotuloDenominador = modoIndicador || usarIBGE ? '' : $('rotulo-denominador').value.trim();
     let registros = estado.registros.map((r) => ({ ...r }));
     let resumoPop = { anosInterpolados: new Set(), semPopulacao: [], usouIBGE: false };
+    const nomeIndicador = modoIndicador ? ($('nome-indicador').value.trim() || estado.meta.nomeColuna) : '';
+    const unidade = modoIndicador ? estado.meta.unidade : '';
+    const rotuloY = modoIndicador
+      ? `${nomeIndicador.charAt(0).toUpperCase()}${nomeIndicador.slice(1)}${unidade ? ` (${unidade})` : ''}`
+      : `Taxa por ${T.textoMultiplicador(multiplicador, rotuloDenominador)}`;
 
     if (usarIBGE) {
       registros.forEach((r) => { delete r.populacao; });
@@ -261,14 +399,16 @@ async function analisar() {
       botao.textContent = 'Analisando…';
     }
 
-    const semPop = registros.filter((r) => !(r.populacao > 0));
-    if (semPop.length) {
-      const locais = [...new Set(semPop.map((r) => `${r.local} (${r.ano})`))];
-      avisos.push(`Sem população para ${semPop.length} registro(s), que ficaram de fora: ${locais.slice(0, 10).map(escapar).join(', ')}${locais.length > 10 ? '…' : ''}. O IBGE tem estimativas a partir de 2001.`);
+    if (!modoIndicador) {
+      const semPop = registros.filter((r) => !(r.populacao > 0));
+      if (semPop.length) {
+        const locais = [...new Set(semPop.map((r) => `${r.local} (${r.ano})`))];
+        avisos.push(`Sem população para ${semPop.length} registro(s), que ficaram de fora: ${locais.slice(0, 10).map(escapar).join(', ')}${locais.length > 10 ? '…' : ''}. O IBGE tem estimativas a partir de 2001.`);
+      }
+      registros = registros.filter((r) => r.populacao > 0);
+      if (!registros.length) throw new Error('Nenhum registro tem população para calcular a taxa.');
+      for (const r of registros) r.taxa = (r.casos / r.populacao) * multiplicador;
     }
-    registros = registros.filter((r) => r.populacao > 0);
-    if (!registros.length) throw new Error('Nenhum registro tem população para calcular a taxa.');
-    for (const r of registros) r.taxa = (r.casos / r.populacao) * multiplicador;
 
     const anosInterpolados = [...resumoPop.anosInterpolados].sort((a, b) => a - b);
     if (anosInterpolados.length) {
@@ -277,12 +417,17 @@ async function analisar() {
 
     // Taxa média do período por local (total de casos / soma das populações)
     const porLocal = agrupar(registros, (r) => r.local);
+    // (valores já calculados: média simples dos valores anuais)
     const medias = [...porLocal].map(([local, lista]) => ({
       local,
       id: lista[0].id,
-      casos: soma(lista, 'casos'),
-      taxa: (soma(lista, 'casos') / soma(lista, 'populacao')) * multiplicador,
+      casos: modoIndicador ? NaN : soma(lista, 'casos'),
+      taxa: modoIndicador
+        ? media(lista.map((r) => r.taxa))
+        : (soma(lista, 'casos') / soma(lista, 'populacao')) * multiplicador,
       idhmColuna: media(lista.map((r) => r.idhm).filter(Number.isFinite)),
+      primeiro: lista.reduce((a, b) => (b.ano < a.ano ? b : a)),
+      ultimo: lista.reduce((a, b) => (b.ano > a.ano ? b : a)),
     }));
     // Brasil total não entra na comparação entre locais
     const mediasComparaveis = medias.length > 1 ? medias.filter((m) => m.id?.nivel !== 'brasil') : medias;
@@ -300,7 +445,8 @@ async function analisar() {
           .map((m) => ({ local: m.local, sigla: m.id.sigla, x: idhmDaUF(m.id.codigo), y: m.taxa }));
         idhmEmbutido = true;
       }
-      if (paresCorrelacao.length < 4) {
+      // Só avisa quando os grupos são lugares (em séries por sexo, idade etc. a correlação com IDHM não se aplica)
+      if (paresCorrelacao.length < 4 && mediasComparaveis.some((m) => m.id)) {
         avisos.push('A correlação com o IDHM precisa de pelo menos 4 locais com IDHM. A ferramenta já tem o IDHM 2010 das UFs; para regiões ou municípios, inclua uma coluna de IDHM na planilha.');
         paresCorrelacao = [];
       }
@@ -327,9 +473,16 @@ async function analisar() {
     }
     const correlacao = resultado.correlacao || null;
 
-    const indicador = $('indicador').value;
+    const indicador = modoIndicador ? nomeIndicador : $('indicador').value;
     const ctx = {
-      agravo: $('agravo').value.trim() || 'o agravo estudado',
+      modo: estado.modo,
+      nomeIndicador,
+      unidade,
+      rotuloY,
+      temIC: modoIndicador && estado.meta.temIC,
+      contexto: modoIndicador ? estado.meta.contexto : [],
+      filtros: modoIndicador ? estado.meta.filtros : [],
+      agravo: $('agravo').value.trim() || (modoIndicador ? nomeIndicador : 'o agravo estudado'),
       indicador,
       fonte: $('fonte').value === 'outra' ? ($('fonte-outra').value.trim() || 'fonte não informada') : $('fonte').value,
       nivelTexto: textoNivel(registros),
@@ -353,10 +506,11 @@ async function analisar() {
 
     mostrarAvisos(avisos);
     $('resultados').classList.remove('oculto');
-    desenharTaxas(registros, medias, multiplicador, rotuloDenominador);
-    desenharTendencias(tendencias, `taxa de ${indicador}`);
-    desenharCorrelacao(correlacao, paresCorrelacao, indicador);
-    await desenharMapa(mediasComparaveis, multiplicador, rotuloDenominador, avisos);
+    const nomeNoTexto = modoIndicador ? nomeIndicador : `taxa de ${indicador}`;
+    desenharTaxas(registros, medias, rotuloY);
+    desenharTendencias(tendencias, nomeNoTexto);
+    desenharCorrelacao(correlacao, paresCorrelacao, nomeNoTexto);
+    await desenharMapa(mediasComparaveis, modoIndicador ? `${rotuloY}, média do período` : `Taxa média por ${T.textoMultiplicador(multiplicador, rotuloDenominador)}`, avisos);
     escreverTextos(ctx);
     atualizarNavegacao({ temDados: true, analisado: true });
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -371,6 +525,18 @@ async function analisar() {
 }
 
 function montarCodigoDados(registros, multiplicador) {
+  if (multiplicador === null) {
+    // Valores já calculados: a "taxa" é o próprio valor do indicador
+    return [
+      'taxas <- data.frame(',
+      `  ano = ${rVetor(registros.map((r) => r.ano))},`,
+      `  local = ${rVetor(registros.map((r) => r.local), true)},`,
+      `  taxa = ${rVetor(registros.map((r) => r.taxa))},`,
+      '  stringsAsFactors = FALSE',
+      ')',
+      '',
+    ].join('\n');
+  }
   return [
     'dados <- data.frame(',
     `  ano = ${rVetor(registros.map((r) => r.ano))},`,
@@ -395,7 +561,7 @@ function textoNivel(registros) {
 // ---------------------------------------------------------------------------
 // Desenho dos resultados
 // ---------------------------------------------------------------------------
-const CORES = ['#6469f2', '#d1495b', '#edae49', '#00798c', '#30638e', '#8d6a9f', '#6a994e', '#bc4749', '#3d405b', '#e07a5f'];
+const CORES = ['#35639b', '#d1495b', '#edae49', '#00798c', '#30638e', '#8d6a9f', '#6a994e', '#bc4749', '#3d405b', '#e07a5f'];
 const graficos = {};
 
 // Paleta de 27 cores: matizes espaçados pelo ângulo de ouro (~137,5°), alternando saturação e
@@ -417,11 +583,39 @@ function corDoTexto() {
   return getComputedStyle(document.documentElement).getPropertyValue('--texto-suave').trim() || '#5b6675';
 }
 
-function desenharTaxas(registros, medias, multiplicador, rotulo) {
+// Faixa do intervalo de confiança atrás de cada linha (quando a série tem IC)
+let faixaRegistrada = false;
+function registrarFaixaIC() {
+  if (faixaRegistrada) return;
+  faixaRegistrada = true;
+  Chart.register({
+    id: 'faixaIC',
+    beforeDatasetsDraw(chart) {
+      const { ctx, scales: { x, y } } = chart;
+      chart.data.datasets.forEach((d, i) => {
+        if (!d.icInf || !chart.isDatasetVisible(i)) return;
+        const pontos = d.data.map((_, k) => k).filter((k) => Number.isFinite(d.icInf[k]) && Number.isFinite(d.icSup[k]));
+        if (pontos.length < 2) return;
+        ctx.save();
+        ctx.beginPath();
+        pontos.forEach((k, n) => { const px = x.getPixelForValue(k); const py = y.getPixelForValue(d.icSup[k]); n ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+        [...pontos].reverse().forEach((k) => ctx.lineTo(x.getPixelForValue(k), y.getPixelForValue(d.icInf[k])));
+        ctx.closePath();
+        ctx.fillStyle = d.borderColor;
+        ctx.globalAlpha = 0.14;
+        ctx.fill();
+        ctx.restore();
+      });
+    },
+  });
+}
+
+function desenharTaxas(registros, medias, rotuloY) {
   const anos = [...new Set(registros.map((r) => r.ano))].sort((a, b) => a - b);
   const ordem = [...medias].sort((a, b) => b.taxa - a.taxa).map((m) => m.local);
   const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, r]));
-  const unidade = T.textoMultiplicador(multiplicador, rotulo);
+  const temIC = registros.some((r) => Number.isFinite(r.ic_inf));
+  registrarFaixaIC();
 
   graficos.taxas?.destroy();
   Chart.defaults.color = corDoTexto();
@@ -438,6 +632,10 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
         tension: 0.25,
         pointRadius: 3,
         hidden: ordem.length > 6 && i >= 6,
+        ...(temIC ? {
+          icInf: anos.map((a) => valor.get(`${local}|${a}`)?.ic_inf ?? null),
+          icSup: anos.map((a) => valor.get(`${local}|${a}`)?.ic_sup ?? null),
+        } : {}),
       })),
     },
     options: {
@@ -446,14 +644,23 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
       plugins: {
         // Na tela a legenda é a lista agrupada por região (abaixo do gráfico); no PNG ela volta.
         legend: { display: false, position: 'bottom', labels: { boxWidth: 12 } },
-        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${T.fmt(c.parsed.y)}` } },
+        tooltip: {
+          callbacks: {
+            label: (c) => {
+              const inf = c.dataset.icInf?.[c.dataIndex];
+              const sup = c.dataset.icSup?.[c.dataIndex];
+              const ic = Number.isFinite(inf) && Number.isFinite(sup) ? ` (IC95%: ${T.fmt(inf)} a ${T.fmt(sup)})` : '';
+              return `${c.dataset.label}: ${T.fmt(c.parsed.y)}${ic}`;
+            },
+          },
+        },
       },
-      scales: { y: { title: { display: true, text: `Taxa por ${unidade}` }, beginAtZero: true } },
+      scales: { y: { title: { display: true, text: rotuloY }, beginAtZero: true } },
     },
   });
   desenharLegendaTaxas(medias);
 
-  let html = '<table><thead><tr><th>Local</th>' + anos.map((a) => `<th>${a}</th>`).join('') + '<th>Média do período</th></tr></thead><tbody>';
+  let html = `<table><thead><tr><th>${estado.modo === 'indicador' ? 'Série' : 'Local'}</th>` + anos.map((a) => `<th>${a}</th>`).join('') + '<th>Média do período</th></tr></thead><tbody>';
   for (const local of ordem) {
     const m = medias.find((x) => x.local === local);
     html += `<tr><td>${escapar(local)}</td>` + anos.map((a) => `<td>${T.fmt(valor.get(`${local}|${a}`)?.taxa)}</td>`).join('') + `<td><strong>${T.fmt(m.taxa)}</strong></td></tr>`;
@@ -484,7 +691,19 @@ async function exportarGraficoPNG(grafico, nomeArquivo, largura = 1000, altura =
 }
 
 // Redesenha o gráfico fora da tela em alta resolução e devolve o PNG (Blob).
-async function renderizarGraficoPNG(grafico, largura, altura) {
+// Cores da imagem exportada: iguais às da tela (tema claro ou escuro).
+// O relatório em PDF pede sempre a versão clara (claro = true).
+function coresExportacao(claro = false) {
+  if (claro || temaEfetivo() !== 'dark') {
+    return { fundo: '#ffffff', texto: TEXTO_PNG, grade: 'rgba(0, 0, 0, 0.1)', bordaMapa: '#ffffff' };
+  }
+  const estilo = getComputedStyle(document.documentElement);
+  const v = (nome) => estilo.getPropertyValue(nome).trim();
+  return { fundo: v('--cartao'), texto: v('--texto'), grade: 'rgba(255, 255, 255, 0.09)', bordaMapa: v('--cartao') };
+}
+
+async function renderizarGraficoPNG(grafico, largura, altura, { claro = false } = {}) {
+  const cores = coresExportacao(claro);
   const original = grafico.$configOriginal;
   const caixa = document.createElement('div');
   caixa.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;`;
@@ -497,17 +716,17 @@ async function renderizarGraficoPNG(grafico, largura, altura) {
   const corAnterior = Chart.defaults.color;
   const bordaAnterior = Chart.defaults.borderColor;
   const fonteAnterior = Chart.defaults.font.size;
-  Chart.defaults.color = TEXTO_PNG;
-  Chart.defaults.borderColor = 'rgba(0, 0, 0, 0.12)';
+  Chart.defaults.color = cores.texto;
+  Chart.defaults.borderColor = cores.grade;
   Chart.defaults.font.size = 15;
   // Eixos com texto escuro explícito (os eixos não herdam a cor padrão alterada depois)
   const escalas = {};
   for (const [nome, escala] of Object.entries(original.options.scales || {})) {
     escalas[nome] = {
       ...escala,
-      ticks: { ...(escala.ticks || {}), color: TEXTO_PNG },
-      title: { ...(escala.title || {}), color: TEXTO_PNG, font: { size: 16, weight: '600' } },
-      grid: { ...(escala.grid || {}), color: 'rgba(0, 0, 0, 0.1)' },
+      ticks: { ...(escala.ticks || {}), color: cores.texto },
+      title: { ...(escala.title || {}), color: cores.texto, font: { size: 16, weight: '600' } },
+      grid: { ...(escala.grid || {}), color: cores.grade },
     };
   }
   const fundoBranco = {
@@ -515,7 +734,7 @@ async function renderizarGraficoPNG(grafico, largura, altura) {
     beforeDraw: (c) => {
       const ctx = c.ctx;
       ctx.save();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = cores.fundo;
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.restore();
     },
@@ -539,7 +758,8 @@ async function renderizarGraficoPNG(grafico, largura, altura) {
         plugins: {
           ...original.options.plugins,
           tooltip: { enabled: false },
-          legend: { ...(original.options.plugins?.legend || {}), display: true, labels: { boxWidth: 14, color: TEXTO_PNG } },
+          legend: { ...(original.options.plugins?.legend || {}), display: true, labels: { boxWidth: 14, color: cores.texto } },
+          ...(original.options.plugins?.title ? { title: { ...original.options.plugins.title, color: cores.texto } } : {}),
         },
       },
       plugins: [fundoBranco],
@@ -628,7 +848,7 @@ function desenharTendencias(tendencias, indicador) {
   if (!tendencias.length) { cartao.classList.add('oculto'); return; }
   cartao.classList.remove('oculto');
   const ordem = [...tendencias].sort((a, b) => (b.vpa ?? -Infinity) - (a.vpa ?? -Infinity));
-  let html = '<table><thead><tr><th>Local</th><th>Período</th><th>VPA (%)</th><th>IC95%</th><th>p</th><th>Tendência</th></tr></thead><tbody>';
+  let html = `<table><thead><tr><th>${estado.modo === 'indicador' ? 'Série' : 'Local'}</th><th>Período</th><th>VPA (%)</th><th>IC95%</th><th>p</th><th>Tendência</th></tr></thead><tbody>`;
   ordem.forEach((t, i) => {
     if (t.erro) {
       html += `<tr class="clicavel" data-i="${i}"><td>${escapar(t.local)}</td><td colspan="5">${escapar(t.erro)}</td></tr>`;
@@ -668,7 +888,6 @@ function desenharGraficoTendencia(t, indicador) {
     decrescente: estilo.getPropertyValue('--cai').trim(),
   }[t.tendencia] || estilo.getPropertyValue('--estavel').trim();
   const ajustada = anos.map((a) => Math.max(0, 10 ** (t.b0 + t.b1 * a) - (t.deslocamento || 0)));
-  const unidade = T.textoMultiplicador(u.multiplicador, u.ctx.rotuloDenominador);
 
   graficos.tendencia = criarGrafico('grafico-tendencia', {
     type: 'line',
@@ -678,6 +897,7 @@ function desenharGraficoTendencia(t, indicador) {
         {
           label: `${indicador.charAt(0).toUpperCase()}${indicador.slice(1)} observada`,
           data: serie.map((r) => r.taxa),
+          ...(serie.some((r) => Number.isFinite(r.ic_inf)) ? { icInf: serie.map((r) => r.ic_inf ?? null), icSup: serie.map((r) => r.ic_sup ?? null) } : {}),
           showLine: false,
           pointRadius: 5,
           pointHoverRadius: 7,
@@ -708,7 +928,7 @@ function desenharGraficoTendencia(t, indicador) {
         legend: { position: 'bottom', labels: { boxWidth: 12 } },
         tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${T.fmt(c.parsed.y)}` } },
       },
-      scales: { y: { title: { display: true, text: `Taxa por ${unidade}` }, beginAtZero: true } },
+      scales: { y: { title: { display: true, text: u.ctx.rotuloY }, beginAtZero: true } },
     },
   });
 }
@@ -742,14 +962,14 @@ function desenharCorrelacao(correlacao, pares, indicador) {
       },
       scales: {
         x: { title: { display: true, text: 'IDHM' } },
-        y: { title: { display: true, text: `Taxa média de ${indicador}` }, beginAtZero: true },
+        y: { title: { display: true, text: `${indicador.charAt(0).toUpperCase()}${indicador.slice(1)} (média do período)` }, beginAtZero: true },
       },
     },
   });
   $('explica-correlacao').textContent = T.interpretarCorrelacao(correlacao, 'IDHM', `taxa de ${indicador}`);
 }
 
-async function desenharMapa(medias, multiplicador, rotulo, avisos) {
+async function desenharMapa(medias, legendaMapa, avisos) {
   const cartao = $('cartao-mapa');
   const niveis = new Set(medias.map((m) => m.id?.nivel));
   const nivel = niveis.size === 1 ? [...niveis][0] : null;
@@ -809,7 +1029,7 @@ async function desenharMapa(medias, multiplicador, rotulo, avisos) {
   legenda.append('text').attr('y', 28).text(T.fmt(escala.domain()[0]));
   legenda.append('text').attr('x', 300).attr('y', 28).attr('text-anchor', 'end').text(T.fmt(escala.domain()[1]));
   legenda.append('text').attr('x', 150).attr('y', 44).attr('text-anchor', 'middle')
-    .text(`Taxa média por ${T.textoMultiplicador(multiplicador, rotulo)}`);
+    .text(legendaMapa);
 
   el.innerHTML = '';
   el.appendChild(svg.node());
@@ -861,15 +1081,21 @@ document.querySelectorAll('[data-copiar]').forEach((botao) => {
 $('baixar-taxas').addEventListener('click', () => {
   const u = estado.ultimo;
   if (!u) return;
-  const linhas = [['ano', 'local', 'casos', 'populacao', 'taxa'].join(';')];
-  for (const r of u.registros) {
-    linhas.push([r.ano, r.local, r.casos, r.populacao, r.taxa.toFixed(4).replace('.', ',')].join(';'));
+  const num = (v, casas = 4) => (Number.isFinite(v) ? v.toFixed(casas).replace('.', ',') : '');
+  let linhas;
+  if (u.ctx.modo === 'indicador') {
+    linhas = [['ano', 'serie', 'valor', 'ic95_inf', 'ic95_sup'].join(';')];
+    for (const r of u.registros) linhas.push([r.ano, r.local, num(r.taxa), num(r.ic_inf), num(r.ic_sup)].join(';'));
+  } else {
+    linhas = [['ano', 'local', 'casos', 'populacao', 'taxa'].join(';')];
+    for (const r of u.registros) linhas.push([r.ano, r.local, r.casos, r.populacao, num(r.taxa)].join(';'));
   }
-  baixar('﻿' + linhas.join('\r\n'), 'taxas.csv', 'text/csv;charset=utf-8');
+  baixar('\uFEFF' + linhas.join('\r\n'), u.ctx.modo === 'indicador' ? 'valores.csv' : 'taxas.csv', 'text/csv;charset=utf-8');
 });
 
-// SVG do mapa independente do CSS da página: fundo branco e cores fixas.
-function svgDoMapaParaArquivo() {
+// SVG do mapa independente do CSS da página, com as cores do tema da tela.
+function svgDoMapaParaArquivo({ claro = false } = {}) {
+  const cores = coresExportacao(claro);
   const original = $('mapa').querySelector('svg');
   if (!original) return null;
   const svg = original.cloneNode(true);
@@ -877,11 +1103,11 @@ function svgDoMapaParaArquivo() {
   svg.setAttribute('width', largura);
   svg.setAttribute('height', altura);
   const estilo = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  estilo.textContent = `.uf{stroke:#ffffff;stroke-width:.8} text{fill:${TEXTO_PNG};font-family:Geist,Arial,Helvetica,sans-serif;font-size:11px}`;
+  estilo.textContent = `.uf{stroke:${cores.bordaMapa};stroke-width:.8} text{fill:${cores.texto};font-family:Geist,Arial,Helvetica,sans-serif;font-size:11px}`;
   const fundo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   fundo.setAttribute('width', largura);
   fundo.setAttribute('height', altura);
-  fundo.setAttribute('fill', '#ffffff');
+  fundo.setAttribute('fill', cores.fundo);
   svg.insertBefore(fundo, svg.firstChild);
   svg.insertBefore(estilo, svg.firstChild);
   return { texto: new XMLSerializer().serializeToString(svg), largura, altura };
@@ -966,7 +1192,7 @@ $('gerar-relatorio').addEventListener('click', async () => {
       const caixa = g?.canvas.parentElement;
       if (!g || !caixa || caixa.closest('.oculto') || caixa.classList.contains('oculto')) continue;
       if (!g.data.datasets.some((_, i) => g.isDatasetVisible(i))) continue;
-      const url = URL.createObjectURL(await renderizarGraficoPNG(g, w, h));
+      const url = URL.createObjectURL(await renderizarGraficoPNG(g, w, h, { claro: true }));
       const img = document.createElement('img');
       img.src = url;
       img.alt = '';
@@ -995,9 +1221,16 @@ function montarCabecalhoRelatorio(ctx) {
     ['Estudo', ctx.agravo],
     ['Fonte dos dados', ctx.fonte],
     ['Período', `${ctx.anoInicio} a ${ctx.anoFim}`],
-    ['Unidade de análise', ctx.nivelTexto],
-    ['Indicador', `Taxa de ${ctx.indicador} por ${T.textoMultiplicador(ctx.multiplicador, ctx.rotuloDenominador)}`],
-    ['Denominador', ctx.usouIBGE ? 'População do IBGE (estimativas e Censos 2010 e 2022)' : (ctx.rotuloDenominador || 'Coluna da planilha')],
+    ...(ctx.modo === 'indicador' ? [
+      ['Indicador', ctx.rotuloY],
+      ['Séries', ctx.medias.map((m) => m.local).join(', ')],
+      ...(ctx.contexto.length ? [['Recorte', ctx.contexto.join('; ')]] : []),
+      ...(ctx.filtros.length ? [['Filtros', ctx.filtros.join('; ')]] : []),
+    ] : [
+      ['Unidade de análise', ctx.nivelTexto],
+      ['Indicador', `Taxa de ${ctx.indicador} por ${T.textoMultiplicador(ctx.multiplicador, ctx.rotuloDenominador)}`],
+      ['Denominador', ctx.usouIBGE ? 'População do IBGE (estimativas e Censos 2010 e 2022)' : (ctx.rotuloDenominador || 'Coluna da planilha')],
+    ]),
     ['Gerado em', new Date().toLocaleString('pt-BR')],
   ];
   $('cabecalho-relatorio').innerHTML = `
@@ -1012,6 +1245,7 @@ function montarCabecalhoRelatorio(ctx) {
 function lerOpcoes() {
   return {
     agravo: $('agravo').value,
+    nomeIndicador: $('nome-indicador').value,
     indicador: $('indicador').value,
     fonte: $('fonte').value,
     fonteOutra: $('fonte-outra').value,
@@ -1026,6 +1260,7 @@ function lerOpcoes() {
 
 function aplicarOpcoes(o) {
   $('agravo').value = o.agravo ?? '';
+  $('nome-indicador').value = o.nomeIndicador ?? '';
   $('indicador').value = o.indicador ?? 'incidência';
   $('fonte').value = o.fonte ?? $('fonte').options[0].value;
   $('fonte-outra').value = o.fonteOutra ?? '';
@@ -1041,19 +1276,24 @@ function aplicarOpcoes(o) {
 }
 
 function guardarAnaliseAtual(ctx) {
-  const registros = estado.registros.map(({ ano, local, casos, populacao, idhm }) => {
-    const r = { ano, local, casos };
+  const indicador = estado.modo === 'indicador';
+  const registros = estado.registros.map(({ ano, local, casos, populacao, idhm, taxa, ic_inf, ic_sup }) => {
+    const r = indicador ? { ano, local, taxa } : { ano, local, casos };
     if (Number.isFinite(populacao)) r.populacao = populacao;
     if (Number.isFinite(idhm)) r.idhm = idhm;
+    if (Number.isFinite(ic_inf)) r.ic_inf = ic_inf;
+    if (Number.isFinite(ic_sup)) r.ic_sup = ic_sup;
     return r;
   });
-  const nomePadrao = `${$('agravo').value.trim() || 'Análise'} (${ctx.anoInicio}–${ctx.anoFim})`;
+  const nomePadrao = `${$('agravo').value.trim() || (indicador ? ctx.nomeIndicador : 'Análise')} (${ctx.anoInicio}–${ctx.anoFim})`;
   const id = salvarAnalise({
     id: estado.analiseAtualId,
     nome: nomePadrao,
     arquivo: estado.nomeArquivo || '',
     locais: new Set(registros.map((r) => r.local)).size,
     registros,
+    modo: estado.modo,
+    meta: estado.meta,
     opcoes: lerOpcoes(),
   });
   estado.analiseAtualId = id;
@@ -1105,7 +1345,9 @@ $('lista-analises').addEventListener('click', (e) => {
 function abrirAnaliseSalva(analise) {
   $('mapeamento').classList.add('oculto');
   estado.ignorados = [];
-  definirRegistros(analise.registros.map((r) => ({ ...r })), analise.arquivo);
+  const registros = analise.registros.map((r) => ({ ...r }));
+  if (analise.modo === 'indicador') definirRegistrosIndicador(registros, analise.meta, analise.arquivo);
+  else definirRegistros(registros, analise.arquivo);
   aplicarOpcoes(analise.opcoes || {});
   estado.analiseAtualId = analise.id;
   desenharListaAnalises();

@@ -10,9 +10,11 @@ export async function lerArquivo(arquivo) {
   if (nome.endsWith('.xlsx') || nome.endsWith('.xls') || nome.endsWith('.ods')) {
     const livro = window.XLSX.read(buffer, { type: 'array' });
     const planilha = livro.Sheets[livro.SheetNames[0]];
+    // raw: true mantém a precisão dos números (o texto formatado pode cortar casas decimais)
     return window.XLSX.utils
-      .sheet_to_json(planilha, { header: 1, raw: false, defval: '' })
-      .map((linha) => linha.map((c) => String(c ?? '').trim()));
+      .sheet_to_json(planilha, { header: 1, raw: true, defval: '' })
+      .map((linha) => linha.map((c) => (c === null || c === undefined ? '' : String(c).trim())))
+      .filter((linha) => linha.some((c) => c !== ''));
   }
   return lerTextoCSV(decodificar(buffer));
 }
@@ -69,6 +71,141 @@ export function numeroBR(valor) {
 const ehAno = (c) => /^(19|20)\d{2}$/.test(String(c).trim());
 
 // ---------------------------------------------------------------------------
+// Leitura numérica por coluna
+// ---------------------------------------------------------------------------
+// "1.234" pode ser mil duzentos e trinta e quatro (Brasil) ou 1,234 (inglês).
+// Olhando a coluna inteira dá para decidir: se algum valor tem vírgula, o ponto é milhar;
+// se algum ponto vem seguido de um número de casas diferente de 3, o ponto é decimal.
+export function criarLeitorNumerico(valores) {
+  const textos = valores.map((v) => String(v ?? '').trim()).filter((v) => v !== '' && v !== '-');
+  const temVirgula = textos.some((v) => v.includes(','));
+  const pontoDecimal = !temVirgula && textos.some((v) => /\.\d{1,2}$|\.\d{4,}$/.test(v) || /^-?0\.\d+$/.test(v));
+  return (valor) => {
+    let s = String(valor ?? '').trim().replace(/\s/g, '').replace(/%$/, '');
+    if (s === '-' || s === '–') return 0;
+    if (s === '' || /^(na|n\/a|nan|\.\.\.?|null)$/i.test(s)) return NaN;
+    if (temVirgula) s = s.replace(/\./g, '').replace(',', '.');
+    else if (!pontoDecimal && /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Perfil das colunas (para entender qualquer planilha)
+// ---------------------------------------------------------------------------
+const PADRAO_IC_INF = /(lower|inferior|\bli\b|lim\.?\s*inf|\blow\b|\bmin\b|\blcl\b)/;
+const PADRAO_IC_SUP = /(upper|superior|\bls\b|lim\.?\s*sup|\bhigh\b|\bmax\b|\bucl\b)/;
+const PALAVRAS_IC = /\b(lower|upper|inferior|superior|lim(ite)?\.?|li|ls|low|high|min|max|lcl|ucl|ic|ci|95|95%|uncertainty|confidence|credible|interval(o)?|de|da|do|of|the|confianca|incerteza)\b|%/g;
+
+export function nomeBaseIC(nome) {
+  return semAcento(nome).replace(PALAVRAS_IC, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+export function perfilColunas(cabecalho, linhas) {
+  return cabecalho.map((nome, i) => {
+    const brutos = linhas.map((l) => l[i]).filter((v) => v !== undefined && String(v).trim() !== '');
+    const ler = criarLeitorNumerico(brutos);
+    const numeros = brutos.map(ler).filter(Number.isFinite);
+    const numerico = brutos.length > 0 && numeros.length / brutos.length >= 0.9;
+    const distintos = [...new Set(brutos.map((v) => String(v).trim()))];
+    const inteiro = numerico && numeros.every((n) => Number.isInteger(n));
+    const chave = semAcento(nome);
+    return {
+      indice: i,
+      nome: nome || `Coluna ${i + 1}`,
+      ler,
+      numerico,
+      inteiro,
+      ano: numerico && inteiro && numeros.every((n) => n >= 1900 && n <= 2100) && distintos.length > 1,
+      constante: distintos.length <= 1,
+      distintos,
+      entre0e1: numerico && numeros.length > 0 && numeros.every((n) => n >= 0 && n <= 1) && !inteiro,
+      ic: PADRAO_IC_INF.test(chave) ? 'inf' : PADRAO_IC_SUP.test(chave) ? 'sup' : null,
+      codigo: /^(iso|cod(igo)?|code|id|sigla|uf_cod)$/.test(chave.replace(/[^a-z_]/g, '')),
+    };
+  });
+}
+
+// Sugere se a planilha traz contagens (casos) ou valores já calculados (taxas, prevalências…)
+export function sugerirModo(perfil) {
+  const nomeContagem = /(casos|obitos|numero|^n$|internac|eventos|contagem|frequencia|count|deaths|cases)/;
+  const nomeIndicador = /(prevalen|propor|taxa|rate|incid|percent|risco|risk|razao|ratio|media|mean|indice|coeficiente|%)/;
+  const temContagem = perfil.some((p) => p.numerico && !p.ano && p.inteiro && nomeContagem.test(semAcento(p.nome)));
+  const temIndicador = perfil.some((p) => p.numerico && !p.ano && (nomeIndicador.test(semAcento(p.nome)) || !p.inteiro));
+  return temIndicador && !temContagem ? 'indicador' : 'contagens';
+}
+
+// Para um indicador, acha as colunas de IC inferior e superior pelo nome
+export function parearIC(perfil, indiceIndicador) {
+  const base = nomeBaseIC(perfil[indiceIndicador].nome);
+  const candidatos = perfil.filter((p) => p.indice !== indiceIndicador && p.numerico && p.ic && nomeBaseIC(p.nome) === base);
+  return {
+    inf: candidatos.find((p) => p.ic === 'inf')?.indice ?? -1,
+    sup: candidatos.find((p) => p.ic === 'sup')?.indice ?? -1,
+  };
+}
+
+// Traduz rótulos comuns de bases internacionais
+const TRADUCOES = {
+  men: 'Homens', male: 'Homens', males: 'Homens', man: 'Homens',
+  women: 'Mulheres', female: 'Mulheres', females: 'Mulheres', woman: 'Mulheres',
+  'both sexes': 'Ambos os sexos', both: 'Ambos os sexos', all: 'Todos', total: 'Total',
+  world: 'Mundo', global: 'Mundo', brazil: 'Brasil',
+};
+export function traduzirRotulo(texto) {
+  const t = String(texto ?? '').trim();
+  const chave = semAcento(t);
+  if (TRADUCOES[chave]) return TRADUCOES[chave];
+  const idade = t.match(/^age[- ]standardi[sz]ed\s*\(?\s*(\d+)\s*[-–]\s*(\d+)\s*years?\)?$/i);
+  if (idade) return `padronizado por idade (${idade[1]}–${idade[2]} anos)`;
+  const faixa = t.match(/^(\d+)\s*[-–]\s*(\d+)\s*years?$/i);
+  if (faixa) return `${faixa[1]}–${faixa[2]} anos`;
+  return t;
+}
+
+// Monta os registros a partir de valores já calculados.
+// cfg = { ano, valor, icInf, icSup, colunas: [{ indice, modo: 'separar' | 'filtrar', valor }], escala }
+export function registrosDeIndicador(tab, perfil, cfg) {
+  const registros = [];
+  const separar = cfg.colunas.filter((c) => c.modo === 'separar').map((c) => c.indice);
+  const filtros = cfg.colunas.filter((c) => c.modo === 'filtrar');
+  const lerAno = perfil[cfg.ano].ler;
+  const lerValor = perfil[cfg.valor].ler;
+  const lerInf = cfg.icInf >= 0 ? perfil[cfg.icInf].ler : null;
+  const lerSup = cfg.icSup >= 0 ? perfil[cfg.icSup].ler : null;
+  for (const linha of tab.linhas) {
+    if (filtros.some((f) => String(linha[f.indice] ?? '').trim() !== f.valor)) continue;
+    const ano = lerAno(linha[cfg.ano]);
+    const valor = lerValor(linha[cfg.valor]);
+    if (!Number.isFinite(ano) || !Number.isFinite(valor)) continue;
+    const partes = separar.map((i) => traduzirRotulo(linha[i]));
+    const r = {
+      ano,
+      local: partes.length ? partes.join(' · ') : (cfg.rotuloUnico || 'Total'),
+      taxa: valor * cfg.escala,
+    };
+    if (lerInf) { const v = lerInf(linha[cfg.icInf]); if (Number.isFinite(v)) r.ic_inf = v * cfg.escala; }
+    if (lerSup) { const v = lerSup(linha[cfg.icSup]); if (Number.isFinite(v)) r.ic_sup = v * cfg.escala; }
+    registros.push(r);
+  }
+  // Mais de uma linha por ano e grupo: usa a média e avisa
+  const mapa = new Map();
+  let repetidos = 0;
+  for (const r of registros) {
+    const k = `${r.local}|${r.ano}`;
+    if (!mapa.has(k)) { mapa.set(k, { ...r, n: 1 }); continue; }
+    repetidos++;
+    const a = mapa.get(k);
+    a.taxa = (a.taxa * a.n + r.taxa) / (a.n + 1);
+    a.n++;
+    delete a.ic_inf; delete a.ic_sup;
+  }
+  const lista = [...mapa.values()].map(({ n, ...r }) => r).sort((a, b) => a.local.localeCompare(b.local) || a.ano - b.ano);
+  return { registros: lista, repetidos };
+}
+
+// ---------------------------------------------------------------------------
 // Interpretação da tabela
 // ---------------------------------------------------------------------------
 // Retorna { formato: 'largo' | 'longo', cabecalho, linhas, ... }
@@ -119,17 +256,23 @@ function sugerirColunas(cabecalho) {
 // Monta os registros do formato longo a partir das colunas escolhidas.
 export function registrosDoFormatoLongo(tab, colunas) {
   const registros = [];
+  // Um leitor por coluna, que decide se o ponto é decimal ou milhar olhando a coluna inteira
+  const leitor = (i) => (i >= 0 ? criarLeitorNumerico(tab.linhas.map((l) => l[i])) : null);
+  const lerAno = leitor(colunas.ano);
+  const lerCasos = leitor(colunas.casos);
+  const lerPop = leitor(colunas.populacao);
+  const lerIdhm = leitor(colunas.idhm);
   for (const linha of tab.linhas) {
-    const ano = numeroBR(linha[colunas.ano]);
-    const casos = numeroBR(linha[colunas.casos]);
+    const ano = lerAno(linha[colunas.ano]);
+    const casos = lerCasos(linha[colunas.casos]);
     if (!Number.isFinite(ano) || !Number.isFinite(casos)) continue;
     const reg = {
       ano,
-      local: colunas.local >= 0 ? linha[colunas.local] : 'Brasil',
+      local: colunas.local >= 0 ? traduzirRotulo(linha[colunas.local]) : 'Brasil',
       casos,
     };
-    if (colunas.populacao >= 0) reg.populacao = numeroBR(linha[colunas.populacao]);
-    if (colunas.idhm >= 0) reg.idhm = numeroBR(linha[colunas.idhm]);
+    if (lerPop) reg.populacao = lerPop(linha[colunas.populacao]);
+    if (lerIdhm) reg.idhm = lerIdhm(linha[colunas.idhm]);
     registros.push(reg);
   }
   return registros;

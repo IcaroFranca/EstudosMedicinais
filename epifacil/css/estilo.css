@@ -1,6 +1,6 @@
 /* ===========================================================================
    EpiFácil — design inspirado no Portal de Chamados da Flexibase
-   Geist + Geist Mono, cinzas neutros, primária roxo-azulada (#6469F2),
+   Geist + Geist Mono, cinzas azulados, primária azul-marinho (#16305B),
    cantos de 6px, sidebar de altura total e retrátil.
    =========================================================================== */
 
@@ -9,23 +9,23 @@
   --fonte-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Tema claro */
-  --fundo: #fafafa;
+  --fundo: #f6f8fb;
   --cartao: #ffffff;
-  --superficie: #f5f5f5;          /* cabeçalho de tabela, áreas sutis */
+  --superficie: #f3f6fa;          /* cabeçalho de tabela, áreas sutis */
   --sidebar-fundo: #ffffff;
-  --texto: #0a0a0a;
-  --texto-suave: #6b6b6b;
-  --texto-nav: #3d3d3d;
-  --borda: #e5e5e5;
-  --borda-forte: #d4d4d4;
-  --primaria: #5b60e8;            /* botões principais */
-  --primaria-escura: #4a4fd6;
-  --destaque: #4f54d9;            /* links, itens ativos */
-  --primaria-clara: rgba(100, 105, 242, .09);
-  --ativo-fundo: #f0f0f0;         /* item de navegação ativo */
-  --anel: rgba(100, 105, 242, .25);
-  --foco: #6469f2;
-  --emblema: #f0f0f0;
+  --texto: #0a1830;
+  --texto-suave: #5a6b80;
+  --texto-nav: #33445c;
+  --borda: #e1e7ef;
+  --borda-forte: #cdd6e2;
+  --primaria: #16305b;            /* botões principais (azul-marinho) */
+  --primaria-escura: #0e2138;
+  --destaque: #35639b;            /* links, itens ativos */
+  --primaria-clara: #eaf0f7;
+  --ativo-fundo: #edf2f8;         /* item de navegação ativo */
+  --anel: rgba(91, 132, 181, .25);
+  --foco: #6b90bd;
+  --emblema: #edf2f8;
 
   --alerta-fundo: #fff8eb;
   --alerta-borda: #f3c96f;
@@ -50,23 +50,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --fundo: #121212;
-    --cartao: #171717;
-    --superficie: #1c1c1c;
-    --sidebar-fundo: #0f0f0f;
-    --texto: #f5f5f5;
-    --texto-suave: #a6a6a6;
-    --texto-nav: rgba(214, 214, 214, .78);
-    --borda: #2e2e2e;
-    --borda-forte: #3a3a3a;
-    --primaria: #6469f2;
-    --primaria-escura: #575ce0;
-    --destaque: #9a9df8;
-    --primaria-clara: rgba(100, 105, 242, .14);
-    --ativo-fundo: #242424;
-    --anel: rgba(100, 105, 242, .35);
-    --foco: #8185f5;
-    --emblema: #262626;
+    --fundo: #091628;
+    --cartao: #0f223d;
+    --superficie: #132a4a;
+    --sidebar-fundo: #0b1b32;
+    --texto: #e8eef6;
+    --texto-suave: #9db0c8;
+    --texto-nav: rgba(214, 226, 240, .8);
+    --borda: #1d3556;
+    --borda-forte: #2c4a72;
+    --primaria: #3a6ba5;
+    --primaria-escura: #33619a;
+    --destaque: #8db6e2;
+    --primaria-clara: rgba(74, 127, 184, .16);
+    --ativo-fundo: #16304f;
+    --anel: rgba(127, 169, 212, .3);
+    --foco: #7fa9d4;
+    --emblema: #16304f;
     --alerta-fundo: rgba(245, 158, 11, .08);
     --alerta-borda: rgba(245, 158, 11, .35);
     --erro: #f87171;
@@ -83,23 +83,23 @@
 }
 
 :root[data-theme="dark"] {
-  --fundo: #121212;
-  --cartao: #171717;
-  --superficie: #1c1c1c;
-  --sidebar-fundo: #0f0f0f;
-  --texto: #f5f5f5;
-  --texto-suave: #a6a6a6;
-  --texto-nav: rgba(214, 214, 214, .78);
-  --borda: #2e2e2e;
-  --borda-forte: #3a3a3a;
-  --primaria: #6469f2;
-  --primaria-escura: #575ce0;
-  --destaque: #9a9df8;
-  --primaria-clara: rgba(100, 105, 242, .14);
-  --ativo-fundo: #242424;
-  --anel: rgba(100, 105, 242, .35);
-  --foco: #8185f5;
-  --emblema: #262626;
+  --fundo: #091628;
+  --cartao: #0f223d;
+  --superficie: #132a4a;
+  --sidebar-fundo: #0b1b32;
+  --texto: #e8eef6;
+  --texto-suave: #9db0c8;
+  --texto-nav: rgba(214, 226, 240, .8);
+  --borda: #1d3556;
+  --borda-forte: #2c4a72;
+  --primaria: #3a6ba5;
+  --primaria-escura: #33619a;
+  --destaque: #8db6e2;
+  --primaria-clara: rgba(74, 127, 184, .16);
+  --ativo-fundo: #16304f;
+  --anel: rgba(127, 169, 212, .3);
+  --foco: #7fa9d4;
+  --emblema: #16304f;
   --alerta-fundo: rgba(245, 158, 11, .08);
   --alerta-borda: rgba(245, 158, 11, .35);
   --erro: #f87171;
@@ -259,7 +259,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .caminho [aria-current] { color: var(--texto); font-weight: 500; }
 .topo-acoes { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 
-.status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--raio); font-size: 11px; color: var(--texto-suave); }
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; white-space: nowrap; border-radius: var(--raio); font-size: 11px; color: var(--texto-suave); }
 .status .ponto { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .status.carregando .ponto { animation: pulsar 1.2s infinite ease-in-out; }
 .status.pronto .ponto { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .18); }
@@ -312,6 +312,21 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1480px; }
 .area-arquivo input { display: none; }
 .area-arquivo strong { font-weight: 600; font-size: .95rem; }
 .area-arquivo span { color: var(--texto-suave); font-size: .85rem; }
+
+/* Escolha do tipo de dado e colunas de categoria */
+.opcoes-modo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.cartao-modo {
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px 40px;
+  border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--cartao); cursor: pointer;
+  font-weight: 400; transition: border-color .15s, background .15s;
+}
+.cartao-modo:hover { border-color: var(--borda-forte); }
+.cartao-modo:has(input:checked) { border-color: var(--primaria); background: var(--primaria-clara); }
+.cartao-modo input { position: absolute; left: 14px; top: 14px; accent-color: var(--primaria); }
+.cartao-modo strong { font-size: .9rem; font-weight: 600; }
+.cartao-modo span { font-size: .82rem; color: var(--texto-suave); }
+.colunas-categoria { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 16px; margin-bottom: 10px; }
+.colunas-categoria:empty { display: none; }
 
 #resumo-dados { margin-top: 12px; padding: 12px 14px; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-grande); font-size: .88rem; }
 
@@ -504,7 +519,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   @page { margin: 16mm 14mm; }
   :root:root:root {
     --texto: #0a0a0a; --texto-suave: #555; --borda: #ddd; --cartao: #fff; --fundo: #fff; --superficie: #fff;
-    --primaria: #5b60e8; --destaque: #4f54d9; --primaria-clara: #f1f1fe; --ativo-fundo: #fff;
+    --primaria: #16305b; --destaque: #35639b; --primaria-clara: #eef3f9; --ativo-fundo: #fff;
     --alerta-fundo: #fff8eb; --alerta-borda: #f3c96f;
     --cresce: #c4231a; --cresce-fundo: #fdecea; --cai: #15803d; --cai-fundo: #e7f5ec; --estavel: #555; --estavel-fundo: #f0f0f0;
     color-scheme: light;
@@ -516,7 +531,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   main { padding: 0; max-width: none; }
   .so-impressao { display: block !important; }
   .cartao { border: none; box-shadow: none; padding: 0; margin: 0 0 18pt; break-inside: auto; background: none; }
-  h2 { font-size: 13pt; break-after: avoid; border-bottom: 1.5pt solid #5b60e8; padding-bottom: 4pt; }
+  h2 { font-size: 13pt; break-after: avoid; border-bottom: 1.5pt solid #16305b; padding-bottom: 4pt; }
   h2 .numero { display: none; }
   .grafico { height: auto !important; break-inside: avoid; }
   .imagem-relatorio { width: 100%; height: auto; display: block; margin: 6pt 0; break-inside: avoid; }

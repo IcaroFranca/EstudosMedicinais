@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#121212">
+  <meta name="theme-color" content="#0e2138">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -128,13 +128,43 @@
       <div id="resumo-dados" class="oculto"></div>
 
       <div id="mapeamento" class="oculto">
-        <h3>Quais colunas são o quê?</h3>
-        <div class="grade-campos">
-          <label>Ano<select id="col-ano"></select></label>
-          <label>Local (UF, região…)<select id="col-local"></select></label>
-          <label>Número de casos<select id="col-casos"></select></label>
-          <label>População ou denominador (opcional)<select id="col-populacao"></select></label>
-          <label>IDHM (opcional)<select id="col-idhm"></select></label>
+        <h3>O que a planilha traz?</h3>
+        <div class="opcoes-modo" role="radiogroup" aria-label="Tipo de dado">
+          <label class="cartao-modo">
+            <input type="radio" name="modo-dados" value="contagens">
+            <strong>Números de casos</strong>
+            <span>Contagens por ano (casos, óbitos, internações). A ferramenta calcula as taxas com a população.</span>
+          </label>
+          <label class="cartao-modo">
+            <input type="radio" name="modo-dados" value="indicador">
+            <strong>Valores já calculados</strong>
+            <span>Prevalência, taxa, proporção, média ou outro indicador pronto, com ou sem intervalo de confiança.</span>
+          </label>
+        </div>
+
+        <div id="campos-contagens">
+          <div class="grade-campos">
+            <label>Ano<select id="col-ano"></select></label>
+            <label>Local (UF, região…)<select id="col-local"></select></label>
+            <label>Número de casos<select id="col-casos"></select></label>
+            <label>População ou denominador (opcional)<select id="col-populacao"></select></label>
+            <label>IDHM (opcional)<select id="col-idhm"></select></label>
+          </div>
+        </div>
+
+        <div id="campos-indicador" class="oculto">
+          <div class="grade-campos">
+            <label>Ano<select id="ind-ano"></select></label>
+            <label>Indicador a analisar<select id="ind-valor"></select></label>
+            <label>Limite inferior do IC (opcional)<select id="ind-ic-inf"></select></label>
+            <label>Limite superior do IC (opcional)<select id="ind-ic-sup"></select></label>
+            <label>Como mostrar os valores<select id="ind-escala">
+              <option value="100">Em % (os valores vão de 0 a 1)</option>
+              <option value="1">Como estão na planilha</option>
+            </select></label>
+          </div>
+          <div id="colunas-categoria" class="colunas-categoria"></div>
+          <p id="contexto-colunas" class="ajuda oculto"></p>
         </div>
         <button type="button" class="botao secundario" id="aplicar-colunas">Usar estas colunas</button>
       </div>
@@ -150,7 +180,10 @@
         <label>O que foi estudado
           <input type="text" id="agravo" placeholder="ex.: dengue em gestantes" value="">
         </label>
-        <label>Tipo de taxa
+        <label id="campo-nome-indicador" class="oculto">Nome do indicador (para o texto)
+          <input type="text" id="nome-indicador" placeholder="ex.: prevalência de hipertensão">
+        </label>
+        <label id="campo-tipo-taxa">Tipo de taxa
           <select id="indicador">
             <option value="incidência">Incidência</option>
             <option value="mortalidade">Mortalidade</option>
@@ -164,6 +197,11 @@
             <option value="Sistema de Informações sobre Mortalidade (SIM)">SIM</option>
             <option value="Sistema de Informações Hospitalares do SUS (SIH/SUS)">SIH/SUS</option>
             <option value="Sistema de Informações sobre Nascidos Vivos (SINASC)">SINASC</option>
+            <option value="NCD Risk Factor Collaboration (NCD-RisC)">NCD-RisC</option>
+            <option value="Global Burden of Disease (GBD/IHME)">GBD / IHME</option>
+            <option value="Organização Mundial da Saúde (OMS)">OMS</option>
+            <option value="Vigitel (Ministério da Saúde)">Vigitel</option>
+            <option value="Pesquisa Nacional de Saúde (PNS/IBGE)">PNS / IBGE</option>
             <option value="outra">Outra…</option>
           </select>
         </label>
@@ -172,7 +210,7 @@
         </label>
       </div>
 
-      <fieldset class="grupo">
+      <fieldset class="grupo" id="grupo-denominador">
         <legend>Denominador da taxa</legend>
         <label class="opcao"><input type="radio" name="denominador" value="ibge" checked> População do IBGE (busca automática)</label>
         <label class="opcao" id="opcao-coluna"><input type="radio" name="denominador" value="coluna"> Coluna de população/denominador da planilha</label>
@@ -225,7 +263,7 @@
         <div id="tabela-taxas" class="tabela-rolavel"></div>
         <div class="botoes">
           <button type="button" class="botao secundario" id="baixar-grafico-taxas">Baixar gráfico (PNG)</button>
-          <button type="button" class="botao secundario" id="baixar-taxas">Baixar taxas (CSV)</button>
+          <button type="button" class="botao secundario" id="baixar-taxas">Baixar tabela (CSV)</button>
         </div>
       </section>
 
