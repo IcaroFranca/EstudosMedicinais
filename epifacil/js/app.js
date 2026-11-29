@@ -3,6 +3,10 @@ import {
 } from './dados.js';
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
+import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
+
+iniciarNavegacao();
+atualizarNavegacao({ temDados: false, analisado: false });
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
 const $ = (id) => document.getElementById(id);
@@ -181,6 +185,9 @@ function definirRegistros(registros, nomeArquivo = '') {
 
   $('etapa-estudo').classList.remove('desativado');
   $('analisar').disabled = false;
+  // Dados novos: resultados antigos deixam de valer
+  $('resultados').classList.add('oculto');
+  atualizarNavegacao({ temDados: true, analisado: false });
 }
 
 function mostrarResumo(html) {
@@ -345,6 +352,7 @@ async function analisar() {
     desenharCorrelacao(correlacao, paresCorrelacao, indicador);
     await desenharMapa(mediasComparaveis, multiplicador, rotuloDenominador, avisos);
     escreverTextos(ctx);
+    atualizarNavegacao({ temDados: true, analisado: true });
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);

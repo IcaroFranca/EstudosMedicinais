@@ -32,6 +32,9 @@
 <body>
   <header class="topo">
     <div class="topo-conteudo">
+      <button type="button" class="botao-menu" id="botao-menu" aria-label="Abrir navegação" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
       <div class="marca">
         <img src="favicon.svg" alt="" width="28" height="28">
         <div class="marca-texto">
@@ -51,6 +54,38 @@
     </div>
   </header>
 
+  <div class="layout">
+  <div class="fundo-menu" id="fundo-menu" hidden></div>
+  <aside class="sidebar" id="sidebar" aria-label="Navegação">
+    <nav>
+      <p class="sidebar-titulo">Ferramentas</p>
+      <a class="sidebar-ferramenta" href="./" aria-current="page">
+        <img src="favicon.svg" alt="" width="18" height="18"> EpiFácil
+      </a>
+      <p class="sidebar-em-breve">Mais ferramentas em breve</p>
+
+      <p class="sidebar-titulo">Nesta análise</p>
+      <ol class="sidebar-etapas" id="sidebar-etapas">
+        <li><a href="#etapa-dados" data-secao="etapa-dados"><span class="marcador">1</span><span class="rotulo">Seus dados</span></a></li>
+        <li><a href="#etapa-estudo" data-secao="etapa-estudo"><span class="marcador">2</span><span class="rotulo">Sobre o estudo</span></a></li>
+        <li>
+          <a href="#cartao-taxas" data-secao="cartao-taxas" data-resultado><span class="marcador">3</span><span class="rotulo">Resultados</span></a>
+          <ul class="sidebar-subitens">
+            <li><a href="#cartao-taxas" data-secao="cartao-taxas" data-resultado>Taxas</a></li>
+            <li><a href="#cartao-tendencia" data-secao="cartao-tendencia" data-resultado>Tendência temporal</a></li>
+            <li><a href="#cartao-correlacao" data-secao="cartao-correlacao" data-resultado>Correlação com o IDHM</a></li>
+            <li><a href="#cartao-mapa" data-secao="cartao-mapa" data-resultado>Mapa</a></li>
+            <li><a href="#cartao-texto" data-secao="cartao-texto" data-resultado>Texto para o artigo</a></li>
+          </ul>
+        </li>
+      </ol>
+
+      <p class="sidebar-titulo">Minhas análises</p>
+      <div id="lista-analises" class="lista-analises"></div>
+    </nav>
+  </aside>
+
+  <div class="coluna-principal">
   <main>
     <!-- 1. Dados -->
     <section class="cartao" id="etapa-dados">
@@ -144,7 +179,7 @@
     <section id="resultados" class="oculto">
       <div id="avisos"></div>
 
-      <section class="cartao">
+      <section class="cartao" id="cartao-taxas">
         <h2><span class="numero">3</span> Taxas</h2>
         <div class="acoes-grafico">
           <button type="button" class="botao pequeno" id="marcar-todos">Marcar todos</button>
@@ -183,7 +218,7 @@
         </div>
       </section>
 
-      <section class="cartao">
+      <section class="cartao" id="cartao-texto">
         <h2>Texto para o artigo</h2>
         <p class="ajuda">Revise antes de usar: confira o período, a fonte e os nomes.</p>
         <div class="bloco-texto">
@@ -206,5 +241,7 @@
   <footer class="rodape">
     Cálculos feitos em R (webR), no próprio navegador. População e mapas: IBGE. IDHM 2010: Atlas do Desenvolvimento Humano no Brasil.
   </footer>
+  </div>
+  </div>
 </body>
 </html>
