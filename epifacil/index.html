@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EpiFácil</title>
+  <meta name="description" content="Estatística para estudos ecológicos, sem precisar programar.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div>
+        <h1>EpiFácil</h1>
+        <p class="subtitulo">Estatística para estudos ecológicos, sem precisar programar.</p>
+      </div>
+      <div id="status-r" class="status carregando" role="status">
+        <span class="ponto"></span><span id="status-r-texto">Carregando o R…</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. Dados -->
+    <section class="cartao" id="etapa-dados">
+      <h2><span class="numero">1</span> Seus dados</h2>
+      <p class="ajuda">Envie a planilha exportada do TabNet (CSV) ou uma planilha do Excel. Pode ser no formato do TabNet, com os anos nas colunas, ou uma tabela com colunas de ano, local e número de casos.</p>
+
+      <label class="area-arquivo" id="area-arquivo">
+        <input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls,.ods">
+        <strong>Clique para escolher o arquivo</strong>
+        <span>ou arraste e solte aqui (CSV, XLSX)</span>
+      </label>
+      <button type="button" class="botao secundario" id="usar-exemplo">Usar planilha de exemplo (dados fictícios)</button>
+
+      <div id="resumo-dados" class="oculto"></div>
+
+      <div id="mapeamento" class="oculto">
+        <h3>Quais colunas são o quê?</h3>
+        <div class="grade-campos">
+          <label>Ano<select id="col-ano"></select></label>
+          <label>Local (UF, região…)<select id="col-local"></select></label>
+          <label>Número de casos<select id="col-casos"></select></label>
+          <label>População ou denominador (opcional)<select id="col-populacao"></select></label>
+          <label>IDHM (opcional)<select id="col-idhm"></select></label>
+        </div>
+        <button type="button" class="botao secundario" id="aplicar-colunas">Usar estas colunas</button>
+      </div>
+
+      <div id="previa" class="oculto tabela-rolavel"></div>
+    </section>
+
+    <!-- 2. Estudo -->
+    <section class="cartao desativado" id="etapa-estudo">
+      <h2><span class="numero">2</span> Sobre o estudo</h2>
+      <p class="ajuda">Essas informações entram no texto de métodos e resultados.</p>
+      <div class="grade-campos">
+        <label>O que foi estudado
+          <input type="text" id="agravo" placeholder="ex.: dengue em gestantes" value="">
+        </label>
+        <label>Tipo de taxa
+          <select id="indicador">
+            <option value="incidência">Incidência</option>
+            <option value="mortalidade">Mortalidade</option>
+            <option value="internação">Internação</option>
+            <option value="notificação">Notificação</option>
+          </select>
+        </label>
+        <label>Fonte dos dados
+          <select id="fonte">
+            <option value="Sistema de Informação de Agravos de Notificação (SINAN)">SINAN</option>
+            <option value="Sistema de Informações sobre Mortalidade (SIM)">SIM</option>
+            <option value="Sistema de Informações Hospitalares do SUS (SIH/SUS)">SIH/SUS</option>
+            <option value="Sistema de Informações sobre Nascidos Vivos (SINASC)">SINASC</option>
+            <option value="outra">Outra…</option>
+          </select>
+        </label>
+        <label id="campo-fonte-outra" class="oculto">Qual fonte?
+          <input type="text" id="fonte-outra" placeholder="ex.: Painel de Monitoramento">
+        </label>
+      </div>
+
+      <fieldset class="grupo">
+        <legend>Denominador da taxa</legend>
+        <label class="opcao"><input type="radio" name="denominador" value="ibge" checked> População do IBGE (busca automática)</label>
+        <label class="opcao" id="opcao-coluna"><input type="radio" name="denominador" value="coluna"> Coluna de população/denominador da planilha</label>
+        <label id="campo-rotulo-denominador" class="oculto">Nome do denominador
+          <input type="text" id="rotulo-denominador" placeholder="ex.: nascidos vivos">
+        </label>
+        <p class="aviso-leve">Para mortalidade infantil ou materna, o denominador correto são os <strong>nascidos vivos</strong> (SINASC), por 1.000. Nesse caso, use uma coluna com esses números.</p>
+        <label>Taxa por
+          <select id="multiplicador">
+            <option value="100000">100 mil</option>
+            <option value="10000">10 mil</option>
+            <option value="1000">1.000</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset class="grupo">
+        <legend>Análises</legend>
+        <label class="opcao"><input type="checkbox" id="fazer-tendencia" checked> Tendência temporal (Prais-Winsten e variação percentual anual)</label>
+        <label class="opcao"><input type="checkbox" id="fazer-correlacao" checked> Correlação com o IDHM</label>
+        <label class="opcao"><input type="checkbox" id="fazer-mapa" checked> Mapa das taxas</label>
+      </fieldset>
+
+      <button type="button" class="botao principal" id="analisar" disabled>Analisar</button>
+      <p class="privacidade">Seus dados ficam no seu computador. Para buscar população e mapas, a ferramenta consulta o IBGE informando só os anos e os locais.</p>
+    </section>
+
+    <!-- 3. Resultados -->
+    <section id="resultados" class="oculto">
+      <div id="avisos"></div>
+
+      <section class="cartao">
+        <h2><span class="numero">3</span> Taxas</h2>
+        <div class="grafico"><canvas id="grafico-taxas"></canvas></div>
+        <p class="ajuda">Clique no nome de um local na legenda para mostrar ou esconder a linha.</p>
+        <div id="tabela-taxas" class="tabela-rolavel"></div>
+        <button type="button" class="botao secundario" id="baixar-taxas">Baixar taxas (CSV)</button>
+      </section>
+
+      <section class="cartao oculto" id="cartao-tendencia">
+        <h2>Tendência temporal</h2>
+        <p class="ajuda">Clique em um local para ver a explicação.</p>
+        <div id="tabela-tendencia" class="tabela-rolavel"></div>
+        <div id="explica-tendencia" class="explicacao"></div>
+      </section>
+
+      <section class="cartao oculto" id="cartao-correlacao">
+        <h2>Correlação com o IDHM</h2>
+        <div class="grafico pequeno"><canvas id="grafico-correlacao"></canvas></div>
+        <div id="explica-correlacao" class="explicacao"></div>
+      </section>
+
+      <section class="cartao oculto" id="cartao-mapa">
+        <h2>Mapa da taxa média do período</h2>
+        <div id="mapa"></div>
+        <button type="button" class="botao secundario" id="baixar-mapa">Baixar mapa (SVG)</button>
+      </section>
+
+      <section class="cartao">
+        <h2>Texto para o artigo</h2>
+        <p class="ajuda">Revise antes de usar: confira o período, a fonte e os nomes.</p>
+        <div class="bloco-texto">
+          <div class="bloco-topo"><h3>Métodos</h3><button type="button" class="botao copiar" data-copiar="texto-metodos">Copiar</button></div>
+          <p id="texto-metodos"></p>
+        </div>
+        <div class="bloco-texto">
+          <div class="bloco-topo"><h3>Resultados</h3><button type="button" class="botao copiar" data-copiar="texto-resultados">Copiar</button></div>
+          <p id="texto-resultados"></p>
+        </div>
+        <div class="bloco-texto">
+          <div class="bloco-topo"><h3>Referências</h3><button type="button" class="botao copiar" data-copiar="texto-referencias">Copiar</button></div>
+          <div id="texto-referencias"></div>
+        </div>
+        <button type="button" class="botao secundario" id="baixar-script">Baixar script R (para conferir ou reproduzir)</button>
+      </section>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Cálculos feitos em R (webR), no próprio navegador. População e mapas: IBGE. IDHM 2010: Atlas do Desenvolvimento Humano no Brasil.
+  </footer>
+</body>
+</html>

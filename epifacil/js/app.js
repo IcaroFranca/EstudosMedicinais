@@ -1,0 +1,665 @@
+import {
+  lerArquivo, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
+} from './dados.js';
+import { identificarLocal, idhmDaUF } from './referencias.js';
+import * as T from './textos.js';
+
+const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
+const $ = (id) => document.getElementById(id);
+
+const estado = {
+  registros: null,      // [{ ano, local, casos, populacao?, idhm? }]
+  tabelaLonga: null,    // tabela aguardando o mapeamento de colunas
+  ignorados: [],
+  codigoR: '',
+  versaoR: 'R',
+  ultimo: null,         // última análise (para downloads)
+};
+
+// ---------------------------------------------------------------------------
+// R no navegador
+// ---------------------------------------------------------------------------
+let webR = null;
+const rPronto = iniciarR();
+
+async function iniciarR() {
+  const status = $('status-r');
+  try {
+    const { WebR } = await import(WEBR_URL);
+    webR = new WebR();
+    await webR.init();
+    estado.codigoR = await (await fetch('r/analises.R')).text();
+    await webR.evalRVoid(estado.codigoR);
+    const versao = await webR.evalRString('R.version.string');
+    estado.versaoR = `versão ${(versao.match(/\d+\.\d+\.\d+/) || ['?'])[0]}`;
+    status.className = 'status pronto';
+    $('status-r-texto').textContent = 'R pronto';
+  } catch (e) {
+    console.error(e);
+    status.className = 'status erro';
+    $('status-r-texto').textContent = 'Não foi possível carregar o R. Verifique a internet e recarregue a página.';
+    throw e;
+  }
+}
+
+// Converte o resultado do webR (toJs) em objetos JavaScript simples.
+function converterR(o) {
+  if (!o || typeof o !== 'object') return o;
+  if (o.type === 'null') return null;
+  if (o.type === 'list') {
+    const valores = o.values.map(converterR);
+    if (o.names && o.names.length) {
+      const obj = {};
+      o.names.forEach((n, i) => { obj[n] = valores[i]; });
+      return obj;
+    }
+    return valores;
+  }
+  if (Array.isArray(o.values)) {
+    const v = o.values.map((x) => (x === null ? NaN : x));
+    return v.length === 1 ? v[0] : v;
+  }
+  return o;
+}
+
+async function rodarR(codigo) {
+  await rPronto;
+  const abrigo = await new webR.Shelter();
+  try {
+    const resultado = await abrigo.evalR(codigo);
+    return converterR(await resultado.toJs());
+  } finally {
+    abrigo.purge();
+  }
+}
+
+const rStr = (s) => JSON.stringify(String(s));
+const rVetor = (lista, texto = false) =>
+  `c(${lista.map((v) => (texto ? rStr(v) : (Number.isFinite(v) ? String(v) : 'NA'))).join(', ')})`;
+
+// ---------------------------------------------------------------------------
+// Etapa 1: dados
+// ---------------------------------------------------------------------------
+$('arquivo').addEventListener('change', (e) => {
+  const arquivo = e.target.files[0];
+  if (arquivo) abrirArquivo(arquivo);
+});
+
+const area = $('area-arquivo');
+area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('arrastando'); });
+area.addEventListener('dragleave', () => area.classList.remove('arrastando'));
+area.addEventListener('drop', (e) => {
+  e.preventDefault();
+  area.classList.remove('arrastando');
+  const arquivo = e.dataTransfer.files[0];
+  if (arquivo) abrirArquivo(arquivo);
+});
+
+$('usar-exemplo').addEventListener('click', async () => {
+  const resposta = await fetch('exemplos/exemplo_tabnet_ficticio.csv');
+  const blob = await resposta.blob();
+  await abrirArquivo(new File([blob], 'exemplo_tabnet_ficticio.csv'));
+  if (!$('agravo').value) $('agravo').value = 'dengue (dados fictícios)';
+});
+
+async function abrirArquivo(arquivo) {
+  try {
+    const tabela = await lerArquivo(arquivo);
+    const tab = interpretarTabela(tabela);
+    if (tab.formato === 'largo') {
+      $('mapeamento').classList.add('oculto');
+      estado.ignorados = tab.ignorados;
+      definirRegistros(consolidar(tab.registros), arquivo.name);
+    } else {
+      estado.tabelaLonga = tab;
+      mostrarMapeamento(tab);
+    }
+  } catch (e) {
+    console.error(e);
+    mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${e.message || ''}`);
+  }
+}
+
+function mostrarMapeamento(tab) {
+  const opcoes = (incluirNenhuma) =>
+    (incluirNenhuma ? '<option value="-1">(não tem)</option>' : '') +
+    tab.cabecalho.map((c, i) => `<option value="${i}">${escapar(c || `Coluna ${i + 1}`)}</option>`).join('');
+  const campos = { ano: false, local: true, casos: false, populacao: true, idhm: true };
+  for (const [campo, opcional] of Object.entries(campos)) {
+    const sel = $(`col-${campo}`);
+    sel.innerHTML = opcoes(opcional);
+    const sugestao = tab.sugestao[campo];
+    sel.value = String(sugestao >= 0 ? sugestao : (opcional ? -1 : 0));
+  }
+  $('mapeamento').classList.remove('oculto');
+  mostrarResumo('Escolha abaixo qual coluna corresponde a cada informação e clique em <strong>Usar estas colunas</strong>.');
+}
+
+$('aplicar-colunas').addEventListener('click', () => {
+  const colunas = {};
+  for (const campo of ['ano', 'local', 'casos', 'populacao', 'idhm']) colunas[campo] = Number($(`col-${campo}`).value);
+  const registros = registrosDoFormatoLongo(estado.tabelaLonga, colunas);
+  estado.ignorados = [];
+  definirRegistros(consolidar(registros));
+});
+
+function definirRegistros(registros, nomeArquivo = '') {
+  if (!registros.length) {
+    mostrarResumo('<strong>Não encontrei dados de casos por ano.</strong> Confira se a planilha tem os anos e os números de casos.');
+    return;
+  }
+  // Nomes padronizados ("52 Goiás" vira "Goiás"); locais não reconhecidos mantêm o nome original.
+  for (const r of registros) {
+    r.id = identificarLocal(r.local);
+    if (r.id) r.local = r.id.nome;
+  }
+  registros = consolidar(registros);
+  estado.registros = registros;
+
+  const locais = [...new Set(registros.map((r) => r.local))];
+  const anos = registros.map((r) => r.ano);
+  const total = registros.reduce((s, r) => s + r.casos, 0);
+  const niveis = new Set(registros.map((r) => r.id?.nivel).filter(Boolean));
+  const nomesNivel = { uf: 'unidades da federação', regiao: 'regiões', brasil: 'Brasil' };
+  const naoReconhecidos = [...new Set(registros.filter((r) => !r.id).map((r) => r.local))];
+
+  let html = `<strong>${nomeArquivo ? escapar(nomeArquivo) + ': ' : ''}dados carregados.</strong> `;
+  html += `${locais.length} ${locais.length === 1 ? 'local' : 'locais'}`;
+  if (niveis.size) html += ` (${[...niveis].map((n) => nomesNivel[n]).join(', ')})`;
+  html += `, de ${Math.min(...anos)} a ${Math.max(...anos)}, total de ${T.fmtInt(total)} casos.`;
+  if (estado.ignorados.length) html += `<br>Linhas ignoradas: ${estado.ignorados.map(escapar).join(', ')}.`;
+  if (naoReconhecidos.length) {
+    html += `<br>Não reconheci como UF ou região: ${naoReconhecidos.slice(0, 8).map(escapar).join(', ')}${naoReconhecidos.length > 8 ? '…' : ''}. Para esses locais, a população precisa vir de uma coluna da planilha.`;
+  }
+  mostrarResumo(html);
+  mostrarPrevia(registros);
+
+  const temPop = registros.some((r) => Number.isFinite(r.populacao));
+  $('opcao-coluna').classList.toggle('oculto', !temPop);
+  document.querySelector(`input[name="denominador"][value="${temPop ? 'coluna' : 'ibge'}"]`).checked = true;
+  atualizarDenominador();
+
+  $('etapa-estudo').classList.remove('desativado');
+  $('analisar').disabled = false;
+}
+
+function mostrarResumo(html) {
+  const el = $('resumo-dados');
+  el.innerHTML = html;
+  el.classList.remove('oculto');
+}
+
+function mostrarPrevia(registros) {
+  const anos = [...new Set(registros.map((r) => r.ano))].sort((a, b) => a - b);
+  const locais = [...new Set(registros.map((r) => r.local))];
+  const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, r.casos]));
+  let html = '<table><thead><tr><th>Local</th>' + anos.map((a) => `<th>${a}</th>`).join('') + '</tr></thead><tbody>';
+  for (const l of locais.slice(0, 8)) {
+    html += `<tr><td>${escapar(l)}</td>` + anos.map((a) => `<td>${T.fmtInt(valor.get(`${l}|${a}`))}</td>`).join('') + '</tr>';
+  }
+  html += '</tbody></table>';
+  if (locais.length > 8) html += `<p class="ajuda">Mostrando 8 de ${locais.length} locais (número de casos).</p>`;
+  const el = $('previa');
+  el.innerHTML = html;
+  el.classList.remove('oculto');
+}
+
+// ---------------------------------------------------------------------------
+// Etapa 2: opções do estudo
+// ---------------------------------------------------------------------------
+document.querySelectorAll('input[name="denominador"]').forEach((el) => el.addEventListener('change', atualizarDenominador));
+function atualizarDenominador() {
+  const coluna = denominadorEscolhido() === 'coluna';
+  $('campo-rotulo-denominador').classList.toggle('oculto', !coluna);
+}
+const denominadorEscolhido = () => document.querySelector('input[name="denominador"]:checked').value;
+
+$('fonte').addEventListener('change', () => {
+  $('campo-fonte-outra').classList.toggle('oculto', $('fonte').value !== 'outra');
+});
+
+$('analisar').addEventListener('click', analisar);
+
+// ---------------------------------------------------------------------------
+// Etapa 3: análise
+// ---------------------------------------------------------------------------
+async function analisar() {
+  const botao = $('analisar');
+  botao.disabled = true;
+  botao.textContent = webR ? 'Analisando…' : 'Esperando o R carregar…';
+  const avisos = [];
+  try {
+    await rPronto;
+    botao.textContent = 'Analisando…';
+
+    const usarIBGE = denominadorEscolhido() === 'ibge';
+    const multiplicador = Number($('multiplicador').value);
+    const rotuloDenominador = usarIBGE ? '' : $('rotulo-denominador').value.trim();
+    let registros = estado.registros.map((r) => ({ ...r }));
+    let resumoPop = { anosInterpolados: new Set(), semPopulacao: [], usouIBGE: false };
+
+    if (usarIBGE) {
+      registros.forEach((r) => { delete r.populacao; });
+      botao.textContent = 'Buscando população no IBGE…';
+      try {
+        resumoPop = await preencherPopulacao(registros);
+      } catch (e) {
+        throw new Error(`Não consegui buscar a população no IBGE (${e.message}). Verifique a internet ou use uma coluna de população.`);
+      }
+      botao.textContent = 'Analisando…';
+    }
+
+    const semPop = registros.filter((r) => !(r.populacao > 0));
+    if (semPop.length) {
+      const locais = [...new Set(semPop.map((r) => `${r.local} (${r.ano})`))];
+      avisos.push(`Sem população para ${semPop.length} registro(s), que ficaram de fora: ${locais.slice(0, 10).map(escapar).join(', ')}${locais.length > 10 ? '…' : ''}. O IBGE tem estimativas a partir de 2001.`);
+    }
+    registros = registros.filter((r) => r.populacao > 0);
+    if (!registros.length) throw new Error('Nenhum registro tem população para calcular a taxa.');
+    for (const r of registros) r.taxa = (r.casos / r.populacao) * multiplicador;
+
+    const anosInterpolados = [...resumoPop.anosInterpolados].sort((a, b) => a - b);
+    if (anosInterpolados.length) {
+      avisos.push(`O IBGE não publicou estimativa de população para ${anosInterpolados.join(', ')}. Para ${anosInterpolados.length > 1 ? 'esses anos' : 'esse ano'}, usei interpolação linear entre os anos vizinhos (isso já está descrito no texto de métodos).`);
+    }
+
+    // Taxa média do período por local (total de casos / soma das populações)
+    const porLocal = agrupar(registros, (r) => r.local);
+    const medias = [...porLocal].map(([local, lista]) => ({
+      local,
+      id: lista[0].id,
+      casos: soma(lista, 'casos'),
+      taxa: (soma(lista, 'casos') / soma(lista, 'populacao')) * multiplicador,
+      idhmColuna: media(lista.map((r) => r.idhm).filter(Number.isFinite)),
+    }));
+    // Brasil total não entra na comparação entre locais
+    const mediasComparaveis = medias.length > 1 ? medias.filter((m) => m.id?.nivel !== 'brasil') : medias;
+
+    // Correlação com IDHM: coluna da planilha ou IDHM 2010 embutido (só UFs)
+    let paresCorrelacao = [];
+    let idhmEmbutido = false;
+    if ($('fazer-correlacao').checked) {
+      const comColuna = mediasComparaveis.filter((m) => Number.isFinite(m.idhmColuna));
+      if (comColuna.length >= 4) {
+        paresCorrelacao = comColuna.map((m) => ({ local: m.local, x: m.idhmColuna, y: m.taxa }));
+      } else {
+        paresCorrelacao = mediasComparaveis
+          .filter((m) => m.id?.nivel === 'uf')
+          .map((m) => ({ local: m.local, sigla: m.id.sigla, x: idhmDaUF(m.id.codigo), y: m.taxa }));
+        idhmEmbutido = true;
+      }
+      if (paresCorrelacao.length < 4) {
+        avisos.push('A correlação com o IDHM precisa de pelo menos 4 locais com IDHM. A ferramenta já tem o IDHM 2010 das UFs; para regiões ou municípios, inclua uma coluna de IDHM na planilha.');
+        paresCorrelacao = [];
+      }
+    }
+
+    // Código R
+    const fazerTendencia = $('fazer-tendencia').checked;
+    let codigo = montarCodigoDados(registros, multiplicador);
+    codigo += 'res <- list()\n';
+    if (fazerTendencia) codigo += 'res$tendencias <- tendencia_por_local(taxas)\n';
+    if (paresCorrelacao.length) {
+      codigo += `idhm <- ${rVetor(paresCorrelacao.map((p) => p.x))}\n`;
+      codigo += `taxa_media <- ${rVetor(paresCorrelacao.map((p) => p.y))}\n`;
+      codigo += 'res$correlacao <- correlacao(idhm, taxa_media, "auto")\n';
+    }
+    codigo += 'res';
+    const resultado = await rodarR(codigo);
+
+    const tendencias = fazerTendencia
+      ? Object.entries(resultado.tendencias || {}).map(([local, t]) => ({ ...t, local }))
+      : [];
+    for (const t of tendencias) {
+      if (t.ajuste_zero) avisos.push(`${escapar(t.local)}: há anos com taxa zero. Para calcular o logaritmo, somei metade da menor taxa positiva a todos os anos.`);
+    }
+    const correlacao = resultado.correlacao || null;
+
+    const indicador = $('indicador').value;
+    const ctx = {
+      agravo: $('agravo').value.trim() || 'o agravo estudado',
+      indicador,
+      fonte: $('fonte').value === 'outra' ? ($('fonte-outra').value.trim() || 'fonte não informada') : $('fonte').value,
+      nivelTexto: textoNivel(registros),
+      anoInicio: Math.min(...registros.map((r) => r.ano)),
+      anoFim: Math.max(...registros.map((r) => r.ano)),
+      usouIBGE: resumoPop.usouIBGE,
+      anosInterpolados,
+      multiplicador,
+      rotuloDenominador,
+      temTendencia: fazerTendencia && tendencias.some((t) => !t.erro),
+      tendencias: tendencias.filter((t) => medias.length === 1 || t.local !== 'Brasil' || mediasComparaveis.length === medias.length),
+      correlacao,
+      idhmEmbutido,
+      versaoR: estado.versaoR,
+      totalCasos: soma(registros.filter((r) => mediasComparaveis.some((m) => m.local === r.local)), 'casos'),
+      medias: mediasComparaveis,
+    };
+
+    estado.ultimo = { registros, multiplicador, paresCorrelacao, fazerTendencia, ctx };
+
+    mostrarAvisos(avisos);
+    $('resultados').classList.remove('oculto');
+    desenharTaxas(registros, medias, multiplicador, rotuloDenominador);
+    desenharTendencias(tendencias, `taxa de ${indicador}`);
+    desenharCorrelacao(correlacao, paresCorrelacao, indicador);
+    await desenharMapa(mediasComparaveis, multiplicador, rotuloDenominador, avisos);
+    escreverTextos(ctx);
+    $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    console.error(e);
+    mostrarAvisos([...avisos, `<strong>Erro:</strong> ${escapar(e.message || String(e))}`], true);
+    $('resultados').classList.remove('oculto');
+  } finally {
+    botao.disabled = false;
+    botao.textContent = 'Analisar';
+  }
+}
+
+function montarCodigoDados(registros, multiplicador) {
+  return [
+    'dados <- data.frame(',
+    `  ano = ${rVetor(registros.map((r) => r.ano))},`,
+    `  local = ${rVetor(registros.map((r) => r.local), true)},`,
+    `  casos = ${rVetor(registros.map((r) => r.casos))},`,
+    `  populacao = ${rVetor(registros.map((r) => r.populacao))},`,
+    '  stringsAsFactors = FALSE',
+    ')',
+    `taxas <- calcular_taxas(dados, multiplicador = ${multiplicador})`,
+    '',
+  ].join('\n');
+}
+
+function textoNivel(registros) {
+  const niveis = new Set(registros.map((r) => r.id?.nivel || 'outro'));
+  niveis.delete('brasil');
+  if (niveis.size === 0) return 'o Brasil como um todo';
+  if (niveis.size > 1) return 'local de ocorrência';
+  return { uf: 'unidade da federação', regiao: 'região geográfica', outro: 'local' }[[...niveis][0]];
+}
+
+// ---------------------------------------------------------------------------
+// Desenho dos resultados
+// ---------------------------------------------------------------------------
+const CORES = ['#0f6e6e', '#d1495b', '#edae49', '#00798c', '#30638e', '#8d6a9f', '#6a994e', '#bc4749', '#3d405b', '#e07a5f'];
+const graficos = {};
+
+function corDoTexto() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--texto-suave').trim() || '#5b6675';
+}
+
+function desenharTaxas(registros, medias, multiplicador, rotulo) {
+  const anos = [...new Set(registros.map((r) => r.ano))].sort((a, b) => a - b);
+  const ordem = [...medias].sort((a, b) => b.taxa - a.taxa).map((m) => m.local);
+  const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, r]));
+  const unidade = T.textoMultiplicador(multiplicador, rotulo);
+
+  graficos.taxas?.destroy();
+  // Com muitos locais a legenda ocupa espaço; aumenta a altura para o gráfico não encolher.
+  const porLinha = window.innerWidth < 600 ? 2 : 5;
+  $('grafico-taxas').parentElement.style.height = `${300 + Math.ceil(ordem.length / porLinha) * 22}px`;
+  Chart.defaults.color = corDoTexto();
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  graficos.taxas = new Chart($('grafico-taxas'), {
+    type: 'line',
+    data: {
+      labels: anos,
+      datasets: ordem.map((local, i) => ({
+        label: local,
+        data: anos.map((a) => valor.get(`${local}|${a}`)?.taxa ?? null),
+        borderColor: CORES[i % CORES.length],
+        backgroundColor: CORES[i % CORES.length],
+        tension: 0.25,
+        pointRadius: 3,
+        hidden: ordem.length > 6 && i >= 6,
+      })),
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: 'nearest', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${T.fmt(c.parsed.y)}` } },
+      },
+      scales: { y: { title: { display: true, text: `Taxa por ${unidade}` }, beginAtZero: true } },
+    },
+  });
+
+  let html = '<table><thead><tr><th>Local</th>' + anos.map((a) => `<th>${a}</th>`).join('') + '<th>Média do período</th></tr></thead><tbody>';
+  for (const local of ordem) {
+    const m = medias.find((x) => x.local === local);
+    html += `<tr><td>${escapar(local)}</td>` + anos.map((a) => `<td>${T.fmt(valor.get(`${local}|${a}`)?.taxa)}</td>`).join('') + `<td><strong>${T.fmt(m.taxa)}</strong></td></tr>`;
+  }
+  html += '</tbody></table>';
+  $('tabela-taxas').innerHTML = html;
+}
+
+function desenharTendencias(tendencias, indicador) {
+  const cartao = $('cartao-tendencia');
+  if (!tendencias.length) { cartao.classList.add('oculto'); return; }
+  cartao.classList.remove('oculto');
+  const ordem = [...tendencias].sort((a, b) => (b.vpa ?? -Infinity) - (a.vpa ?? -Infinity));
+  let html = '<table><thead><tr><th>Local</th><th>Período</th><th>VPA (%)</th><th>IC95%</th><th>p</th><th>Tendência</th></tr></thead><tbody>';
+  ordem.forEach((t, i) => {
+    if (t.erro) {
+      html += `<tr class="clicavel" data-i="${i}"><td>${escapar(t.local)}</td><td colspan="5">${escapar(t.erro)}</td></tr>`;
+      return;
+    }
+    const classe = t.tendencia === 'estacionária' ? 'estacionaria' : t.tendencia;
+    html += `<tr class="clicavel" data-i="${i}"><td>${escapar(t.local)}</td><td>${t.ano_inicio}–${t.ano_fim}</td><td>${T.fmt(t.vpa)}</td><td>${T.fmt(t.ic_inf)} a ${T.fmt(t.ic_sup)}</td><td>${T.fmtP(t.p).replace('p ', '').replace('= ', '')}</td><td><span class="selo ${classe}">${t.tendencia}</span></td></tr>`;
+  });
+  html += '</tbody></table>';
+  const tabela = $('tabela-tendencia');
+  tabela.innerHTML = html;
+  const explicar = (i) => {
+    tabela.querySelectorAll('tr').forEach((tr) => tr.classList.toggle('selecionado', tr.dataset.i === String(i)));
+    const t = ordem[i];
+    $('explica-tendencia').innerHTML = `<strong>${escapar(t.local)}:</strong> ${escapar(T.interpretarTendencia(t, indicador))}`;
+  };
+  tabela.querySelectorAll('tr.clicavel').forEach((tr) => tr.addEventListener('click', () => explicar(Number(tr.dataset.i))));
+  explicar(0);
+}
+
+function desenharCorrelacao(correlacao, pares, indicador) {
+  const cartao = $('cartao-correlacao');
+  if (!correlacao || !pares.length) { cartao.classList.add('oculto'); return; }
+  cartao.classList.remove('oculto');
+  graficos.correlacao?.destroy();
+  graficos.correlacao = new Chart($('grafico-correlacao'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: 'Locais',
+        data: pares.map((p) => ({ x: p.x, y: p.y, nome: p.sigla || p.local })),
+        backgroundColor: CORES[0],
+        pointRadius: 5,
+      }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => `${c.raw.nome}: IDHM ${T.fmt(c.raw.x, 3)}, taxa ${T.fmt(c.raw.y)}` } },
+      },
+      scales: {
+        x: { title: { display: true, text: 'IDHM' } },
+        y: { title: { display: true, text: `Taxa média de ${indicador}` }, beginAtZero: true },
+      },
+    },
+  });
+  $('explica-correlacao').textContent = T.interpretarCorrelacao(correlacao, 'IDHM', `taxa de ${indicador}`);
+}
+
+async function desenharMapa(medias, multiplicador, rotulo, avisos) {
+  const cartao = $('cartao-mapa');
+  const niveis = new Set(medias.map((m) => m.id?.nivel));
+  const nivel = niveis.size === 1 ? [...niveis][0] : null;
+  if (!$('fazer-mapa').checked || !(nivel === 'uf' || nivel === 'regiao') || medias.length < 2) {
+    cartao.classList.add('oculto');
+    return;
+  }
+  cartao.classList.remove('oculto');
+  const el = $('mapa');
+  el.innerHTML = '<p class="ajuda">Carregando mapa do IBGE…</p>';
+  let geo;
+  try {
+    geo = await buscarMalha(nivel);
+  } catch (e) {
+    el.innerHTML = `<p class="ajuda">Não foi possível carregar o mapa do IBGE (${escapar(e.message)}).</p>`;
+    return;
+  }
+  corrigirOrientacao(geo);
+  const valores = new Map(medias.map((m) => [String(m.id.codigo), m]));
+  const largura = 640;
+  const altura = 600;
+  const projecao = d3.geoMercator().fitExtent([[10, 10], [largura - 10, altura - 80]], geo);
+  const caminho = d3.geoPath(projecao);
+  const taxas = medias.map((m) => m.taxa);
+  const escala = d3.scaleSequential([Math.min(...taxas), Math.max(...taxas)], d3.interpolateYlOrRd);
+
+  const svg = d3.create('svg').attr('viewBox', `0 0 ${largura} ${altura}`).attr('xmlns', 'http://www.w3.org/2000/svg');
+  svg.append('g').selectAll('path').data(geo.features).join('path')
+    .attr('class', 'uf')
+    .attr('d', caminho)
+    .attr('fill', (f) => (valores.has(f.properties.codarea) ? escala(valores.get(f.properties.codarea).taxa) : '#cccccc'))
+    .append('title')
+    .text((f) => {
+      const m = valores.get(f.properties.codarea);
+      return m ? `${m.local}: ${T.fmt(m.taxa)}` : 'Sem dados';
+    });
+  if (nivel === 'uf') {
+    svg.append('g').selectAll('text').data(geo.features).join('text')
+      .attr('transform', (f) => `translate(${caminho.centroid(f)})`)
+      .attr('text-anchor', 'middle').attr('dy', '0.35em')
+      .style('font-size', '10px').style('font-weight', '600').style('fill', '#1c2430')
+      .text((f) => valores.get(f.properties.codarea)?.id?.sigla || '');
+  }
+
+  // Legenda
+  const legenda = svg.append('g').attr('transform', `translate(${largura / 2 - 150}, ${altura - 55})`);
+  const grad = svg.append('defs').append('linearGradient').attr('id', 'grad-mapa');
+  d3.range(0, 1.01, 0.1).forEach((t) => {
+    grad.append('stop').attr('offset', `${t * 100}%`).attr('stop-color', escala(escala.domain()[0] + t * (escala.domain()[1] - escala.domain()[0])));
+  });
+  legenda.append('rect').attr('width', 300).attr('height', 12).attr('fill', 'url(#grad-mapa)').attr('rx', 3);
+  legenda.append('text').attr('y', 28).text(T.fmt(escala.domain()[0]));
+  legenda.append('text').attr('x', 300).attr('y', 28).attr('text-anchor', 'end').text(T.fmt(escala.domain()[1]));
+  legenda.append('text').attr('x', 150).attr('y', 44).attr('text-anchor', 'middle')
+    .text(`Taxa média por ${T.textoMultiplicador(multiplicador, rotulo)}`);
+
+  el.innerHTML = '';
+  el.appendChild(svg.node());
+}
+
+// O GeoJSON do IBGE segue a regra do padrão RFC 7946 (anel externo anti-horário), mas o d3
+// espera o contrário e, sem isso, pinta o "mundo inteiro menos o estado". Inverte os anéis
+// de qualquer polígono cuja área esférica passe de meia esfera.
+function corrigirOrientacao(geo) {
+  for (const f of geo.features) {
+    const g = f.geometry;
+    const poligonos = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for (const aneis of poligonos) {
+      if (d3.geoArea({ type: 'Polygon', coordinates: aneis }) > 2 * Math.PI) {
+        aneis.forEach((anel) => anel.reverse());
+      }
+    }
+  }
+}
+
+function escreverTextos(ctx) {
+  $('texto-metodos').textContent = T.textoMetodos(ctx);
+  $('texto-resultados').textContent = T.textoResultados(ctx);
+  $('texto-referencias').innerHTML = '<ol>' + T.referencias(ctx).map((r) => `<li>${escapar(r)}</li>`).join('') + '</ol>';
+}
+
+function mostrarAvisos(avisos, erro = false) {
+  $('avisos').innerHTML = avisos.length
+    ? `<div class="alerta ${erro ? 'erro' : ''}"><strong>Atenção</strong><ul>${avisos.map((a) => `<li>${a}</li>`).join('')}</ul></div>`
+    : '';
+}
+
+// ---------------------------------------------------------------------------
+// Copiar e baixar
+// ---------------------------------------------------------------------------
+document.querySelectorAll('[data-copiar]').forEach((botao) => {
+  botao.addEventListener('click', async () => {
+    const texto = $(botao.dataset.copiar).innerText;
+    try {
+      await navigator.clipboard.writeText(texto);
+      botao.textContent = 'Copiado!';
+    } catch {
+      botao.textContent = 'Selecione e copie';
+    }
+    setTimeout(() => { botao.textContent = 'Copiar'; }, 1800);
+  });
+});
+
+$('baixar-taxas').addEventListener('click', () => {
+  const u = estado.ultimo;
+  if (!u) return;
+  const linhas = [['ano', 'local', 'casos', 'populacao', 'taxa'].join(';')];
+  for (const r of u.registros) {
+    linhas.push([r.ano, r.local, r.casos, r.populacao, r.taxa.toFixed(4).replace('.', ',')].join(';'));
+  }
+  baixar('﻿' + linhas.join('\r\n'), 'taxas.csv', 'text/csv;charset=utf-8');
+});
+
+$('baixar-mapa').addEventListener('click', () => {
+  const svg = $('mapa').querySelector('svg');
+  if (svg) baixar(svg.outerHTML, 'mapa.svg', 'image/svg+xml');
+});
+
+$('baixar-script').addEventListener('click', () => {
+  const u = estado.ultimo;
+  if (!u) return;
+  let s = '# Script gerado pelo EpiFácil\n';
+  s += `# Gerado em ${new Date().toLocaleString('pt-BR')}\n`;
+  s += '# Rode no R ou no RStudio para conferir ou reproduzir os resultados.\n\n';
+  s += '# ---- Funções ----\n' + estado.codigoR + '\n\n# ---- Dados ----\n';
+  s += montarCodigoDados(u.registros, u.multiplicador);
+  s += 'print(taxas)\n\n';
+  if (u.fazerTendencia) {
+    s += '# ---- Tendência temporal (Prais-Winsten) ----\n';
+    s += 'tendencias <- tendencia_por_local(taxas)\n';
+    s += 'tabela_tendencia <- do.call(rbind, lapply(tendencias, function(t) {\n';
+    s += '  if (!is.null(t$erro)) return(NULL)\n';
+    s += '  data.frame(local = t$local, vpa = t$vpa, ic95_inf = t$ic_inf, ic95_sup = t$ic_sup, p = t$p, tendencia = t$tendencia)\n';
+    s += '}))\nprint(tabela_tendencia, row.names = FALSE)\n\n';
+  }
+  if (u.paresCorrelacao.length) {
+    s += '# ---- Correlação com o IDHM ----\n';
+    s += `locais_correlacao <- ${rVetor(u.paresCorrelacao.map((p) => p.local), true)}\n`;
+    s += `idhm <- ${rVetor(u.paresCorrelacao.map((p) => p.x))}\n`;
+    s += `taxa_media <- ${rVetor(u.paresCorrelacao.map((p) => p.y))}\n`;
+    s += 'str(correlacao(idhm, taxa_media, "auto"))\n';
+  }
+  baixar(s, 'analise_epifacil.R', 'text/plain;charset=utf-8');
+});
+
+function baixar(conteudo, nome, tipo) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+function agrupar(lista, chave) {
+  const mapa = new Map();
+  for (const item of lista) {
+    const k = chave(item);
+    if (!mapa.has(k)) mapa.set(k, []);
+    mapa.get(k).push(item);
+  }
+  return mapa;
+}
+const soma = (lista, campo) => lista.reduce((s, x) => s + x[campo], 0);
+const media = (lista) => (lista.length ? lista.reduce((s, x) => s + x, 0) / lista.length : NaN);
+
+function escapar(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
