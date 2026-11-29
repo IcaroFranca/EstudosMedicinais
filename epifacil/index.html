@@ -127,9 +127,13 @@
           <button type="button" class="botao pequeno" id="desmarcar-todos">Desmarcar todos</button>
         </div>
         <div class="grafico"><canvas id="grafico-taxas"></canvas></div>
-        <p class="ajuda">Clique no nome de um local na legenda para mostrar ou esconder a linha.</p>
+        <p class="ajuda" id="ajuda-legenda">Clique em um local para mostrar ou esconder a linha.</p>
+        <div id="legenda-taxas" class="legenda"></div>
         <div id="tabela-taxas" class="tabela-rolavel"></div>
-        <button type="button" class="botao secundario" id="baixar-taxas">Baixar taxas (CSV)</button>
+        <div class="botoes">
+          <button type="button" class="botao secundario" id="baixar-grafico-taxas">Baixar gráfico (PNG)</button>
+          <button type="button" class="botao secundario" id="baixar-taxas">Baixar taxas (CSV)</button>
+        </div>
       </section>
 
       <section class="cartao oculto" id="cartao-tendencia">
@@ -143,12 +147,16 @@
         <h2>Correlação com o IDHM</h2>
         <div class="grafico pequeno"><canvas id="grafico-correlacao"></canvas></div>
         <div id="explica-correlacao" class="explicacao"></div>
+        <button type="button" class="botao secundario" id="baixar-grafico-correlacao">Baixar gráfico (PNG)</button>
       </section>
 
       <section class="cartao oculto" id="cartao-mapa">
         <h2>Mapa da taxa média do período</h2>
         <div id="mapa"></div>
-        <button type="button" class="botao secundario" id="baixar-mapa">Baixar mapa (SVG)</button>
+        <div class="botoes">
+          <button type="button" class="botao secundario" id="baixar-mapa-png">Baixar mapa (PNG)</button>
+          <button type="button" class="botao secundario" id="baixar-mapa">Baixar mapa (SVG)</button>
+        </div>
       </section>
 
       <section class="cartao">

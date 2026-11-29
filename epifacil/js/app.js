@@ -1,7 +1,7 @@
 import {
   lerArquivo, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
 } from './dados.js';
-import { identificarLocal, idhmDaUF } from './referencias.js';
+import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
@@ -395,12 +395,9 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
   const unidade = T.textoMultiplicador(multiplicador, rotulo);
 
   graficos.taxas?.destroy();
-  // Com muitos locais a legenda ocupa espaço; aumenta a altura para o gráfico não encolher.
-  const porLinha = window.innerWidth < 600 ? 2 : 5;
-  $('grafico-taxas').parentElement.style.height = `${300 + Math.ceil(ordem.length / porLinha) * 22}px`;
   Chart.defaults.color = corDoTexto();
   Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
-  graficos.taxas = new Chart($('grafico-taxas'), {
+  graficos.taxas = criarGrafico('grafico-taxas', {
     type: 'line',
     data: {
       labels: anos,
@@ -418,12 +415,14 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
       maintainAspectRatio: false,
       interaction: { mode: 'nearest', intersect: false },
       plugins: {
-        legend: { position: 'bottom', labels: { boxWidth: 12 } },
+        // Na tela a legenda é a lista agrupada por região (abaixo do gráfico); no PNG ela volta.
+        legend: { display: false, position: 'bottom', labels: { boxWidth: 12 } },
         tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${T.fmt(c.parsed.y)}` } },
       },
       scales: { y: { title: { display: true, text: `Taxa por ${unidade}` }, beginAtZero: true } },
     },
   });
+  desenharLegendaTaxas(medias);
 
   let html = '<table><thead><tr><th>Local</th>' + anos.map((a) => `<th>${a}</th>`).join('') + '<th>Média do período</th></tr></thead><tbody>';
   for (const local of ordem) {
@@ -434,11 +433,158 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
   $('tabela-taxas').innerHTML = html;
 }
 
+// Guarda a configuração original para poder redesenhar o gráfico em alta resolução no PNG.
+function criarGrafico(idCanvas, config) {
+  const grafico = new Chart($(idCanvas), config);
+  grafico.$configOriginal = config;
+  return grafico;
+}
+
+// PNG para artigo: fundo branco, texto escuro (mesmo no tema escuro) e 3x a resolução.
+const PNG_ESCALA = 3;
+const TEXTO_PNG = '#1c2430';
+
+async function exportarGraficoPNG(grafico, nomeArquivo, largura = 1000, altura = 600) {
+  if (!grafico) return;
+  if (!grafico.data.datasets.some((_, i) => grafico.isDatasetVisible(i))) {
+    alert('Marque pelo menos um local no gráfico antes de baixar.');
+    return;
+  }
+  const original = grafico.$configOriginal;
+  const caixa = document.createElement('div');
+  caixa.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;`;
+  const canvas = document.createElement('canvas');
+  canvas.width = largura;
+  canvas.height = altura;
+  caixa.appendChild(canvas);
+  document.body.appendChild(caixa);
+
+  const corAnterior = Chart.defaults.color;
+  const bordaAnterior = Chart.defaults.borderColor;
+  const fonteAnterior = Chart.defaults.font.size;
+  Chart.defaults.color = TEXTO_PNG;
+  Chart.defaults.borderColor = 'rgba(0, 0, 0, 0.12)';
+  Chart.defaults.font.size = 15;
+  // Eixos com texto escuro explícito (os eixos não herdam a cor padrão alterada depois)
+  const escalas = {};
+  for (const [nome, escala] of Object.entries(original.options.scales || {})) {
+    escalas[nome] = {
+      ...escala,
+      ticks: { ...(escala.ticks || {}), color: TEXTO_PNG },
+      title: { ...(escala.title || {}), color: TEXTO_PNG, font: { size: 16, weight: '600' } },
+      grid: { ...(escala.grid || {}), color: 'rgba(0, 0, 0, 0.1)' },
+    };
+  }
+  const fundoBranco = {
+    id: 'fundoBranco',
+    beforeDraw: (c) => {
+      const ctx = c.ctx;
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.restore();
+    },
+  };
+  let copia;
+  try {
+    copia = new Chart(canvas, {
+      type: original.type,
+      data: {
+        labels: original.data.labels,
+        // Só entram os locais marcados na tela (os desmarcados nem aparecem na legenda)
+        datasets: original.data.datasets.filter((_, i) => grafico.isDatasetVisible(i)).map((d) => ({ ...d, hidden: false })),
+      },
+      options: {
+        ...original.options,
+        responsive: false,
+        maintainAspectRatio: false,
+        animation: false,
+        devicePixelRatio: PNG_ESCALA,
+        scales: escalas,
+        plugins: {
+          ...original.options.plugins,
+          tooltip: { enabled: false },
+          legend: { ...(original.options.plugins?.legend || {}), display: true, labels: { boxWidth: 14, color: TEXTO_PNG } },
+        },
+      },
+      plugins: [fundoBranco],
+    });
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+    baixar(blob, nomeArquivo, 'image/png');
+  } finally {
+    copia?.destroy();
+    caixa.remove();
+    Chart.defaults.color = corAnterior;
+    Chart.defaults.borderColor = bordaAnterior;
+    Chart.defaults.font.size = fonteAnterior;
+  }
+}
+
+$('baixar-grafico-taxas').addEventListener('click', () => exportarGraficoPNG(graficos.taxas, 'grafico_taxas.png', 1100, 650));
+$('baixar-grafico-correlacao').addEventListener('click', () => exportarGraficoPNG(graficos.correlacao, 'grafico_correlacao_idhm.png', 900, 650));
+
+// Lista de locais para marcar/desmarcar. Quando os locais são UFs, agrupa nas 5 regiões;
+// clicar no nome da região marca ou desmarca todos os estados dela.
+function desenharLegendaTaxas(medias) {
+  const g = graficos.taxas;
+  const el = $('legenda-taxas');
+  const indice = new Map(g.data.datasets.map((d, i) => [d.label, i]));
+  const chip = (local) => {
+    const i = indice.get(local);
+    const cor = g.data.datasets[i].borderColor;
+    return `<button type="button" class="chip" data-i="${i}"><span class="cor" style="background:${cor}"></span>${escapar(local)}</button>`;
+  };
+  const ehUF = medias.length > 1 && medias.every((m) => m.id?.nivel === 'uf');
+  if (ehUF) {
+    el.className = 'legenda';
+    el.innerHTML = REGIOES.map((r) => {
+      const ufs = medias
+        .filter((m) => UFS.find((u) => u.codigo === m.id.codigo)?.regiao === r.codigo)
+        .sort((a, b) => a.local.localeCompare(b.local, 'pt-BR'));
+      if (!ufs.length) return '';
+      const indices = ufs.map((m) => indice.get(m.local)).join(',');
+      return `<div class="grupo-regiao"><button type="button" class="titulo-regiao" data-grupo="${indices}">${r.nome} <span></span></button>${ufs.map((m) => chip(m.local)).join('')}</div>`;
+    }).join('');
+    $('ajuda-legenda').textContent = 'Clique em um estado para mostrar ou esconder a linha, ou no nome da região para marcar ou desmarcar a região inteira.';
+  } else {
+    el.className = 'legenda plana';
+    el.innerHTML = g.data.datasets.map((d) => chip(d.label)).join('');
+    $('ajuda-legenda').textContent = 'Clique em um local para mostrar ou esconder a linha.';
+  }
+
+  el.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.i);
+    g.setDatasetVisibility(i, !g.isDatasetVisible(i));
+    g.update();
+    atualizarLegendaTaxas();
+  }));
+  el.querySelectorAll('.titulo-regiao').forEach((b) => b.addEventListener('click', () => {
+    const indices = b.dataset.grupo.split(',').map(Number);
+    const todosVisiveis = indices.every((i) => g.isDatasetVisible(i));
+    indices.forEach((i) => g.setDatasetVisibility(i, !todosVisiveis));
+    g.update();
+    atualizarLegendaTaxas();
+  }));
+  atualizarLegendaTaxas();
+}
+
+function atualizarLegendaTaxas() {
+  const g = graficos.taxas;
+  const el = $('legenda-taxas');
+  el.querySelectorAll('.chip').forEach((b) => b.classList.toggle('desligado', !g.isDatasetVisible(Number(b.dataset.i))));
+  el.querySelectorAll('.titulo-regiao').forEach((b) => {
+    const indices = b.dataset.grupo.split(',').map(Number);
+    const visiveis = indices.filter((i) => g.isDatasetVisible(i)).length;
+    b.querySelector('span').textContent = `${visiveis}/${indices.length}`;
+  });
+}
+
 function mostrarTodasAsLinhas(visivel) {
   const g = graficos.taxas;
   if (!g) return;
   g.data.datasets.forEach((_, i) => g.setDatasetVisibility(i, visivel));
   g.update();
+  atualizarLegendaTaxas();
 }
 $('marcar-todos').addEventListener('click', () => mostrarTodasAsLinhas(true));
 $('desmarcar-todos').addEventListener('click', () => mostrarTodasAsLinhas(false));
@@ -474,7 +620,7 @@ function desenharCorrelacao(correlacao, pares, indicador) {
   if (!correlacao || !pares.length) { cartao.classList.add('oculto'); return; }
   cartao.classList.remove('oculto');
   graficos.correlacao?.destroy();
-  graficos.correlacao = new Chart($('grafico-correlacao'), {
+  graficos.correlacao = criarGrafico('grafico-correlacao', {
     type: 'scatter',
     data: {
       datasets: [{
@@ -540,7 +686,12 @@ async function desenharMapa(medias, multiplicador, rotulo, avisos) {
     svg.append('g').selectAll('text').data(geo.features).join('text')
       .attr('transform', (f) => `translate(${caminho.centroid(f)})`)
       .attr('text-anchor', 'middle').attr('dy', '0.35em')
-      .style('font-size', '10px').style('font-weight', '600').style('fill', '#1c2430')
+      .style('font-size', '10px').style('font-weight', '600')
+      // Sigla branca sobre estados com cor escura, escura sobre os claros
+      .style('fill', (f) => {
+        const m = valores.get(f.properties.codarea);
+        return m && d3.hsl(escala(m.taxa)).l < 0.45 ? '#ffffff' : '#1c2430';
+      })
       .text((f) => valores.get(f.properties.codarea)?.id?.sigla || '');
   }
 
@@ -613,9 +764,46 @@ $('baixar-taxas').addEventListener('click', () => {
   baixar('﻿' + linhas.join('\r\n'), 'taxas.csv', 'text/csv;charset=utf-8');
 });
 
+// SVG do mapa independente do CSS da página: fundo branco e cores fixas.
+function svgDoMapaParaArquivo() {
+  const original = $('mapa').querySelector('svg');
+  if (!original) return null;
+  const svg = original.cloneNode(true);
+  const [, , largura, altura] = svg.getAttribute('viewBox').split(' ').map(Number);
+  svg.setAttribute('width', largura);
+  svg.setAttribute('height', altura);
+  const estilo = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  estilo.textContent = `.uf{stroke:#ffffff;stroke-width:.8} text{fill:${TEXTO_PNG};font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px}`;
+  const fundo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  fundo.setAttribute('width', largura);
+  fundo.setAttribute('height', altura);
+  fundo.setAttribute('fill', '#ffffff');
+  svg.insertBefore(fundo, svg.firstChild);
+  svg.insertBefore(estilo, svg.firstChild);
+  return { texto: new XMLSerializer().serializeToString(svg), largura, altura };
+}
+
 $('baixar-mapa').addEventListener('click', () => {
-  const svg = $('mapa').querySelector('svg');
-  if (svg) baixar(svg.outerHTML, 'mapa.svg', 'image/svg+xml');
+  const svg = svgDoMapaParaArquivo();
+  if (svg) baixar(svg.texto, 'mapa.svg', 'image/svg+xml');
+});
+
+$('baixar-mapa-png').addEventListener('click', async () => {
+  const svg = svgDoMapaParaArquivo();
+  if (!svg) return;
+  const url = URL.createObjectURL(new Blob([svg.texto], { type: 'image/svg+xml' }));
+  try {
+    const imagem = new Image();
+    await new Promise((ok, falha) => { imagem.onload = ok; imagem.onerror = falha; imagem.src = url; });
+    const canvas = document.createElement('canvas');
+    canvas.width = svg.largura * PNG_ESCALA;
+    canvas.height = svg.altura * PNG_ESCALA;
+    canvas.getContext('2d').drawImage(imagem, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
+    baixar(blob, 'mapa.png', 'image/png');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 });
 
 $('baixar-script').addEventListener('click', () => {
