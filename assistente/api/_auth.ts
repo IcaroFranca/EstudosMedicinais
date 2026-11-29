@@ -1,0 +1,46 @@
+// Confere quem está chamando, como o requireAuth do Portal de Chamados: o navegador manda
+// "Authorization: Bearer <token do Supabase>" e o servidor valida o token no Supabase.
+// (Arquivos com "_" na pasta api/ não viram rotas na Vercel.)
+import type { IncomingMessage } from 'node:http';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+export type Autenticacao =
+  | { ok: true; usuario: { id: string; email: string | null }; origem: 'supabase' | 'local-sem-login' }
+  | { ok: false; status: number; erro: string };
+
+let supabase: SupabaseClient | null = null;
+
+const ehLocal = (req: IncomingMessage) => {
+  const ip = req.socket.remoteAddress || '';
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+};
+
+export async function autenticar(req: IncomingMessage): Promise<Autenticacao> {
+  const url = process.env.VITE_SUPABASE_URL;
+  const chave = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!url || !chave) {
+    // Sem Supabase: só libera no computador de quem desenvolve, nunca no site publicado
+    if (!process.env.VERCEL && ehLocal(req)) {
+      return { ok: true, usuario: { id: 'local', email: null }, origem: 'local-sem-login' };
+    }
+    return { ok: false, status: 500, erro: 'O login não está configurado no servidor.' };
+  }
+
+  const cabecalho = req.headers.authorization;
+  const token = typeof cabecalho === 'string' && cabecalho.startsWith('Bearer ') ? cabecalho.slice(7).trim() : '';
+  if (!token) return { ok: false, status: 401, erro: 'Entre na sua conta para usar o assistente.' };
+
+  supabase ??= createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });
+  try {
+    const { data, error } = await supabase.auth.getUser(token);
+    // Falha de rede ou Supabase fora do ar não é culpa do token: pede para tentar de novo
+    if (error && (error.name === 'AuthRetryableFetchError' || !error.status || error.status >= 500)) {
+      return { ok: false, status: 503, erro: 'Não consegui confirmar o seu login agora. Tente de novo.' };
+    }
+    if (error || !data?.user?.id) return { ok: false, status: 401, erro: 'Sua sessão expirou. Entre de novo.' };
+    return { ok: true, usuario: { id: data.user.id, email: data.user.email ?? null }, origem: 'supabase' };
+  } catch {
+    return { ok: false, status: 503, erro: 'Não consegui confirmar o seu login agora. Tente de novo.' };
+  }
+}
