@@ -322,6 +322,107 @@ export function textoResultados(ctx) {
   return partes.join(' ');
 }
 
+// ---------------------------------------------------------------------------
+// Comparação entre grupos (dados com uma pessoa por linha)
+// ---------------------------------------------------------------------------
+const POSITIVOS = /^(sim|s|yes|y|1|positivo|positiva|presente|confirmado|reagente|true|verdadeiro)$/i;
+
+// Para desfecho com 2 categorias: qual categoria relatar ("Sim", "1", "Positivo"… ou a menos frequente)
+export function categoriaDeInteresse(c) {
+  if (c.categorias.length !== 2) return null;
+  const pos = c.categorias.find((k) => POSITIVOS.test(String(k).trim()));
+  if (pos) return pos;
+  const totais = c.categorias.map((_, j) => c.grupos.reduce((s, _, i) => s + c.contagens[i * c.categorias.length + j], 0));
+  return totais[0] <= totais[1] ? c.categorias[0] : c.categorias[1];
+}
+
+// Tabela grupo × categoria com contagem e % dentro do grupo
+export function tabelaCategorica(c) {
+  const nc = c.categorias.length;
+  return c.grupos.map((g, i) => {
+    const linha = c.contagens.slice(i * nc, (i + 1) * nc);
+    const total = linha.reduce((a, b) => a + b, 0);
+    return { grupo: g, total, valores: linha.map((n) => ({ n, pct: total ? (100 * n) / total : NaN })) };
+  });
+}
+
+function estatisticaTexto(c) {
+  const p = fmtP(c.p);
+  if (c.teste === 'exato de Fisher') return p;
+  if (c.teste === 'qui-quadrado de Pearson') return `χ² = ${fmt(c.estatistica)}; gl = ${fmtInt(c.gl)}; ${p}`;
+  if (c.teste === 't de Welch') return `t = ${fmt(c.estatistica)}; ${p}`;
+  if (c.teste === 'ANOVA de um fator') return `F = ${fmt(c.estatistica)}; ${p}`;
+  if (c.teste === 'Mann-Whitney') return `U = ${fmt(c.estatistica, 0)}; ${p}`;
+  return `H = ${fmt(c.estatistica)}; gl = ${fmtInt(c.gl)}; ${p}`;
+}
+
+export function interpretarComparacao(c, ctx) {
+  if (c.erro) return c.erro;
+  const sig = c.p < 0.05;
+  let texto;
+  if (c.tipo === 'categorico') {
+    const motivo = c.teste === 'exato de Fisher'
+      ? 'alguma combinação de grupo e categoria tinha frequência esperada menor que 5, o que torna o qui-quadrado pouco confiável'
+      : 'todas as frequências esperadas foram de pelo menos 5';
+    texto = `Foi usado o teste ${c.teste} porque ${motivo}. `;
+    texto += sig
+      ? `A distribuição de ${ctx.desfecho} foi diferente entre os grupos de ${ctx.grupo} (${estatisticaTexto(c)}).`
+      : `Não houve diferença estatisticamente significativa na distribuição de ${ctx.desfecho} entre os grupos de ${ctx.grupo} (${estatisticaTexto(c)}).`;
+  } else {
+    const motivo = c.normal
+      ? 'os valores seguiram distribuição normal em todos os grupos (Shapiro-Wilk p ≥ 0,05)'
+      : 'os valores não seguiram distribuição normal em pelo menos um grupo (Shapiro-Wilk p < 0,05)';
+    texto = `Foi usado o teste ${c.teste} porque ${motivo}. `;
+    const medida = c.normal ? 'as médias' : 'as distribuições';
+    texto += sig
+      ? `${medida.charAt(0).toUpperCase()}${medida.slice(1)} de ${ctx.desfecho} foram diferentes entre os grupos de ${ctx.grupo} (${estatisticaTexto(c)}).`
+      : `Não houve diferença estatisticamente significativa entre ${medida} de ${ctx.desfecho} nos grupos de ${ctx.grupo} (${estatisticaTexto(c)}).`;
+  }
+  if (sig && c.grupos.length > 2) texto += ' Com mais de dois grupos, o teste diz que há diferença, mas não entre quais grupos; para isso seria preciso comparar os grupos dois a dois, com correção para múltiplas comparações.';
+  texto += ' Uma diferença entre grupos mostra associação, não causa.';
+  return texto;
+}
+
+export function textoMetodosComparacao(ctx, c) {
+  const partes = [];
+  const fonte = ctx.fonte ? `, com dados ${deFonte(ctx.fonte)}` : '';
+  partes.push(`Trata-se de um estudo transversal com ${fmtInt(c.n)} registros${ctx.agravo ? ` sobre ${ctx.agravo}` : ''}${fonte}. A variável ${ctx.desfecho} foi comparada entre os grupos de ${ctx.grupo}.`);
+  if (c.tipo === 'categorico') {
+    partes.push('As variáveis categóricas foram descritas por frequências absolutas e relativas e comparadas pelo teste qui-quadrado de Pearson ou, quando alguma frequência esperada foi menor que 5, pelo teste exato de Fisher.');
+  } else {
+    partes.push('A normalidade foi avaliada pelo teste de Shapiro-Wilk em cada grupo.');
+    partes.push(c.normal
+      ? `Como os dados seguiram distribuição normal, foram descritos por média e desvio-padrão (DP) e comparados pelo teste ${c.teste}.`
+      : `Como os dados não seguiram distribuição normal, foram descritos por mediana e intervalo interquartil (IIQ) e comparados pelo teste de ${c.teste}.`);
+  }
+  partes.push(`Adotou-se nível de significância de 5%. As análises foram feitas no software R (${ctx.versaoR}).`);
+  return partes.join(' ');
+}
+
+export function textoResultadosComparacao(ctx, c) {
+  if (c.erro) return c.erro;
+  const partes = [];
+  if (c.tipo === 'categorico') {
+    const linhas = tabelaCategorica(c);
+    const alvo = categoriaDeInteresse(c);
+    if (alvo) {
+      const j = c.categorias.indexOf(alvo);
+      const desc = listaNatural(linhas.map((l) => `${fmt(l.valores[j].pct, 1)}% (${fmtInt(l.valores[j].n)}/${fmtInt(l.total)}) ${emSerie({ local: l.grupo })}`));
+      const sujeito = POSITIVOS.test(String(alvo).trim()) ? ctx.desfecho : `"${alvo}" em ${ctx.desfecho}`;
+      partes.push(`A frequência de ${sujeito} foi de ${desc} (${c.teste === 'exato de Fisher' ? 'teste exato de Fisher; ' : ''}${estatisticaTexto(c)}).`);
+    } else {
+      partes.push(`A distribuição de ${ctx.desfecho} ${c.p < 0.05 ? 'diferiu' : 'não diferiu'} entre os grupos de ${ctx.grupo} (${c.teste === 'exato de Fisher' ? 'teste exato de Fisher; ' : ''}${estatisticaTexto(c)}), conforme a tabela.`);
+    }
+    if (Number.isFinite(c.v_cramer)) partes.push(`O V de Cramér foi de ${fmt(c.v_cramer)}.`);
+  } else {
+    const desc = c.grupos.map((g, i) => (c.normal
+      ? `${fmt(c.media[i])} (DP ${fmt(c.dp[i])}) ${emSerie({ local: g })}`
+      : `${fmt(c.mediana[i])} (IIQ ${fmt(c.q1[i])} a ${fmt(c.q3[i])}) ${emSerie({ local: g })}`));
+    partes.push(`${c.normal ? 'A média' : 'A mediana'} de ${ctx.desfecho} foi de ${listaNatural(desc)} (teste ${c.teste}; ${estatisticaTexto(c)}).`);
+  }
+  return partes.join(' ');
+}
+
 export function referencias(ctx) {
   const refs = [];
   if (ctx.temTendencia) {

@@ -1,7 +1,7 @@
 import {
   lerArquivo, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
   perfilColunas, sugerirModo, parearIC, registrosDeIndicador, traduzirRotulo,
-  colunasDeCategoria, rotuladorColuna, registrosDeMicrodados,
+  colunasDeCategoria, rotuladorColuna, registrosDeMicrodados, criarLeitorNumerico,
 } from './dados.js';
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
@@ -229,6 +229,17 @@ function mostrarMapeamento(tab) {
   if (localSugerido) $('mic-local').value = String(localSugerido.indice);
   montarColunasMicrodados();
 
+  // Modo "comparar grupos"
+  const candidatosGrupo = colunasDeCategoria(perfil, -1);
+  $('cmp-desfecho').innerHTML = opcoes(perfil.filter((p) => !p.constante), false);
+  $('cmp-grupo').innerHTML = opcoes(candidatosGrupo.length ? candidatosGrupo : perfil, false);
+  const desfechoInicial = perfil.find((p) => p.numerico && !p.ano && !p.constante && p.distintos.length > 12 && !/^(id|cod|nu_not)/.test(semAcentoTexto(p.nome)))
+    || perfil.find((p) => !p.constante && p.distintos.length === 2);
+  if (desfechoInicial) $('cmp-desfecho').value = String(desfechoInicial.indice);
+  const grupoInicial = candidatosGrupo.find((p) => String(p.indice) !== $('cmp-desfecho').value);
+  if (grupoInicial) $('cmp-grupo').value = String(grupoInicial.indice);
+  ajustarTipoDesfecho();
+
   const modo = sugerirModo(perfil, tab.linhas.length);
   document.querySelector(`input[name="modo-dados"][value="${modo}"]`).checked = true;
   atualizarModoMapeamento();
@@ -245,7 +256,16 @@ function atualizarModoMapeamento() {
   $('campos-contagens').classList.toggle('oculto', indicador || microdados);
   $('campos-indicador').classList.toggle('oculto', !indicador);
   $('campos-microdados').classList.toggle('oculto', !microdados);
+  $('campos-comparacao').classList.toggle('oculto', modoMapeamento() !== 'comparacao');
+  if (modoMapeamento() === 'comparacao') $('campos-contagens').classList.add('oculto');
 }
+
+// Desfecho numérico com muitos valores diferentes vira "número"; o resto, "categoria"
+function ajustarTipoDesfecho() {
+  const p = estado.perfil?.[Number($('cmp-desfecho').value)];
+  if (p) $('cmp-tipo').value = p.numerico && p.distintos.length > 12 ? 'numerico' : 'categorico';
+}
+$('cmp-desfecho').addEventListener('change', ajustarTipoDesfecho);
 
 const semAcentoTexto = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -286,6 +306,7 @@ $('ind-valor').addEventListener('change', aoTrocarIndicador);
 $('aplicar-colunas').addEventListener('click', () => {
   estado.ignorados = [];
   if (modoMapeamento() === 'microdados') { aplicarMicrodados(); return; }
+  if (modoMapeamento() === 'comparacao') { aplicarComparacao(); return; }
   if (modoMapeamento() === 'indicador') {
     const perfil = estado.perfil;
     const cfg = {
@@ -382,6 +403,47 @@ function aplicarMicrodados() {
   $('resumo-dados').insertAdjacentHTML('beforeend', nota + '<br>Como há grupos sem população conhecida, vou analisar o <strong>número de casos</strong> de cada grupo.');
 }
 
+// Comparar grupos: guarda os pares (desfecho, grupo) de cada pessoa
+function aplicarComparacao() {
+  const perfil = estado.perfil;
+  const iy = Number($('cmp-desfecho').value);
+  const ig = Number($('cmp-grupo').value);
+  if (iy === ig) { mostrarResumo('<strong>Escolha colunas diferentes</strong> para o desfecho e para os grupos.'); return; }
+  const tipo = $('cmp-tipo').value;
+  const rotularGrupo = rotuladorColuna(perfil[ig]);
+  const rotularY = tipo === 'categorico' ? rotuladorColuna(perfil[iy]) : (v) => v;
+  const pares = estado.tabelaLonga.linhas
+    .map((l) => ({ y: String(rotularY(l[iy]) ?? '').trim(), g: String(rotularGrupo(l[ig]) ?? '').trim() }))
+    .filter((r) => r.y !== '' && r.g !== '');
+  definirComparacao(pares, {
+    desfecho: perfil[iy].nome,
+    grupo: perfil[ig].nome,
+    tipo,
+  }, estado.nomeArquivo);
+}
+
+function definirComparacao(pares, meta, nomeArquivo = '') {
+  if (!pares.length) { mostrarResumo('<strong>Nenhuma linha com desfecho e grupo preenchidos.</strong>'); return; }
+  estado.modo = 'comparacao';
+  estado.meta = meta;
+  estado.registros = pares;
+  estado.nomeArquivo = nomeArquivo;
+  estado.analiseAtualId = null;
+  desenharListaAnalises();
+  const porGrupo = agrupar(pares, (r) => r.g);
+  let html = `<strong>${nomeArquivo ? escapar(nomeArquivo) + ': ' : ''}${pares.length.toLocaleString('pt-BR')} registros.</strong> `;
+  html += `Vou comparar <strong>${escapar(meta.desfecho)}</strong> (${meta.tipo === 'numerico' ? 'número' : 'categoria'}) entre ${porGrupo.size} grupos de <strong>${escapar(meta.grupo)}</strong>: `;
+  html += [...porGrupo].map(([g, l]) => `${escapar(g)} (${l.length.toLocaleString('pt-BR')})`).join(', ') + '.';
+  if (porGrupo.size > 12) html += '<br><strong>Atenção:</strong> são muitos grupos. Confira se escolheu a coluna certa.';
+  mostrarResumo(html);
+  $('previa').classList.add('oculto');
+  if (!meta.nomesEditados) {
+    $('cmp-nome-desfecho').value = nomeColunaTexto(meta.desfecho);
+    $('cmp-nome-grupo').value = nomeColunaTexto(meta.grupo);
+  }
+  prepararEtapaEstudo();
+}
+
 // Valores já calculados: guarda, mostra resumo e prévia, e prepara a etapa 2
 function definirRegistrosIndicador(registros, meta, nomeArquivo = '') {
   if (!registros.length) {
@@ -423,6 +485,16 @@ function prepararEtapaEstudo() {
   // Sem ano não há tendência temporal
   const semTempo = indicador && !!estado.meta?.semTempo;
   $('fazer-tendencia').closest('label').classList.toggle('oculto', semTempo);
+  // Comparação de grupos: só o que foi estudado e a fonte
+  const comparacao = estado.modo === 'comparacao';
+  $('grupo-analises').classList.toggle('oculto', comparacao);
+  $('campo-nome-desfecho').classList.toggle('oculto', !comparacao);
+  $('campo-nome-grupo').classList.toggle('oculto', !comparacao);
+  if (comparacao) {
+    $('campo-nome-indicador').classList.add('oculto');
+    $('campo-tipo-taxa').classList.add('oculto');
+    $('grupo-denominador').classList.add('oculto');
+  }
   $('campo-tipo-taxa').classList.toggle('oculto', indicador);
   $('grupo-denominador').classList.toggle('oculto', indicador);
   $('etapa-estudo').classList.remove('desativado');
@@ -519,6 +591,9 @@ $('analisar').addEventListener('click', analisar);
 // Etapa 3: análise
 // ---------------------------------------------------------------------------
 async function analisar() {
+  if (estado.modo === 'comparacao') { await analisarComparacao(); return; }
+  $('cartao-comparacao').classList.add('oculto');
+  $('cartao-taxas').classList.remove('oculto');
   const botao = $('analisar');
   botao.disabled = true;
   botao.textContent = webR ? 'Analisando…' : 'Esperando o R carregar…';
@@ -1105,6 +1180,121 @@ function desenharTendencias(tendencias, indicador) {
   explicar(0);
 }
 
+// ---------------------------------------------------------------------------
+// Comparação entre grupos
+// ---------------------------------------------------------------------------
+async function analisarComparacao() {
+  const botao = $('analisar');
+  botao.disabled = true;
+  botao.textContent = webR ? 'Analisando…' : 'Esperando o R carregar…';
+  try {
+    await rPronto;
+    const meta = estado.meta;
+    const pares = estado.registros;
+    let y;
+    if (meta.tipo === 'numerico') {
+      const ler = criarLeitorNumerico(pares.map((r) => r.y));
+      y = rVetor(pares.map((r) => ler(r.y)));
+    } else {
+      y = rVetor(pares.map((r) => r.y), true);
+    }
+    const codigo = `y <- ${y}\ng <- ${rVetor(pares.map((r) => r.g), true)}\ncomparar_grupos(y, g, "${meta.tipo}")`;
+    const c = await rodarR(codigo);
+    // Vetores de tamanho 1 voltam como número solto; normaliza para lista
+    for (const k of ['grupos', 'categorias', 'contagens', 'n_grupo', 'media', 'dp', 'mediana', 'q1', 'q3']) {
+      if (c[k] !== undefined && !Array.isArray(c[k])) c[k] = [c[k]];
+    }
+    if (c.erro) throw new Error(c.erro);
+    const ctx = {
+      modo: 'comparacao',
+      agravo: $('agravo').value.trim(),
+      fonte: $('fonte').value === 'outra' ? $('fonte-outra').value.trim() : $('fonte').value,
+      desfecho: $('cmp-nome-desfecho').value.trim() || nomeColunaTexto(meta.desfecho),
+      grupo: $('cmp-nome-grupo').value.trim() || nomeColunaTexto(meta.grupo),
+      versaoR: estado.versaoR,
+      anoInicio: '', anoFim: '',
+    };
+    estado.ultimo = { registros: pares, comparacao: c, ctx, codigo };
+    guardarAnaliseAtual(ctx);
+    mostrarAvisos([]);
+    $('resultados').classList.remove('oculto');
+    for (const id of ['cartao-taxas', 'cartao-tendencia', 'cartao-correlacao', 'cartao-mapa']) $(id).classList.add('oculto');
+    $('cartao-comparacao').classList.remove('oculto');
+    desenharComparacao(c, ctx);
+    $('texto-metodos').textContent = T.textoMetodosComparacao(ctx, c);
+    $('texto-resultados').textContent = T.textoResultadosComparacao(ctx, c);
+    $('texto-referencias').innerHTML = '<ol><li>R Core Team. R: A language and environment for statistical computing. Vienna: R Foundation for Statistical Computing.</li></ol>';
+    atualizarNavegacao({ temDados: true, analisado: true });
+    $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    console.error(e);
+    mostrarAvisos([`<strong>Erro:</strong> ${escapar(e.message || String(e))}`], true);
+    $('resultados').classList.remove('oculto');
+  } finally {
+    botao.disabled = false;
+    botao.textContent = 'Analisar';
+  }
+}
+
+function desenharComparacao(c, ctx) {
+  registrarFaixaIC();
+  graficos.comparacao?.destroy();
+  Chart.defaults.color = corDoTexto();
+  let html;
+  if (c.tipo === 'categorico') {
+    const linhas = T.tabelaCategorica(c);
+    graficos.comparacao = criarGrafico('grafico-comparacao', {
+      type: 'bar',
+      data: {
+        labels: c.grupos,
+        datasets: c.categorias.map((cat, j) => ({
+          label: cat,
+          data: linhas.map((l) => l.valores[j].pct),
+          backgroundColor: corPorIndice(j * 4),
+          borderRadius: 3,
+        })),
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12 } },
+          tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${T.fmt(x.parsed.y, 1)}%` } },
+        },
+        scales: { x: { stacked: true }, y: { stacked: true, max: 100, title: { display: true, text: `% dentro de cada grupo` } } },
+      },
+    });
+    html = `<table><thead><tr><th>${escapar(estado.meta.grupo)}</th>${c.categorias.map((k) => `<th>${escapar(k)}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+    html += linhas.map((l) => `<tr><td>${escapar(l.grupo)}</td>${l.valores.map((v) => `<td>${T.fmtInt(v.n)} (${T.fmt(v.pct, 1)}%)</td>`).join('')}<td>${T.fmtInt(l.total)}</td></tr>`).join('');
+  } else {
+    const centro = c.normal ? c.media : c.mediana;
+    const inf = c.normal ? c.media.map((m, i) => m - c.dp[i]) : c.q1;
+    const sup = c.normal ? c.media.map((m, i) => m + c.dp[i]) : c.q3;
+    graficos.comparacao = criarGrafico('grafico-comparacao', {
+      type: 'bar',
+      data: {
+        labels: c.grupos,
+        datasets: [{
+          label: c.normal ? 'Média (barras: ± 1 DP)' : 'Mediana (barras: IIQ)',
+          data: centro, icInf: inf, icSup: sup,
+          backgroundColor: c.grupos.map((_, i) => corPorIndice(i * 4)),
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: `${estado.meta.desfecho} (${c.normal ? 'média ± DP' : 'mediana e IIQ'})` } } },
+      },
+    });
+    html = `<table><thead><tr><th>${escapar(estado.meta.grupo)}</th><th>n</th><th>Média (DP)</th><th>Mediana (IIQ)</th></tr></thead><tbody>`;
+    html += c.grupos.map((g, i) => `<tr><td>${escapar(g)}</td><td>${T.fmtInt(c.n_grupo[i])}</td><td>${T.fmt(c.media[i])} (${T.fmt(c.dp[i])})</td><td>${T.fmt(c.mediana[i])} (${T.fmt(c.q1[i])} a ${T.fmt(c.q3[i])})</td></tr>`).join('');
+  }
+  $('tabela-comparacao').innerHTML = html + '</tbody></table>';
+  $('explica-comparacao').textContent = T.interpretarComparacao(c, ctx);
+}
+
+$('baixar-grafico-comparacao').addEventListener('click', () => exportarGraficoPNG(graficos.comparacao, 'grafico_comparacao.png', 900, 600));
+
 // Pontos de cada ano e a reta da regressão de Prais-Winsten (taxa = 10^(b0 + b1·ano)).
 function desenharGraficoTendencia(t, indicador) {
   graficos.tendencia?.destroy();
@@ -1318,7 +1508,10 @@ $('baixar-taxas').addEventListener('click', () => {
   if (!u) return;
   const num = (v, casas = 4) => (Number.isFinite(v) ? v.toFixed(casas).replace('.', ',') : '');
   let linhas;
-  if (u.ctx.modo === 'indicador') {
+  if (u.ctx.modo === 'comparacao') {
+    linhas = [['desfecho', 'grupo'].join(';')];
+    for (const r of u.registros) linhas.push([r.y, r.g].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+  } else if (u.ctx.modo === 'indicador') {
     linhas = [['ano', 'serie', 'valor', 'ic95_inf', 'ic95_sup'].join(';')];
     for (const r of u.registros) linhas.push([u.ctx.semTempo ? '' : r.ano, r.local, num(r.taxa), num(r.ic_inf), num(r.ic_sup)].join(';'));
   } else {
@@ -1378,6 +1571,11 @@ $('baixar-script').addEventListener('click', () => {
   s += `# Gerado em ${new Date().toLocaleString('pt-BR')}\n`;
   s += '# Rode no R ou no RStudio para conferir ou reproduzir os resultados.\n\n';
   s += '# ---- Funções ----\n' + estado.codigoR + '\n\n# ---- Dados ----\n';
+  if (u.ctx.modo === 'comparacao') {
+    s += '# Comparação entre grupos\n' + u.codigo.replace(/comparar_grupos\(/, 'resultado <- comparar_grupos(') + '\nstr(resultado)\n';
+    baixar(s, 'analise_epifacil.R', 'text/plain;charset=utf-8');
+    return;
+  }
   s += montarCodigoDados(u.registros, u.multiplicador);
   s += 'print(taxas)\n\n';
   if (u.fazerTendencia) {
@@ -1410,7 +1608,7 @@ function baixar(conteudo, nome, tipo) {
 // ---------------------------------------------------------------------------
 // Relatório completo (impressão → Salvar como PDF)
 // ---------------------------------------------------------------------------
-const TAMANHO_RELATORIO = { taxas: [1100, 620], tendencia: [1000, 560], correlacao: [900, 560] };
+const TAMANHO_RELATORIO = { taxas: [1100, 620], tendencia: [1000, 560], correlacao: [900, 560], comparacao: [900, 560] };
 
 $('gerar-relatorio').addEventListener('click', async () => {
   const u = estado.ultimo;
@@ -1451,8 +1649,15 @@ $('gerar-relatorio').addEventListener('click', async () => {
 
 function montarCabecalhoRelatorio(ctx) {
   const analise = listarAnalises().find((a) => a.id === estado.analiseAtualId);
-  const titulo = analise?.nome || ctx.agravo;
-  const linhas = [
+  const titulo = analise?.nome || ctx.agravo || 'Análise';
+  const linhas = ctx.modo === 'comparacao' ? [
+    ['Estudo', ctx.agravo || '—'],
+    ['Fonte dos dados', ctx.fonte || '—'],
+    ['Desfecho', estado.meta.desfecho],
+    ['Grupos', estado.meta.grupo],
+    ['Registros', T.fmtInt(estado.ultimo.comparacao.n)],
+    ['Gerado em', new Date().toLocaleString('pt-BR')],
+  ] : [
     ['Estudo', ctx.agravo],
     ['Fonte dos dados', ctx.fonte],
     ['Período', ctx.semTempo ? 'Um único momento' : `${ctx.anoInicio} a ${ctx.anoFim}`],
@@ -1481,6 +1686,8 @@ function lerOpcoes() {
   return {
     agravo: $('agravo').value,
     nomeIndicador: $('nome-indicador').value,
+    nomeDesfecho: $('cmp-nome-desfecho').value,
+    nomeGrupo: $('cmp-nome-grupo').value,
     indicador: $('indicador').value,
     fonte: $('fonte').value,
     fonteOutra: $('fonte-outra').value,
@@ -1496,6 +1703,8 @@ function lerOpcoes() {
 function aplicarOpcoes(o) {
   $('agravo').value = o.agravo ?? '';
   $('nome-indicador').value = o.nomeIndicador ?? '';
+  if (o.nomeDesfecho) $('cmp-nome-desfecho').value = o.nomeDesfecho;
+  if (o.nomeGrupo) $('cmp-nome-grupo').value = o.nomeGrupo;
   $('indicador').value = o.indicador ?? 'incidência';
   $('fonte').value = o.fonte ?? $('fonte').options[0].value;
   $('fonte-outra').value = o.fonteOutra ?? '';
@@ -1511,6 +1720,22 @@ function aplicarOpcoes(o) {
 }
 
 function guardarAnaliseAtual(ctx) {
+  if (estado.modo === 'comparacao') {
+    // Planilhas muito grandes não cabem no armazenamento do navegador
+    if (estado.registros.length > 20000) return;
+    estado.analiseAtualId = salvarAnalise({
+      id: estado.analiseAtualId,
+      nome: `${ctx.agravo || ctx.desfecho} por ${ctx.grupo}`,
+      arquivo: estado.nomeArquivo || '',
+      locais: new Set(estado.registros.map((r) => r.g)).size,
+      registros: estado.registros,
+      modo: 'comparacao',
+      meta: estado.meta,
+      opcoes: lerOpcoes(),
+    });
+    desenharListaAnalises();
+    return;
+  }
   const indicador = estado.modo === 'indicador';
   const registros = estado.registros.map(({ ano, local, casos, populacao, idhm, taxa, ic_inf, ic_sup }) => {
     const r = indicador ? { ano, local, taxa } : { ano, local, casos };
@@ -1587,7 +1812,8 @@ function abrirAnaliseSalva(analise) {
   $('mapeamento').classList.add('oculto');
   estado.ignorados = [];
   const registros = analise.registros.map((r) => ({ ...r }));
-  if (analise.modo === 'indicador') definirRegistrosIndicador(registros, analise.meta, analise.arquivo);
+  if (analise.modo === 'comparacao') definirComparacao(registros, analise.meta, analise.arquivo);
+  else if (analise.modo === 'indicador') definirRegistrosIndicador(registros, analise.meta, analise.arquivo);
   else definirRegistros(registros, analise.arquivo);
   aplicarOpcoes(analise.opcoes || {});
   estado.analiseAtualId = analise.id;

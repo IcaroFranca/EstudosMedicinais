@@ -37,6 +37,22 @@ Os cálculos rodam em **R dentro do navegador** ([webR](https://docs.r-wasm.org/
   - usa as colunas que não variam como recorte no texto (por exemplo, "padronizado por idade, 30–79 anos");
   - traduz rótulos comuns (Men → Homens, Women → Mulheres, World → Mundo).
 
+  - aceita dados de um único momento, sem ano (por exemplo, prevalência por estado em 2023): nesse caso mostra barras ordenadas, mapa e correlação, com texto de estudo transversal.
+- **Uma linha por caso (CSV ou Excel)**: dados por paciente ou notificação, como as fichas do SINAN. A ferramenta conta os casos por ano e permite:
+  - escolher o local e separar por grupos (sexo, faixa etária…);
+  - filtrar (por exemplo, só casos confirmados);
+  - montar faixas etárias a partir da idade, incluindo o código de idade do SINAN (4025 = 25 anos).
+- **Comparar grupos (CSV ou Excel)**: uma linha por pessoa, sem série no tempo. O teste é escolhido sozinho:
+  - desfecho de categoria: qui-quadrado de Pearson, ou exato de Fisher se alguma frequência esperada for menor que 5;
+  - desfecho numérico: t de Welch ou ANOVA quando os dados são normais em todos os grupos (Shapiro-Wilk); senão, Mann-Whitney ou Kruskal-Wallis.
+
+Outros detalhes de leitura:
+
+- Excel com várias abas: dá para escolher a aba (a com mais dados vem sugerida).
+- Linha do cabeçalho sugerida e editável; cabeçalho em duas linhas (títulos mesclados) é reconhecido.
+- Anos nas colunas funcionam tanto para contagens quanto para valores prontos.
+- Colunas de data viram ano: 15/03/2021, 2021-03-15, 03/2021, mar/2021, 20210315 (SINAN), semana epidemiológica e datas do Excel.
+
 A ferramenta sugere o tipo de planilha sozinha, mas dá para trocar na tela de colunas.
 
 Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE), as 5 regiões e "Brasil". Para municípios, inclua uma coluna de população.

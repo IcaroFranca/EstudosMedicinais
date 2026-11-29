@@ -61,6 +61,7 @@
             <li><a href="#cartao-tendencia" data-secao="cartao-tendencia" data-resultado>Tendência temporal</a></li>
             <li><a href="#cartao-correlacao" data-secao="cartao-correlacao" data-resultado>Correlação com o IDHM</a></li>
             <li><a href="#cartao-mapa" data-secao="cartao-mapa" data-resultado>Mapa</a></li>
+            <li><a href="#cartao-comparacao" data-secao="cartao-comparacao" data-resultado>Comparação entre grupos</a></li>
             <li><a href="#cartao-texto" data-secao="cartao-texto" data-resultado>Texto para o artigo</a></li>
           </ul>
         </li>
@@ -151,6 +152,22 @@
             <strong>Uma linha por caso</strong>
             <span>Dados por paciente ou notificação, como as fichas do SINAN. A ferramenta conta os casos por ano.</span>
           </label>
+          <label class="cartao-modo">
+            <input type="radio" name="modo-dados" value="comparacao">
+            <strong>Comparar grupos</strong>
+            <span>Uma linha por pessoa, sem série no tempo. Compara uma variável entre grupos (qui-quadrado, teste t, Mann-Whitney…).</span>
+          </label>
+        </div>
+
+        <div id="campos-comparacao" class="oculto">
+          <div class="grade-campos">
+            <label>Variável a comparar (desfecho)<select id="cmp-desfecho"></select></label>
+            <label>Tipo da variável<select id="cmp-tipo">
+              <option value="categorico">Categoria (ex.: sim/não, classificação)</option>
+              <option value="numerico">Número (ex.: idade, pressão, IMC)</option>
+            </select></label>
+            <label>Grupos<select id="cmp-grupo"></select></label>
+          </div>
         </div>
 
         <div id="campos-microdados" class="oculto">
@@ -200,6 +217,12 @@
         <label>O que foi estudado
           <input type="text" id="agravo" placeholder="ex.: dengue em gestantes" value="">
         </label>
+        <label id="campo-nome-desfecho" class="oculto">Nome da variável comparada (para o texto)
+          <input type="text" id="cmp-nome-desfecho" placeholder="ex.: hipertensão arterial">
+        </label>
+        <label id="campo-nome-grupo" class="oculto">Nome dos grupos (para o texto)
+          <input type="text" id="cmp-nome-grupo" placeholder="ex.: sexo">
+        </label>
         <label id="campo-nome-indicador" class="oculto">Nome do indicador (para o texto)
           <input type="text" id="nome-indicador" placeholder="ex.: prevalência de hipertensão">
         </label>
@@ -248,7 +271,7 @@
         </label>
       </fieldset>
 
-      <fieldset class="grupo">
+      <fieldset class="grupo" id="grupo-analises">
         <legend>Análises</legend>
         <label class="opcao"><input type="checkbox" id="fazer-tendencia" checked> Tendência temporal (Prais-Winsten e variação percentual anual)</label>
         <label class="opcao"><input type="checkbox" id="fazer-correlacao" checked> Correlação com o IDHM</label>
@@ -310,6 +333,14 @@
           <button type="button" class="botao secundario" id="baixar-mapa-png">Baixar mapa (PNG)</button>
           <button type="button" class="botao secundario" id="baixar-mapa">Baixar mapa (SVG)</button>
         </div>
+      </section>
+
+      <section class="cartao oculto" id="cartao-comparacao">
+        <h2><span class="numero">3</span> Comparação entre grupos</h2>
+        <div class="grafico pequeno"><canvas id="grafico-comparacao"></canvas></div>
+        <div id="tabela-comparacao" class="tabela-rolavel"></div>
+        <div id="explica-comparacao" class="explicacao"></div>
+        <button type="button" class="botao secundario" id="baixar-grafico-comparacao">Baixar gráfico (PNG)</button>
       </section>
 
       <section class="cartao" id="cartao-texto">

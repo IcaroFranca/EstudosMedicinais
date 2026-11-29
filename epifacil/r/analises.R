@@ -111,6 +111,74 @@ tendencia_por_local <- function(taxas) {
 }
 
 # ---------------------------------------------------------------------------
+# Comparação entre grupos (dados com uma pessoa por linha)
+# ---------------------------------------------------------------------------
+# y: desfecho; g: grupo. tipo: "categorico" ou "numerico".
+# Categórico: qui-quadrado de Pearson; exato de Fisher se alguma frequência esperada < 5.
+# Numérico: Shapiro-Wilk em cada grupo; todos normais -> t de Welch (2 grupos) ou ANOVA (3+);
+#           senão -> Mann-Whitney (2 grupos) ou Kruskal-Wallis (3+).
+comparar_grupos <- function(y, g, tipo) {
+  ok <- !is.na(y) & !is.na(g) & y != "" & g != ""
+  y <- y[ok]; g <- as.character(g[ok])
+  grupos <- sort(unique(g))
+  if (length(grupos) < 2) return(list(erro = "São necessários pelo menos 2 grupos com dados."))
+
+  if (tipo == "categorico") {
+    y <- as.character(y)
+    tab <- table(g, y)
+    if (ncol(tab) < 2) return(list(erro = "O desfecho tem uma categoria só; não há o que comparar."))
+    esperado <- suppressWarnings(chisq.test(tab, correct = FALSE)$expected)
+    usar_fisher <- any(esperado < 5)
+    if (usar_fisher) {
+      teste <- if (all(dim(tab) == 2)) fisher.test(tab) else fisher.test(tab, simulate.p.value = TRUE, B = 10000)
+      nome <- "exato de Fisher"; estat <- NA; gl <- NA
+    } else {
+      teste <- chisq.test(tab, correct = FALSE)
+      nome <- "qui-quadrado de Pearson"; estat <- unname(teste$statistic); gl <- unname(teste$parameter)
+    }
+    n <- sum(tab)
+    v_cramer <- if (!is.na(estat)) sqrt(estat / (n * (min(dim(tab)) - 1))) else NA
+    return(list(
+      tipo = "categorico", teste = nome, estatistica = estat, gl = gl, p = teste$p.value, n = n,
+      v_cramer = v_cramer, grupos = rownames(tab), categorias = colnames(tab),
+      contagens = as.vector(t(tab)), esperado_minimo = min(esperado)
+    ))
+  }
+
+  y <- suppressWarnings(as.numeric(y))
+  ok <- is.finite(y); y <- y[ok]; g <- g[ok]
+  grupos <- sort(unique(g))
+  normal_por_grupo <- sapply(grupos, function(k) {
+    v <- y[g == k]
+    if (length(v) < 3 || length(unique(v)) < 3) return(FALSE)
+    shapiro.test(if (length(v) > 5000) sample(v, 5000) else v)$p.value >= 0.05
+  })
+  normal <- all(normal_por_grupo)
+  k <- length(grupos)
+  if (normal && k == 2) {
+    teste <- t.test(y ~ g); nome <- "t de Welch"; estat <- unname(teste$statistic); gl <- unname(teste$parameter)
+  } else if (normal) {
+    a <- summary(aov(y ~ g))[[1]]
+    teste <- list(p.value = a[["Pr(>F)"]][1]); nome <- "ANOVA de um fator"; estat <- a[["F value"]][1]; gl <- a[["Df"]][1]
+  } else if (k == 2) {
+    teste <- suppressWarnings(wilcox.test(y ~ g, exact = FALSE)); nome <- "Mann-Whitney"; estat <- unname(teste$statistic); gl <- NA
+  } else {
+    teste <- kruskal.test(y ~ factor(g)); nome <- "Kruskal-Wallis"; estat <- unname(teste$statistic); gl <- unname(teste$parameter)
+  }
+  q <- function(v, p) unname(quantile(v, p, type = 7))
+  list(
+    tipo = "numerico", teste = nome, estatistica = estat, gl = gl, p = teste$p.value, n = length(y),
+    normal = normal, grupos = grupos,
+    n_grupo = sapply(grupos, function(k) sum(g == k), USE.NAMES = FALSE),
+    media = sapply(grupos, function(k) mean(y[g == k]), USE.NAMES = FALSE),
+    dp = sapply(grupos, function(k) sd(y[g == k]), USE.NAMES = FALSE),
+    mediana = sapply(grupos, function(k) median(y[g == k]), USE.NAMES = FALSE),
+    q1 = sapply(grupos, function(k) q(y[g == k], 0.25), USE.NAMES = FALSE),
+    q3 = sapply(grupos, function(k) q(y[g == k], 0.75), USE.NAMES = FALSE)
+  )
+}
+
+# ---------------------------------------------------------------------------
 # Correlação
 # ---------------------------------------------------------------------------
 # metodo: "auto", "spearman" ou "pearson".

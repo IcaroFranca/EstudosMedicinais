@@ -215,6 +215,8 @@ export function sugerirModo(perfil, totalLinhas = 0) {
   const numericasUteis = perfil.filter((p) => p.numerico && !p.ano && !p.data && p.distintos.length > 12
     && !/(idade|age|cod|^id|^nu_|^cs_|^sg_|^co_|^id_)/.test(semAcento(p.nome)));
   if (temTempo && totalLinhas >= 50 && numericasUteis.length === 0) return 'microdados';
+  // Sem coluna de tempo e com muitas linhas (uma pessoa por linha): comparar grupos
+  if (!temTempo && totalLinhas >= 30) return 'comparacao';
   const nomeContagem = /(casos|obitos|numero|^n$|internac|eventos|contagem|frequencia|count|deaths|cases)/;
   const nomeIndicador = /(prevalen|propor|taxa|rate|incid|percent|risco|risk|razao|ratio|media|mean|indice|coeficiente|%)/;
   const temContagem = perfil.some((p) => p.numerico && !p.ano && p.inteiro && nomeContagem.test(semAcento(p.nome)));
