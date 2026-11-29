@@ -384,6 +384,21 @@ function textoNivel(registros) {
 const CORES = ['#0f6e6e', '#d1495b', '#edae49', '#00798c', '#30638e', '#8d6a9f', '#6a994e', '#bc4749', '#3d405b', '#e07a5f'];
 const graficos = {};
 
+// Paleta de 27 cores: matizes espaçados pelo ângulo de ouro (~137,5°), alternando saturação e
+// luminosidade. Como as UFs estão em ordem de região, estados vizinhos na lista (mesma região)
+// ficam com matizes bem diferentes. Cada UF tem sempre a mesma cor, em qualquer análise.
+function corPorIndice(i) {
+  const matiz = (i * 137.508 + 12) % 360;
+  const saturacao = [72, 58, 66][i % 3];
+  const luz = [52, 62, 45][Math.floor(i / 3) % 3];
+  return `hsl(${matiz.toFixed(1)}, ${saturacao}%, ${luz}%)`;
+}
+function corDoLocal(id, indiceNaLista) {
+  if (id?.nivel === 'uf') return corPorIndice(UFS.findIndex((u) => u.codigo === id.codigo));
+  if (id?.nivel === 'regiao') return corPorIndice((id.codigo - 1) * 5);
+  return corPorIndice(indiceNaLista);
+}
+
 function corDoTexto() {
   return getComputedStyle(document.documentElement).getPropertyValue('--texto-suave').trim() || '#5b6675';
 }
@@ -404,8 +419,8 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
       datasets: ordem.map((local, i) => ({
         label: local,
         data: anos.map((a) => valor.get(`${local}|${a}`)?.taxa ?? null),
-        borderColor: CORES[i % CORES.length],
-        backgroundColor: CORES[i % CORES.length],
+        borderColor: corDoLocal(medias.find((m) => m.local === local)?.id, i),
+        backgroundColor: corDoLocal(medias.find((m) => m.local === local)?.id, i),
         tension: 0.25,
         pointRadius: 3,
         hidden: ordem.length > 6 && i >= 6,

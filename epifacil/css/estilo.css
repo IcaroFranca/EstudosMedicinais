@@ -87,6 +87,62 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-
 input[type="text"], select { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--cartao); color: var(--texto); min-width: 0; }
 input[type="text"]:focus, select:focus { outline: 2px solid var(--primaria); outline-offset: 1px; }
 
+/* Caixas de seleção no padrão do app (sem a seta e a lista nativas do sistema) */
+select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237d8896' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  transition: border-color .15s;
+}
+select:hover { border-color: var(--primaria); }
+
+/* Navegadores com lista personalizável (Chrome/Edge/Opera recentes): a lista aberta também segue o padrão */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-right: 10px;
+    background-image: none;
+  }
+  select::picker-icon {
+    content: '';
+    width: 16px;
+    height: 16px;
+    background: var(--texto-suave);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate .2s;
+  }
+  select:open { border-color: var(--primaria); }
+  select:open::picker-icon { rotate: 180deg; background: var(--primaria); }
+  ::picker(select) {
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    background: var(--cartao);
+    color: var(--texto);
+    padding: 4px;
+    margin-top: 4px;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, .18);
+  }
+  option {
+    font: inherit;
+    font-size: .92rem;
+    padding: 8px 10px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  option:hover, option:focus-visible { background: var(--primaria-clara); color: var(--primaria); outline: none; }
+  option:checked { font-weight: 600; color: var(--primaria); }
+  option::checkmark { content: '✓'; color: var(--primaria); order: 1; margin-left: auto; }
+}
+
 .grupo { border: 1px solid var(--borda); border-radius: 10px; padding: 12px 16px; margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
 .grupo legend { font-weight: 600; padding: 0 6px; }
 .opcao { flex-direction: row; align-items: flex-start; gap: 8px; font-weight: 400; }
