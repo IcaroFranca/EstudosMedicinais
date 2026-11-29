@@ -434,6 +434,15 @@ function desenharTaxas(registros, medias, multiplicador, rotulo) {
   $('tabela-taxas').innerHTML = html;
 }
 
+function mostrarTodasAsLinhas(visivel) {
+  const g = graficos.taxas;
+  if (!g) return;
+  g.data.datasets.forEach((_, i) => g.setDatasetVisibility(i, visivel));
+  g.update();
+}
+$('marcar-todos').addEventListener('click', () => mostrarTodasAsLinhas(true));
+$('desmarcar-todos').addEventListener('click', () => mostrarTodasAsLinhas(false));
+
 function desenharTendencias(tendencias, indicador) {
   const cartao = $('cartao-tendencia');
   if (!tendencias.length) { cartao.classList.add('oculto'); return; }

@@ -100,6 +100,9 @@ input[type="text"]:focus, select:focus { outline: 2px solid var(--primaria); out
 .botao.secundario { background: transparent; color: var(--primaria); border-color: var(--primaria); margin-top: 8px; }
 .botao.secundario:hover { background: var(--primaria-clara); }
 .botao.copiar { padding: 4px 12px; font-size: .85rem; background: var(--primaria-clara); color: var(--primaria); }
+.botao.pequeno { padding: 4px 12px; font-size: .85rem; background: transparent; color: var(--primaria); border-color: var(--borda); }
+.botao.pequeno:hover { background: var(--primaria-clara); border-color: var(--primaria); }
+.acoes-grafico { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 8px; }
 .privacidade { font-size: .85rem; color: var(--texto-suave); margin: 12px 0 0; }
 
 .tabela-rolavel { overflow-x: auto; margin: 12px 0; }
