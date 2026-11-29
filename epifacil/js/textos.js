@@ -1,5 +1,6 @@
 // Interpretações e textos de métodos e resultados, em português.
 // Os números vêm do R; aqui só transformamos em texto, com regras fixas.
+import { preposicaoUF } from './referencias.js';
 
 export const fmt = (n, casas = 2) =>
   Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) : '–';
@@ -42,6 +43,35 @@ function listaNatural(itens) {
   return `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
 }
 
+// Artigo do nome do indicador ("o número de casos", "a prevalência…")
+export function artigo(nome) {
+  return /^(numero|número|total|coeficiente|indice|índice|percentual|risco|valor|tempo|consumo|uso)(\s|$)/i.test(String(nome).trim()) ? 'o' : 'a';
+}
+const comArtigo = (nome) => `${artigo(nome)} ${nome}`;
+
+// "do Sistema…", "da NCD Risk Factor Collaboration…"
+function deFonte(fonte) {
+  if (/^(sistema|global|vigitel|ministério|ministerio|instituto|painel|inquérito|inquerito)/i.test(fonte)) return `do ${fonte}`;
+  if (/^(ncd|organiza|pesquisa|secretaria|fundação|fundacao|base)/i.test(fonte)) return `da ${fonte}`;
+  return `de ${fonte}`;
+}
+
+// Como citar cada série no texto: "no Ceará", "na região Norte", "entre os homens", "no grupo X"
+const GRUPOS_FIXOS = {
+  homens: 'entre os homens', mulheres: 'entre as mulheres',
+  masculino: 'no sexo masculino', feminino: 'no sexo feminino',
+  'ambos os sexos': 'em ambos os sexos', total: 'no total', mundo: 'no mundo', brasil: 'no Brasil',
+};
+function emSerie(m) {
+  if (m.id?.nivel === 'uf') return `${preposicaoUF(m.id.sigla)} ${m.local}`;
+  if (m.id?.nivel === 'regiao') return `na região ${m.local}`;
+  if (m.id?.nivel === 'brasil') return 'no Brasil';
+  const chave = String(m.local).toLowerCase();
+  if (GRUPOS_FIXOS[chave]) return GRUPOS_FIXOS[chave];
+  if (/^\d+[–-]\d+ anos$|anos ou mais$/.test(m.local)) return `na faixa de ${m.local}`;
+  return `no grupo ${m.local}`;
+}
+
 // ---------------------------------------------------------------------------
 // Interpretações em linguagem simples (para o estudante entender o resultado)
 // ---------------------------------------------------------------------------
@@ -49,10 +79,10 @@ export function interpretarTendencia(t, indicador) {
   if (t.erro) return t.erro;
   const periodo = `${t.ano_inicio} a ${t.ano_fim}`;
   if (t.tendencia === 'estacionária') {
-    return `De ${periodo}, a ${indicador} ficou estável: a variação de ${fmt(t.vpa)}% ao ano não foi estatisticamente significativa (${fmtP(t.p)}). O intervalo de confiança (${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%) inclui o zero, então não dá para afirmar que houve aumento ou queda.`;
+    return `De ${periodo}, ${comArtigo(indicador)} ficou estável: a variação de ${fmt(t.vpa)}% ao ano não foi estatisticamente significativa (${fmtP(t.p)}). O intervalo de confiança (${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%) inclui o zero, então não dá para afirmar que houve aumento ou queda.`;
   }
   const verbo = t.tendencia === 'crescente' ? 'aumentou' : 'diminuiu';
-  return `De ${periodo}, a ${indicador} ${verbo} em média ${fmt(Math.abs(t.vpa))}% ao ano (IC95%: ${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%; ${fmtP(t.p)}). Como o intervalo de confiança não inclui o zero, a tendência é ${t.tendencia} com significância estatística.`;
+  return `De ${periodo}, ${comArtigo(indicador)} ${verbo} em média ${fmt(Math.abs(t.vpa))}% ao ano (IC95%: ${fmt(t.ic_inf)}% a ${fmt(t.ic_sup)}%; ${fmtP(t.p)}). Como o intervalo de confiança não inclui o zero, a tendência é ${t.tendencia} com significância estatística.`;
 }
 
 export function interpretarCorrelacao(c, nomeX, nomeY) {
@@ -79,26 +109,57 @@ export function interpretarCorrelacao(c, nomeX, nomeY) {
 // ---------------------------------------------------------------------------
 // Valores já calculados (prevalência, proporção, taxa pronta…)
 // ---------------------------------------------------------------------------
-const comUnidade = (v, ctx) => `${fmt(v)}${ctx.unidade === '%' ? '%' : ''}`;
+const comUnidade = (v, ctx) => (ctx.contagem ? fmtInt(v) : `${fmt(v)}${ctx.unidade === '%' ? '%' : ''}`);
 const comIC = (r, ctx) => (Number.isFinite(r.ic_inf) && Number.isFinite(r.ic_sup)
   ? `${comUnidade(r.taxa, ctx)} (IC95%: ${comUnidade(r.ic_inf, ctx)} a ${comUnidade(r.ic_sup, ctx)})`
   : comUnidade(r.taxa, ctx));
 
+// Uma frase para todas as tendências: "foi crescente no grupo A (…) e estacionária no grupo B (…)"
+function fraseTendencias(ctx, citar) {
+  const validas = (ctx.tendencias || []).filter((t) => !t.erro);
+  if (!validas.length) return '';
+  const vpa = (t) => `VPA: ${fmt(t.vpa)}%; IC95%: ${fmt(t.ic_inf)} a ${fmt(t.ic_sup)}`;
+  if (validas.length === 1) {
+    const t = validas[0];
+    return `A tendência foi ${t.tendencia} (${vpa(t)}; ${fmtP(t.p)}).`;
+  }
+  // Muitas séries: uma frase por tipo de tendência, para a leitura não se perder
+  if (validas.length > 6) {
+    const comeco = { crescente: 'A tendência foi crescente', decrescente: 'Foi decrescente', estacionária: 'Manteve-se estacionária' };
+    return ['crescente', 'decrescente', 'estacionária'].map((tipo) => {
+      const lista = validas.filter((t) => t.tendencia === tipo);
+      if (!lista.length) return null;
+      if (lista.length === validas.length) return `A tendência foi ${tipo} em todas as séries analisadas.`;
+      return `${comeco[tipo]} ${listaNatural(lista.map((t) => `${citar(t)} (${vpa(t)})`))}.`;
+    }).filter(Boolean).join(' ');
+  }
+  const partes = ['crescente', 'decrescente', 'estacionária'].map((tipo) => {
+    const lista = validas.filter((t) => t.tendencia === tipo);
+    if (!lista.length) return null;
+    return `${tipo} ${listaNatural(lista.map((t) => `${citar(t)} (${vpa(t)})`))}`;
+  }).filter(Boolean);
+  return `A tendência foi ${listaNatural(partes)}.`;
+}
+
 function textoMetodosIndicador(ctx) {
   const partes = [];
+  const nome = ctx.nomeIndicador;
   const recorte = ctx.contexto.length ? ` (${ctx.contexto.join('; ')})` : '';
-  const grupos = ctx.medias.length > 1 ? `, segundo ${listaNatural(ctx.medias.map((m) => m.local))}` : '';
-  partes.push(`Trata-se de um estudo ecológico de séries temporais sobre a ${ctx.nomeIndicador}${recorte}, com dados de ${ctx.fonte}, referentes ao período de ${ctx.anoInicio} a ${ctx.anoFim}${grupos}.`);
-  partes.push(`Foram utilizadas as estimativas já calculadas e publicadas pela fonte${ctx.temIC ? ', acompanhadas de seus intervalos de 95%' : ''}${ctx.filtros.length ? `, considerando ${ctx.filtros.join('; ')}` : ''}.`);
+  const grupos = ctx.gruposPor?.length ? `, segundo ${listaNatural(ctx.gruposPor)}` : '';
+  partes.push(`Trata-se de um estudo ecológico de séries temporais sobre ${comArtigo(nome)}${ctx.contagem ? ` de ${ctx.agravo}` : ''}${recorte}, com dados ${deFonte(ctx.fonte)}, de ${ctx.anoInicio} a ${ctx.anoFim}${grupos}.`);
+  const filtros = ctx.filtros.length ? `, considerando ${ctx.filtros.join('; ')}` : '';
+  partes.push(ctx.contagem
+    ? `Os casos foram contados a partir dos registros individuais e agrupados por ano${filtros}.`
+    : `Foram utilizadas as estimativas publicadas pela fonte${ctx.temIC ? ', com seus intervalos de 95%' : ''}${filtros}.`);
   if (ctx.temTendencia) {
     partes.push(
-      'A análise de tendência temporal foi realizada por regressão linear generalizada de Prais-Winsten, que corrige a autocorrelação serial de primeira ordem, tendo como variável dependente o logaritmo na base 10 dos valores do indicador e como variável independente o ano. A variação percentual anual (VPA) e seu intervalo de confiança de 95% (IC95%) foram calculados conforme Antunes e Cardoso (2015). A tendência foi classificada como crescente ou decrescente quando p < 0,05 e o IC95% não incluiu o zero, e como estacionária nos demais casos.'
+      `A tendência temporal foi analisada por regressão linear generalizada de Prais-Winsten, que corrige a autocorrelação serial de primeira ordem, com o logaritmo na base 10 ${ctx.contagem ? 'do número de casos' : 'dos valores do indicador'} como variável dependente e o ano como variável independente. A variação percentual anual (VPA) e seu intervalo de confiança de 95% (IC95%) foram calculados conforme Antunes e Cardoso (2015). A tendência foi classificada como crescente ou decrescente quando p < 0,05 e o IC95% não incluiu o zero, e como estacionária nos demais casos.`
     );
   }
   if (ctx.correlacao && !ctx.correlacao.erro) {
-    partes.push(`A correlação entre o valor médio do indicador no período e o IDHM foi avaliada pelo coeficiente de ${nomeMetodo(ctx.correlacao.metodo)}, escolhido após avaliação da normalidade pelo teste de Shapiro-Wilk, e classificada segundo Mukaka (2012).`);
+    partes.push(`A correlação entre o valor médio do indicador no período e o IDHM foi avaliada pelo coeficiente de ${nomeMetodo(ctx.correlacao.metodo)}, escolhido após o teste de normalidade de Shapiro-Wilk, e classificada segundo Mukaka (2012).`);
   }
-  partes.push(`Adotou-se nível de significância de 5%. As análises foram realizadas no software R (${ctx.versaoR}).`);
+  partes.push(`Adotou-se nível de significância de 5%. As análises foram feitas no software R (${ctx.versaoR}).`);
   return partes.join(' ');
 }
 
@@ -106,27 +167,27 @@ function textoResultadosIndicador(ctx) {
   const partes = [];
   const nome = ctx.nomeIndicador;
   const ms = ctx.medias;
+  if (ctx.contagem) {
+    partes.push(`De ${ctx.anoInicio} a ${ctx.anoFim}, foram registrados ${fmtInt(ctx.totalContagem)} casos de ${ctx.agravo}.`);
+  }
   if (ms.length === 1) {
     const m = ms[0];
-    partes.push(`A ${nome} foi de ${comIC(m.primeiro, ctx)} em ${m.primeiro.ano} e de ${comIC(m.ultimo, ctx)} em ${m.ultimo.ano}.`);
+    partes.push(ctx.contagem
+      ? `Foram ${comUnidade(m.primeiro.taxa, ctx)} casos em ${m.primeiro.ano} e ${comUnidade(m.ultimo.taxa, ctx)} em ${m.ultimo.ano}.`
+      : `${artigo(nome) === 'o' ? 'O' : 'A'} ${nome} foi de ${comIC(m.primeiro, ctx)} em ${m.primeiro.ano} e de ${comIC(m.ultimo, ctx)} em ${m.ultimo.ano}.`);
   } else if (ms.length <= 4) {
-    const em = (m, r) => `${comIC(r, ctx)} em ${m.local}`;
-    partes.push(`Em ${ctx.anoInicio}, a ${nome} foi de ${listaNatural(ms.map((m) => em(m, m.primeiro)))}. Em ${ctx.anoFim}, foi de ${listaNatural(ms.map((m) => em(m, m.ultimo)))}.`);
+    const lista = (campo, sufixo = '') => listaNatural(ms.map((m, i) => `${comIC(m[campo], ctx)}${i === 0 ? sufixo : ''} ${emSerie(m)}`));
+    partes.push(ctx.contagem
+      ? `Em ${ctx.anoInicio}, foram ${lista('primeiro', ' casos')}; em ${ctx.anoFim}, ${lista('ultimo')}.`
+      : `Em ${ctx.anoInicio}, ${comArtigo(nome)} foi de ${lista('primeiro')}. Em ${ctx.anoFim}, foi de ${lista('ultimo')}.`);
   } else {
     const ordem = [...ms].sort((a, b) => b.taxa - a.taxa);
-    partes.push(`Os maiores valores médios de ${nome} no período foram observados em ${listaNatural(ordem.slice(0, 2).map((m) => `${m.local} (${comUnidade(m.taxa, ctx)})`))}, e o menor em ${ordem.at(-1).local} (${comUnidade(ordem.at(-1).taxa, ctx)}).`);
+    const citar = (m) => `${emSerie(m)} (${comUnidade(m.taxa, ctx)})`;
+    partes.push(`Os maiores valores médios de ${nome} no período foram observados ${listaNatural(ordem.slice(0, 2).map(citar))}, e o menor, ${citar(ordem.at(-1))}.`);
   }
-  if (ctx.tendencias?.length) {
-    const validas = ctx.tendencias.filter((t) => !t.erro);
-    const descreve = (lista) => listaNatural(lista.map((t) => `${ms.length > 1 ? `${t.local} ` : ''}(VPA: ${fmt(t.vpa)}%; IC95%: ${fmt(t.ic_inf)} a ${fmt(t.ic_sup)})`.trim()));
-    for (const tipo of ['crescente', 'decrescente', 'estacionária']) {
-      const lista = validas.filter((t) => t.tendencia === tipo);
-      if (!lista.length) continue;
-      partes.push(ms.length > 1
-        ? `A tendência foi ${tipo} em ${descreve(lista)}.`
-        : `A tendência foi ${tipo} ${descreve(lista)}.`);
-    }
-  }
+  const porLocal = new Map(ms.map((m) => [m.local, m]));
+  const frase = fraseTendencias(ctx, (t) => emSerie(porLocal.get(t.local) || { local: t.local }));
+  if (frase) partes.push(frase);
   const c = ctx.correlacao;
   if (c && !c.erro) {
     partes.push(c.p < 0.05
@@ -140,7 +201,7 @@ export function textoMetodos(ctx) {
   if (ctx.modo === 'indicador') return textoMetodosIndicador(ctx);
   const partes = [];
   partes.push(
-    `Trata-se de um estudo ecológico de séries temporais sobre ${ctx.agravo}, com dados de ${ctx.fonte}, referentes ao período de ${ctx.anoInicio} a ${ctx.anoFim}, segundo ${ctx.nivelTexto}.`
+    `Trata-se de um estudo ecológico de séries temporais sobre ${ctx.agravo}, com dados ${deFonte(ctx.fonte)}, de ${ctx.anoInicio} a ${ctx.anoFim}, segundo ${ctx.nivelTexto}.`
   );
   let denominador;
   if (ctx.usouIBGE) {
@@ -158,7 +219,7 @@ export function textoMetodos(ctx) {
   partes.push('A taxa média do período foi obtida pela razão entre o total de casos e a soma das populações anuais.');
   if (ctx.temTendencia) {
     partes.push(
-      'A análise de tendência temporal foi realizada por regressão linear generalizada de Prais-Winsten, que corrige a autocorrelação serial de primeira ordem, tendo como variável dependente o logaritmo na base 10 das taxas e como variável independente o ano. A variação percentual anual (VPA) e seu intervalo de confiança de 95% (IC95%) foram calculados conforme Antunes e Cardoso (2015). A tendência foi classificada como crescente ou decrescente quando p < 0,05 e o IC95% não incluiu o zero, e como estacionária nos demais casos.'
+      'A tendência temporal foi analisada por regressão linear generalizada de Prais-Winsten, que corrige a autocorrelação serial de primeira ordem, com o logaritmo na base 10 das taxas como variável dependente e o ano como variável independente. A variação percentual anual (VPA) e seu intervalo de confiança de 95% (IC95%) foram calculados conforme Antunes e Cardoso (2015). A tendência foi classificada como crescente ou decrescente quando p < 0,05 e o IC95% não incluiu o zero, e como estacionária nos demais casos.'
     );
   }
   if (ctx.correlacao && !ctx.correlacao.erro) {
@@ -166,10 +227,10 @@ export function textoMetodos(ctx) {
       ? 'o Índice de Desenvolvimento Humano Municipal (IDHM) de 2010 (Atlas do Desenvolvimento Humano no Brasil, PNUD/Ipea/FJP)'
       : 'o Índice de Desenvolvimento Humano Municipal (IDHM)';
     partes.push(
-      `A correlação entre a taxa média de ${ctx.indicador} no período e ${fonteIdhm} foi avaliada pelo coeficiente de correlação de ${nomeMetodo(ctx.correlacao.metodo)}, escolhido após avaliação da normalidade pelo teste de Shapiro-Wilk. A força da correlação foi classificada segundo Mukaka (2012).`
+      `A correlação entre a taxa média de ${ctx.indicador} no período e ${fonteIdhm} foi avaliada pelo coeficiente de correlação de ${nomeMetodo(ctx.correlacao.metodo)}, escolhido após o teste de normalidade de Shapiro-Wilk. A força da correlação foi classificada segundo Mukaka (2012).`
     );
   }
-  partes.push(`Adotou-se nível de significância de 5%. As análises foram realizadas no software R (${ctx.versaoR}).`);
+  partes.push(`Adotou-se nível de significância de 5%. As análises foram feitas no software R (${ctx.versaoR}).`);
   return partes.join(' ');
 }
 
@@ -179,11 +240,13 @@ const EVENTO = {
   internação: ['internações', 'registradas', 'por'],
 };
 
-// "em Goiás e Ceará", "na região Norte", "nas regiões Norte e Sul"
+// "em Goiás e no Ceará", "nas regiões Norte e Sul"
 function emLocais(itens, ctx, rotulo = () => '') {
-  const ehRegiao = ctx.medias.find((m) => m.local === itens[0].local)?.id?.nivel === 'regiao';
-  const prefixo = ehRegiao ? (itens.length > 1 ? 'nas regiões ' : 'na região ') : 'em ';
-  return prefixo + listaNatural(itens.map((x) => `${x.local}${rotulo(x)}`));
+  const achar = (x) => ctx.medias.find((m) => m.local === x.local) || { local: x.local };
+  if (achar(itens[0]).id?.nivel === 'regiao') {
+    return (itens.length > 1 ? 'nas regiões ' : 'na região ') + listaNatural(itens.map((x) => `${x.local}${rotulo(x)}`));
+  }
+  return listaNatural(itens.map((x) => `${emSerie(achar(x))}${rotulo(x)}`));
 }
 
 export function textoResultados(ctx) {
@@ -192,7 +255,7 @@ export function textoResultados(ctx) {
   const mult = textoMultiplicador(ctx.multiplicador, ctx.rotuloDenominador);
   const [evento, verbo, prep] = EVENTO[ctx.indicador] || ['casos', 'registrados', 'de'];
   partes.push(
-    `No período de ${ctx.anoInicio} a ${ctx.anoFim}, foram ${verbo} ${fmtInt(ctx.totalCasos)} ${evento} ${prep} ${ctx.agravo}.`
+    `De ${ctx.anoInicio} a ${ctx.anoFim}, foram ${verbo} ${fmtInt(ctx.totalCasos)} ${evento} ${prep} ${ctx.agravo}.`
   );
   const medias = [...ctx.medias].sort((a, b) => b.taxa - a.taxa);
   const comTaxa = (m) => ` (${fmt(m.taxa)} por ${mult})`;
@@ -202,36 +265,12 @@ export function textoResultados(ctx) {
     const top = medias.slice(0, Math.min(2, medias.length - 1));
     const baixo = medias.slice(-1);
     partes.push(
-      `As maiores taxas médias de ${ctx.indicador} foram observadas ${emLocais(top, ctx, comTaxa)}, e a menor ${emLocais(baixo, ctx, comTaxa)}.`
+      `As maiores taxas médias de ${ctx.indicador} foram observadas ${emLocais(top, ctx, comTaxa)}, e a menor, ${emLocais(baixo, ctx, comTaxa)}.`
     );
   }
 
-  if (ctx.tendencias?.length) {
-    const validas = ctx.tendencias.filter((t) => !t.erro);
-    const grupo = (tipo) => validas.filter((t) => t.tendencia === tipo);
-    const descreve = (lista) => emLocais(lista, ctx, (t) => ` (VPA: ${fmt(t.vpa)}%; IC95%: ${fmt(t.ic_inf)} a ${fmt(t.ic_sup)})`);
-    if (validas.length === 1) {
-      const t = validas[0];
-      partes.push(
-        t.tendencia === 'estacionária'
-          ? `A tendência foi estacionária (VPA: ${fmt(t.vpa)}%; IC95%: ${fmt(t.ic_inf)} a ${fmt(t.ic_sup)}; ${fmtP(t.p)}).`
-          : `A tendência foi ${t.tendencia}, com VPA de ${fmt(t.vpa)}% (IC95%: ${fmt(t.ic_inf)} a ${fmt(t.ic_sup)}; ${fmtP(t.p)}).`
-      );
-    } else {
-      const cres = grupo('crescente');
-      const decr = grupo('decrescente');
-      const est = grupo('estacionária');
-      if (cres.length) partes.push(`Houve tendência crescente ${descreve(cres)}.`);
-      if (decr.length) partes.push(`Houve tendência decrescente ${descreve(decr)}.`);
-      if (est.length) {
-        partes.push(
-          est.length === validas.length
-            ? 'A tendência foi estacionária em todos os locais analisados.'
-            : `A tendência foi estacionária ${emLocais(est, ctx)}.`
-        );
-      }
-    }
-  }
+  const frase = fraseTendencias(ctx, (t) => emLocais([t], ctx));
+  if (frase) partes.push(frase);
 
   const c = ctx.correlacao;
   if (c && !c.erro) {

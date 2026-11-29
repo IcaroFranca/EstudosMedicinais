@@ -209,7 +209,12 @@ export function perfilColunas(cabecalho, linhas) {
 }
 
 // Sugere se a planilha traz contagens (casos) ou valores já calculados (taxas, prevalências…)
-export function sugerirModo(perfil) {
+export function sugerirModo(perfil, totalLinhas = 0) {
+  // Muitas linhas, uma coluna de data/ano e nenhuma coluna de contagem ou indicador: uma linha por caso
+  const temTempo = perfil.some((p) => p.ano || p.data);
+  const numericasUteis = perfil.filter((p) => p.numerico && !p.ano && !p.data && p.distintos.length > 12
+    && !/(idade|age|cod|^id|^nu_|^cs_|^sg_|^co_|^id_)/.test(semAcento(p.nome)));
+  if (temTempo && totalLinhas >= 50 && numericasUteis.length === 0) return 'microdados';
   const nomeContagem = /(casos|obitos|numero|^n$|internac|eventos|contagem|frequencia|count|deaths|cases)/;
   const nomeIndicador = /(prevalen|propor|taxa|rate|incid|percent|risco|risk|razao|ratio|media|mean|indice|coeficiente|%)/;
   const temContagem = perfil.some((p) => p.numerico && !p.ano && p.inteiro && nomeContagem.test(semAcento(p.nome)));
@@ -227,6 +232,76 @@ export function parearIC(perfil, indiceIndicador) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Dados por paciente (uma linha por caso)
+// ---------------------------------------------------------------------------
+// Idade em anos; entende o código do SINAN (4025 = 25 anos; 3xxx meses, 2xxx dias, 1xxx horas)
+export function idadeEmAnos(valor) {
+  const n = Number(String(valor ?? '').trim().replace(',', '.'));
+  if (!Number.isFinite(n) || n < 0) return NaN;
+  if (n >= 4000 && n < 4200) return n - 4000;
+  if (n >= 1000 && n < 4000) return 0;
+  return n <= 120 ? n : NaN;
+}
+
+export function faixaEtaria(anos) {
+  if (!Number.isFinite(anos)) return 'Idade ignorada';
+  if (anos >= 80) return '80 anos ou mais';
+  const ini = Math.floor(anos / 10) * 10;
+  return `${ini}–${ini + 9} anos`;
+}
+
+const SEXO = { m: 'Masculino', f: 'Feminino', i: 'Ignorado', '1': 'Masculino', '2': 'Feminino', '9': 'Ignorado' };
+
+// Como mostrar cada valor de uma coluna de categoria
+export function rotuladorColuna(p) {
+  const chave = semAcento(p.nome);
+  if (/(^|[^a-z])(idade|age)/.test(chave) && p.numerico) return (v) => faixaEtaria(idadeEmAnos(v));
+  if (/sexo|^sex|gender|genero/.test(chave)) return (v) => SEXO[semAcento(v)] || traduzirRotulo(v);
+  return (v) => traduzirRotulo(v);
+}
+
+// Colunas que fazem sentido como grupo ou filtro em dados por paciente
+export function colunasDeCategoria(perfil, indiceTempo) {
+  return perfil.filter((p) => p.indice !== indiceTempo && !p.constante && (
+    (!p.numerico && p.distintos.length <= 60)
+    || (p.numerico && p.distintos.length <= 12)
+    || (p.numerico && /(^|[^a-z])(idade|age)/.test(semAcento(p.nome)))
+  ));
+}
+
+// Conta os casos por ano, local e grupos.
+// cfg = { tempo, local, colunas: [{ indice, modo: 'ignorar' | 'separar' | 'filtrar', valor }] }
+export function registrosDeMicrodados(tab, perfil, cfg) {
+  const lerAno = criarLeitorAno(tab.linhas.map((l) => l[cfg.tempo]));
+  const rotulos = Object.fromEntries(perfil.map((p) => [p.indice, rotuladorColuna(p)]));
+  const separar = cfg.colunas.filter((c) => c.modo === 'separar').map((c) => c.indice);
+  const filtros = cfg.colunas.filter((c) => c.modo === 'filtrar');
+  const contagem = new Map();
+  let semAno = 0;
+  let filtradas = 0;
+  for (const linha of tab.linhas) {
+    if (filtros.some((f) => rotulos[f.indice](linha[f.indice]) !== f.valor)) { filtradas++; continue; }
+    const ano = lerAno(linha[cfg.tempo]);
+    if (!Number.isFinite(ano)) { semAno++; continue; }
+    const partes = [];
+    if (cfg.local >= 0) partes.push(traduzirRotulo(linha[cfg.local]) || 'Local ignorado');
+    for (const i of separar) partes.push(rotulos[i](linha[i]) || 'Ignorado');
+    const local = partes.length ? partes.join(' · ') : 'Total';
+    const k = `${local}|${ano}`;
+    contagem.set(k, (contagem.get(k) || 0) + 1);
+  }
+  // Anos sem nenhum caso entram como zero (cada série cobre o período inteiro)
+  const anos = [...new Set([...contagem.keys()].map((k) => Number(k.split('|')[1])))];
+  const locais = [...new Set([...contagem.keys()].map((k) => k.split('|')[0]))];
+  const [min, max] = [Math.min(...anos), Math.max(...anos)];
+  const registros = [];
+  for (const local of locais) {
+    for (let ano = min; ano <= max; ano++) registros.push({ ano, local, casos: contagem.get(`${local}|${ano}`) || 0 });
+  }
+  return { registros, semAno, filtradas, total: tab.linhas.length };
+}
+
 // Traduz rótulos comuns de bases internacionais
 const TRADUCOES = {
   men: 'Homens', male: 'Homens', males: 'Homens', man: 'Homens',
@@ -239,7 +314,7 @@ export function traduzirRotulo(texto) {
   const chave = semAcento(t);
   if (TRADUCOES[chave]) return TRADUCOES[chave];
   const idade = t.match(/^age[- ]standardi[sz]ed\s*\(?\s*(\d+)\s*[-–]\s*(\d+)\s*years?\)?$/i);
-  if (idade) return `padronizado por idade (${idade[1]}–${idade[2]} anos)`;
+  if (idade) return `padronizado por idade, ${idade[1]}–${idade[2]} anos`;
   const faixa = t.match(/^(\d+)\s*[-–]\s*(\d+)\s*years?$/i);
   if (faixa) return `${faixa[1]}–${faixa[2]} anos`;
   return t;

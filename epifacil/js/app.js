@@ -1,11 +1,13 @@
 import {
   lerArquivo, interpretarTabela, registrosDoFormatoLongo, consolidar, preencherPopulacao, buscarMalha,
   perfilColunas, sugerirModo, parearIC, registrosDeIndicador, traduzirRotulo,
+  colunasDeCategoria, rotuladorColuna, registrosDeMicrodados,
 } from './dados.js';
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
+import { confirmar, pedirTexto, avisar } from './dialogo.js';
 
 iniciarNavegacao();
 atualizarNavegacao({ temDados: false, analisado: false });
@@ -217,7 +219,15 @@ function mostrarMapeamento(tab) {
     ? `Valem para a planilha toda: ${constantes.map((p) => `<strong>${escapar(p.nome)}</strong> = ${escapar(traduzirRotulo(p.distintos[0]))}`).join('; ')}.`
     : '';
 
-  const modo = sugerirModo(perfil);
+  // Modo "uma linha por caso"
+  const tempos = perfil.filter((p) => p.ano || p.data);
+  $('mic-tempo').innerHTML = opcoes(tempos.length ? tempos : perfil, false);
+  $('mic-local').innerHTML = opcoes(perfil.filter((p) => !p.numerico || p.distintos.length <= 60), true);
+  const localSugerido = perfil.find((p) => /(^uf|sg_uf|estado|regiao|municip|local|id_mn_resi|co_mun)/.test(semAcentoTexto(p.nome)));
+  if (localSugerido) $('mic-local').value = String(localSugerido.indice);
+  montarColunasMicrodados();
+
+  const modo = sugerirModo(perfil, tab.linhas.length);
   document.querySelector(`input[name="modo-dados"][value="${modo}"]`).checked = true;
   atualizarModoMapeamento();
   $('mapeamento').classList.remove('oculto');
@@ -229,9 +239,34 @@ function mostrarMapeamento(tab) {
 const modoMapeamento = () => document.querySelector('input[name="modo-dados"]:checked')?.value || 'contagens';
 function atualizarModoMapeamento() {
   const indicador = modoMapeamento() === 'indicador';
-  $('campos-contagens').classList.toggle('oculto', indicador);
+  const microdados = modoMapeamento() === 'microdados';
+  $('campos-contagens').classList.toggle('oculto', indicador || microdados);
   $('campos-indicador').classList.toggle('oculto', !indicador);
+  $('campos-microdados').classList.toggle('oculto', !microdados);
 }
+
+const semAcentoTexto = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Grupos e filtros para dados por paciente
+function montarColunasMicrodados() {
+  const perfil = estado.perfil;
+  const tempo = Number($('mic-tempo').value);
+  const local = Number($('mic-local').value);
+  const colunas = colunasDeCategoria(perfil, tempo).filter((p) => p.indice !== local);
+  $('colunas-microdados').innerHTML = colunas.map((p) => {
+    const rotular = rotuladorColuna(p);
+    const valores = [...new Set(estado.tabelaLonga.linhas.map((l) => rotular(l[p.indice])))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    return `<label>${escapar(p.nome)}
+      <select data-coluna="${p.indice}">
+        <option value="__ignorar">Não usar</option>
+        <option value="__separar">Separar por grupos (${valores.length})</option>
+        ${valores.slice(0, 60).map((v) => `<option value="${escapar(v)}">Só ${escapar(v)}</option>`).join('')}
+      </select>
+    </label>`;
+  }).join('') || '<p class="ajuda">Nenhuma coluna de categoria encontrada.</p>';
+}
+$('mic-tempo').addEventListener('change', montarColunasMicrodados);
+$('mic-local').addEventListener('change', montarColunasMicrodados);
 document.querySelectorAll('input[name="modo-dados"]').forEach((r) => r.addEventListener('change', atualizarModoMapeamento));
 
 // Ao escolher o indicador: acha as colunas de IC e sugere a escala
@@ -248,6 +283,7 @@ $('ind-valor').addEventListener('change', aoTrocarIndicador);
 
 $('aplicar-colunas').addEventListener('click', () => {
   estado.ignorados = [];
+  if (modoMapeamento() === 'microdados') { aplicarMicrodados(); return; }
   if (modoMapeamento() === 'indicador') {
     const perfil = estado.perfil;
     const cfg = {
@@ -273,6 +309,7 @@ $('aplicar-colunas').addEventListener('click', () => {
       repetidos,
       datas: !!perfil[cfg.ano].data,
       filtros: cfg.colunas.filter((c) => c.modo === 'filtrar').map((c) => `${perfil[c.indice].nome} = ${traduzirRotulo(c.valor)}`),
+      gruposPor: cfg.colunas.filter((c) => c.modo === 'separar').map((c) => nomeColunaTexto(perfil[c.indice].nome)),
     }, estado.nomeArquivo);
     return;
   }
@@ -282,6 +319,65 @@ $('aplicar-colunas').addEventListener('click', () => {
   definirRegistros(consolidar(registros), estado.nomeArquivo);
   if (estado.perfil?.[colunas.ano]?.data) $('resumo-dados').insertAdjacentHTML('beforeend', '<br>A coluna de tempo tinha datas; somei os casos de cada ano.');
 });
+
+// Nome da coluna como aparece no texto do artigo ("CS_SEXO" vira "sexo")
+function nomeColunaTexto(nome) {
+  const c = semAcentoTexto(nome).replace(/[^a-z0-9]+/g, '_');
+  if (/sexo|^sex$|gender|genero/.test(c)) return 'sexo';
+  if (/idade|^age/.test(c)) return 'faixa etária';
+  if (/raca|cor|race|ethnic/.test(c)) return 'raça/cor';
+  if (/escolar|educat/.test(c)) return 'escolaridade';
+  if (/^country|pais|region_world|country_region/.test(c)) return 'país';
+  if (/regiao|region/.test(c)) return 'região';
+  if (/(^|_)uf(_|$)|estado|state/.test(c)) return 'unidade da federação';
+  if (/municip/.test(c)) return 'município';
+  return String(nome).trim().toLowerCase();
+}
+
+// Uma linha por caso: conta e segue como casos (com população) ou como série de contagens
+function aplicarMicrodados() {
+  const perfil = estado.perfil;
+  const cfg = {
+    tempo: Number($('mic-tempo').value),
+    local: Number($('mic-local').value),
+    colunas: [...document.querySelectorAll('#colunas-microdados select')].map((s) => ({
+      indice: Number(s.dataset.coluna),
+      modo: s.value === '__ignorar' ? 'ignorar' : s.value === '__separar' ? 'separar' : 'filtrar',
+      valor: s.value,
+    })),
+  };
+  const { registros, semAno, filtradas, total } = registrosDeMicrodados(estado.tabelaLonga, perfil, cfg);
+  if (!registros.length) {
+    mostrarResumo('<strong>Nenhum caso com data válida.</strong> Confira a coluna de data ou ano e os filtros.');
+    return;
+  }
+  const separouGrupos = cfg.colunas.some((c) => c.modo === 'separar');
+  const filtros = cfg.colunas.filter((c) => c.modo === 'filtrar').map((c) => `${perfil[c.indice].nome} = ${c.valor}`);
+  const nota = `<br>Contei ${(total - semAno - filtradas).toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} linhas`
+    + (filtradas ? ` (${filtradas.toLocaleString('pt-BR')} ficaram fora pelos filtros)` : '')
+    + (semAno ? `; ${semAno.toLocaleString('pt-BR')} sem data válida` : '') + '.';
+  // Só local reconhecido (UF/região), sem outros grupos: dá para calcular taxas com a população do IBGE
+  if (cfg.local >= 0 && !separouGrupos) {
+    definirRegistros(registros, estado.nomeArquivo);
+    $('resumo-dados').insertAdjacentHTML('beforeend', nota + (filtros.length ? `<br>Filtros: ${filtros.map(escapar).join('; ')}.` : ''));
+    return;
+  }
+  // Com grupos (sexo, idade…) não há população por grupo: analisa o número de casos
+  definirRegistrosIndicador(registros.map((r) => ({ ano: r.ano, local: r.local, taxa: r.casos })), {
+    nomeColuna: 'número de casos',
+    unidade: '',
+    temIC: false,
+    contexto: estado.contextoColunas || [],
+    repetidos: 0,
+    filtros,
+    contagem: true,
+    gruposPor: [
+      ...(cfg.local >= 0 ? [nomeColunaTexto(perfil[cfg.local].nome)] : []),
+      ...cfg.colunas.filter((c) => c.modo === 'separar').map((c) => nomeColunaTexto(perfil[c.indice].nome)),
+    ],
+  }, estado.nomeArquivo);
+  $('resumo-dados').insertAdjacentHTML('beforeend', nota + '<br>Como há grupos sem população conhecida, vou analisar o <strong>número de casos</strong> de cada grupo.');
+}
 
 // Valores já calculados: guarda, mostra resumo e prévia, e prepara a etapa 2
 function definirRegistrosIndicador(registros, meta, nomeArquivo = '') {
@@ -384,7 +480,7 @@ function mostrarPrevia(registros) {
   const locais = [...new Set(registros.map((r) => r.local))];
   const indicador = estado.modo === 'indicador';
   const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, indicador ? r.taxa : r.casos]));
-  const formatar = (v) => (indicador ? T.fmt(v) : T.fmtInt(v));
+  const formatar = (v) => (indicador && !estado.meta?.contagem ? T.fmt(v) : T.fmtInt(v));
   let html = `<table><thead><tr><th>${indicador ? 'Série' : 'Local'}</th>` + anos.map((a) => `<th>${a}</th>`).join('') + '</tr></thead><tbody>';
   for (const l of locais.slice(0, 8)) {
     html += `<tr><td>${escapar(l)}</td>` + anos.map((a) => `<td>${formatar(valor.get(`${l}|${a}`))}</td>`).join('') + '</tr>';
@@ -529,6 +625,9 @@ async function analisar() {
       unidade,
       rotuloY,
       temIC: modoIndicador && estado.meta.temIC,
+      contagem: modoIndicador && !!estado.meta.contagem,
+      gruposPor: modoIndicador ? (estado.meta.gruposPor || []) : [],
+      totalContagem: modoIndicador ? soma(registros.filter((r) => mediasComparaveis.some((m) => m.local === r.local)), 'taxa') : NaN,
       contexto: modoIndicador ? estado.meta.contexto : [],
       filtros: modoIndicador ? estado.meta.filtros : [],
       agravo: $('agravo').value.trim() || (modoIndicador ? nomeIndicador : 'o agravo estudado'),
@@ -664,6 +763,7 @@ function desenharTaxas(registros, medias, rotuloY) {
   const ordem = [...medias].sort((a, b) => b.taxa - a.taxa).map((m) => m.local);
   const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, r]));
   const temIC = registros.some((r) => Number.isFinite(r.ic_inf));
+  const fmtValor = (v) => (estado.meta?.contagem ? T.fmtInt(v) : T.fmt(v));
   registrarFaixaIC();
 
   graficos.taxas?.destroy();
@@ -712,7 +812,7 @@ function desenharTaxas(registros, medias, rotuloY) {
   let html = `<table><thead><tr><th>${estado.modo === 'indicador' ? 'Série' : 'Local'}</th>` + anos.map((a) => `<th>${a}</th>`).join('') + '<th>Média do período</th></tr></thead><tbody>';
   for (const local of ordem) {
     const m = medias.find((x) => x.local === local);
-    html += `<tr><td>${escapar(local)}</td>` + anos.map((a) => `<td>${T.fmt(valor.get(`${local}|${a}`)?.taxa)}</td>`).join('') + `<td><strong>${T.fmt(m.taxa)}</strong></td></tr>`;
+    html += `<tr><td>${escapar(local)}</td>` + anos.map((a) => `<td>${fmtValor(valor.get(`${local}|${a}`)?.taxa)}</td>`).join('') + `<td><strong>${T.fmt(m.taxa)}</strong></td></tr>`;
   }
   html += '</tbody></table>';
   $('tabela-taxas').innerHTML = html;
@@ -732,7 +832,7 @@ const TEXTO_PNG = '#0a1830';
 async function exportarGraficoPNG(grafico, nomeArquivo, largura = 1000, altura = 600) {
   if (!grafico) return;
   if (!grafico.data.datasets.some((_, i) => grafico.isDatasetVisible(i))) {
-    alert('Marque pelo menos um local no gráfico antes de baixar.');
+    avisar({ titulo: 'Nenhuma série marcada', mensagem: 'Marque pelo menos uma série no gráfico antes de baixar a imagem.' });
     return;
   }
   const blob = await renderizarGraficoPNG(grafico, largura, altura);
@@ -1372,16 +1472,22 @@ function desenharListaAnalises() {
   }).join('');
 }
 
-$('lista-analises').addEventListener('click', (e) => {
+$('lista-analises').addEventListener('click', async (e) => {
   const item = e.target.closest('.item-analise');
   if (!item) return;
   const analise = listarAnalises().find((a) => a.id === item.dataset.id);
   if (!analise) return;
   if (e.target.closest('.renomear')) {
-    const nome = prompt('Novo nome da análise:', analise.nome);
-    if (nome && nome.trim()) { renomearAnalise(analise.id, nome.trim()); desenharListaAnalises(); }
+    const nome = await pedirTexto({ titulo: 'Renomear análise', rotulo: 'Nome', valor: analise.nome });
+    if (nome) { renomearAnalise(analise.id, nome); desenharListaAnalises(); }
   } else if (e.target.closest('.excluir')) {
-    if (confirm(`Excluir "${analise.nome}"? Isso não pode ser desfeito.`)) {
+    const ok = await confirmar({
+      titulo: 'Excluir análise?',
+      mensagem: `<strong>${escapar(analise.nome)}</strong> será apagada deste navegador. Não dá para desfazer.`,
+      textoConfirmar: 'Excluir',
+      perigo: true,
+    });
+    if (ok) {
       excluirAnalise(analise.id);
       if (estado.analiseAtualId === analise.id) estado.analiseAtualId = null;
       desenharListaAnalises();

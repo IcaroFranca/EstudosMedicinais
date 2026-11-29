@@ -77,6 +77,16 @@ export function identificarLocal(textoOriginal) {
   return null;
 }
 
+// Preposição usada antes do nome do estado ("no Ceará", "na Bahia", "em Goiás")
+const PREPOSICAO_UF = {
+  AC: 'no', AP: 'no', AM: 'no', BA: 'na', CE: 'no', DF: 'no', ES: 'no', MA: 'no', MT: 'em', MS: 'em',
+  PA: 'no', PB: 'na', PR: 'no', PI: 'no', RJ: 'no', RN: 'no', RS: 'no', TO: 'no',
+  AL: 'em', GO: 'em', MG: 'em', PE: 'em', RO: 'em', RR: 'em', SC: 'em', SP: 'em', SE: 'em',
+};
+export function preposicaoUF(sigla) {
+  return PREPOSICAO_UF[sigla] || 'em';
+}
+
 export function idhmDaUF(codigo) {
   const uf = UFS.find((u) => u.codigo === codigo);
   return uf ? uf.idhm2010 : null;

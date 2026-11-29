@@ -108,7 +108,7 @@
   <div class="cabecalho-pagina">
     <div>
       <h1>Análise ecológica</h1>
-      <p>Taxas, tendência temporal, correlação com o IDHM e textos para o artigo, sem precisar programar.</p>
+      <p>Envie a planilha, escolha as análises e baixe gráficos, tabelas e os textos de métodos e resultados.</p>
     </div>
   </div>
 
@@ -116,7 +116,7 @@
     <!-- 1. Dados -->
     <section class="cartao" id="etapa-dados">
       <h2><span class="numero">1</span> Seus dados</h2>
-      <p class="ajuda">Envie a planilha exportada do TabNet (CSV) ou uma planilha do Excel. Pode ser no formato do TabNet, com os anos nas colunas, ou uma tabela com colunas de ano, local e número de casos.</p>
+      <p class="ajuda">CSV ou Excel: exportação do TabNet, tabela de casos por ano, indicadores já calculados (prevalência, taxa, proporção) ou dados com uma linha por paciente.</p>
 
       <label class="area-arquivo" id="area-arquivo">
         <input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls,.ods">
@@ -146,6 +146,20 @@
             <strong>Valores já calculados</strong>
             <span>Prevalência, taxa, proporção, média ou outro indicador pronto, com ou sem intervalo de confiança.</span>
           </label>
+          <label class="cartao-modo">
+            <input type="radio" name="modo-dados" value="microdados">
+            <strong>Uma linha por caso</strong>
+            <span>Dados por paciente ou notificação, como as fichas do SINAN. A ferramenta conta os casos por ano.</span>
+          </label>
+        </div>
+
+        <div id="campos-microdados" class="oculto">
+          <div class="grade-campos">
+            <label>Data ou ano do caso<select id="mic-tempo"></select></label>
+            <label>Local (opcional)<select id="mic-local"></select></label>
+          </div>
+          <p class="ajuda">Para cada coluna abaixo, escolha se ela separa grupos (por exemplo, sexo ou faixa etária) ou se serve de filtro (por exemplo, só casos confirmados).</p>
+          <div id="colunas-microdados" class="colunas-categoria"></div>
         </div>
 
         <div id="campos-contagens">
