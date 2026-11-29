@@ -287,13 +287,13 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .botao-menu svg { width: 18px; height: 18px; }
 
 /* Título da página */
-.cabecalho-pagina { width: 100%; max-width: 1480px; margin: 0 auto; padding: 28px 32px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.cabecalho-pagina { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .cabecalho-pagina h1 { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.025em; }
 .cabecalho-pagina p { margin: 4px 0 0; color: var(--texto-suave); font-size: .93rem; }
 
 /* Conteúdo centralizado na área à direita da sidebar */
-main { padding: 20px 32px 32px; width: 100%; max-width: 1480px; margin: 0 auto; }
-.rodape { width: 100%; padding: 0 32px 32px; max-width: 1480px; margin: 0 auto; color: var(--texto-suave); font-size: 12px; }
+main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; }
+.rodape { width: 100%; padding: 0 32px 32px; max-width: 1760px; margin: 0 auto; color: var(--texto-suave); font-size: 12px; }
 .cartao, #resultados { scroll-margin-top: calc(var(--altura-topo) + 16px); }
 
 /* ---------------------------------------------------------------------------
