@@ -186,9 +186,12 @@ function mostrarMapeamento(tab) {
     const sugestao = tab.sugestao[campo];
     sel.value = String(sugestao >= 0 ? sugestao : (opcional ? -1 : 0));
   }
+  // Sem coluna chamada "ano": usa a primeira coluna de ano ou de data
+  const colunaTempo = perfil.find((p) => p.ano) || perfil.find((p) => p.data);
+  if (tab.sugestao.ano < 0 && colunaTempo) $('col-ano').value = String(colunaTempo.indice);
 
   // Modo "valores já calculados"
-  const anos = perfil.filter((p) => p.ano);
+  const anos = perfil.filter((p) => p.ano || p.data);
   const numericas = perfil.filter((p) => p.numerico && !p.ano);
   $('ind-ano').innerHTML = opcoes(anos.length ? anos : perfil, false);
   $('ind-valor').innerHTML = opcoes(numericas.length ? numericas : perfil, false);
@@ -268,6 +271,7 @@ $('aplicar-colunas').addEventListener('click', () => {
       temIC: registros.some((r) => Number.isFinite(r.ic_inf) && Number.isFinite(r.ic_sup)),
       contexto: estado.contextoColunas,
       repetidos,
+      datas: !!perfil[cfg.ano].data,
       filtros: cfg.colunas.filter((c) => c.modo === 'filtrar').map((c) => `${perfil[c.indice].nome} = ${traduzirRotulo(c.valor)}`),
     }, estado.nomeArquivo);
     return;
@@ -276,6 +280,7 @@ $('aplicar-colunas').addEventListener('click', () => {
   for (const campo of ['ano', 'local', 'casos', 'populacao', 'idhm']) colunas[campo] = Number($(`col-${campo}`).value);
   const registros = registrosDoFormatoLongo(estado.tabelaLonga, colunas);
   definirRegistros(consolidar(registros), estado.nomeArquivo);
+  if (estado.perfil?.[colunas.ano]?.data) $('resumo-dados').insertAdjacentHTML('beforeend', '<br>A coluna de tempo tinha datas; somei os casos de cada ano.');
 });
 
 // Valores já calculados: guarda, mostra resumo e prévia, e prepara a etapa 2
@@ -303,7 +308,8 @@ function definirRegistrosIndicador(registros, meta, nomeArquivo = '') {
   html += meta.temIC ? ', com intervalo de confiança.' : '.';
   if (meta.contexto.length) html += `<br>Recorte: ${meta.contexto.map(escapar).join('; ')}.`;
   if (meta.filtros.length) html += `<br>Filtros: ${meta.filtros.map(escapar).join('; ')}.`;
-  if (meta.repetidos) html += `<br><strong>Atenção:</strong> ${meta.repetidos} linha(s) repetiam ano e grupo; usei a média. Se não era isso, separe ou filtre outra coluna.`;
+  if (meta.datas) html += '<br>A coluna de tempo tinha datas; agrupei os valores por ano.';
+  if (meta.repetidos) html += `<br><strong>Atenção:</strong> havia ${meta.repetidos} valor(es) a mais para o mesmo ano e grupo${meta.datas ? ' (datas do mesmo ano)' : ''}; usei a média de cada ano. Se não era isso, separe ou filtre outra coluna.`;
   mostrarResumo(html);
   mostrarPrevia(registros);
 

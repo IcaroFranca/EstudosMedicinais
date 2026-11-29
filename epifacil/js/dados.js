@@ -130,6 +130,42 @@ export function criarLeitorNumerico(valores) {
 }
 
 // ---------------------------------------------------------------------------
+// Datas → ano
+// ---------------------------------------------------------------------------
+const MESES = 'jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|out|oct|nov|dez|dec';
+const anoValido = (a) => (a >= 1900 && a <= 2100 ? a : NaN);
+
+// Extrai o ano de um valor de data: 2021, 2021-03-15, 15/03/2021, 03/2021, mar/2021,
+// 20210315 (SINAN), 202110 (semana epidemiológica ou ano+mês) e número de série do Excel.
+export function anoDeValor(valor) {
+  const s = semAcento(String(valor ?? '')).trim();
+  if (!s) return NaN;
+  let m;
+  if ((m = s.match(/^(\d{4})$/))) return anoValido(Number(m[1]));
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})([-/.]\d{1,2})?(?:[ t].*)?$/))) return anoValido(Number(m[1]));
+  if ((m = s.match(/^\d{1,2}[-/.](\d{1,2}[-/.])?(\d{4})(?:[ t].*)?$/))) return anoValido(Number(m[2]));
+  if ((m = s.match(new RegExp(`^(?:${MESES})[a-z]*[-/. ]?(\\d{2}|\\d{4})$`)))) {
+    const a = Number(m[1]);
+    return anoValido(a < 100 ? 2000 + a : a);
+  }
+  if ((m = s.match(/^(\d{4})(\d{2})(\d{2})?$/))) return anoValido(Number(m[1]));
+  if ((m = s.match(/^se\s*\d{1,2}\s*[-/]\s*(\d{4})$/))) return anoValido(Number(m[1]));
+  // Número de série do Excel (dias desde 1899-12-30)
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const n = Number(s);
+    if (n > 1 && n < 80000) return anoValido(new Date(Date.UTC(1899, 11, 30) + n * 86400000).getUTCFullYear());
+  }
+  return NaN;
+}
+
+// Leitor de ano para uma coluna: ano puro ou data
+export function criarLeitorAno(valores) {
+  const amostra = valores.map((v) => String(v ?? '').trim()).filter(Boolean);
+  const soAno = amostra.length > 0 && amostra.every((v) => /^\d{4}(\.0+)?$/.test(v));
+  return soAno ? (v) => anoValido(Number(String(v).trim())) : anoDeValor;
+}
+
+// ---------------------------------------------------------------------------
 // Perfil das colunas (para entender qualquer planilha)
 // ---------------------------------------------------------------------------
 const PADRAO_IC_INF = /(lower|inferior|\bli\b|lim\.?\s*inf|\blow\b|\bmin\b|\blcl\b)/;
@@ -149,6 +185,11 @@ export function perfilColunas(cabecalho, linhas) {
     const distintos = [...new Set(brutos.map((v) => String(v).trim()))];
     const inteiro = numerico && numeros.every((n) => Number.isInteger(n));
     const chave = semAcento(nome);
+    const anosDeData = brutos.map(anoDeValor);
+    const ehData = brutos.length > 0
+      && anosDeData.filter(Number.isFinite).length / brutos.length >= 0.9
+      && !(numerico && inteiro && numeros.every((n) => n >= 1900 && n <= 2100))
+      && (!numerico || /(data|date|dt_|dt |semana|mes|periodo|competencia)/.test(chave) || brutos.some((v) => /^\d{6,8}$/.test(String(v).trim())));
     return {
       indice: i,
       nome: nome || `Coluna ${i + 1}`,
@@ -156,6 +197,8 @@ export function perfilColunas(cabecalho, linhas) {
       numerico,
       inteiro,
       ano: numerico && inteiro && numeros.every((n) => n >= 1900 && n <= 2100) && distintos.length > 1,
+      data: ehData,
+      lerAno: ehData ? anoDeValor : (v) => anoValido(ler(v)),
       constante: distintos.length <= 1,
       distintos,
       entre0e1: numerico && numeros.length > 0 && numeros.every((n) => n >= 0 && n <= 1) && !inteiro,
@@ -208,7 +251,7 @@ export function registrosDeIndicador(tab, perfil, cfg) {
   const registros = [];
   const separar = cfg.colunas.filter((c) => c.modo === 'separar').map((c) => c.indice);
   const filtros = cfg.colunas.filter((c) => c.modo === 'filtrar');
-  const lerAno = perfil[cfg.ano].ler;
+  const lerAno = perfil[cfg.ano].lerAno;
   const lerValor = perfil[cfg.valor].ler;
   const lerInf = cfg.icInf >= 0 ? perfil[cfg.icInf].ler : null;
   const lerSup = cfg.icSup >= 0 ? perfil[cfg.icSup].ler : null;
@@ -318,7 +361,7 @@ export function registrosDoFormatoLongo(tab, colunas) {
   const registros = [];
   // Um leitor por coluna, que decide se o ponto é decimal ou milhar olhando a coluna inteira
   const leitor = (i) => (i >= 0 ? criarLeitorNumerico(tab.linhas.map((l) => l[i])) : null);
-  const lerAno = leitor(colunas.ano);
+  const lerAno = criarLeitorAno(tab.linhas.map((l) => l[colunas.ano]));
   const lerCasos = leitor(colunas.casos);
   const lerPop = leitor(colunas.populacao);
   const lerIdhm = leitor(colunas.idhm);
