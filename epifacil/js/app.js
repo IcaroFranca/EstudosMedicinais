@@ -479,6 +479,12 @@ async function exportarGraficoPNG(grafico, nomeArquivo, largura = 1000, altura =
     alert('Marque pelo menos um local no gráfico antes de baixar.');
     return;
   }
+  const blob = await renderizarGraficoPNG(grafico, largura, altura);
+  baixar(blob, nomeArquivo, 'image/png');
+}
+
+// Redesenha o gráfico fora da tela em alta resolução e devolve o PNG (Blob).
+async function renderizarGraficoPNG(grafico, largura, altura) {
   const original = grafico.$configOriginal;
   const caixa = document.createElement('div');
   caixa.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;`;
@@ -538,8 +544,7 @@ async function exportarGraficoPNG(grafico, nomeArquivo, largura = 1000, altura =
       },
       plugins: [fundoBranco],
     });
-    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
-    baixar(blob, nomeArquivo, 'image/png');
+    return await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
   } finally {
     copia?.destroy();
     caixa.remove();
@@ -939,6 +944,66 @@ function baixar(conteudo, nome, tipo) {
   a.download = nome;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---------------------------------------------------------------------------
+// Relatório completo (impressão → Salvar como PDF)
+// ---------------------------------------------------------------------------
+const TAMANHO_RELATORIO = { taxas: [1100, 620], tendencia: [1000, 560], correlacao: [900, 560] };
+
+$('gerar-relatorio').addEventListener('click', async () => {
+  const u = estado.ultimo;
+  if (!u) return;
+  const botao = $('gerar-relatorio');
+  const textoOriginal = botao.innerHTML;
+  botao.disabled = true;
+  botao.textContent = 'Preparando o relatório…';
+  const extras = [];
+  try {
+    // Gráficos como imagens claras, no lugar dos gráficos interativos
+    for (const [chave, [w, h]] of Object.entries(TAMANHO_RELATORIO)) {
+      const g = graficos[chave];
+      const caixa = g?.canvas.parentElement;
+      if (!g || !caixa || caixa.closest('.oculto') || caixa.classList.contains('oculto')) continue;
+      if (!g.data.datasets.some((_, i) => g.isDatasetVisible(i))) continue;
+      const url = URL.createObjectURL(await renderizarGraficoPNG(g, w, h));
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '';
+      img.className = 'imagem-relatorio so-impressao';
+      caixa.after(img);
+      extras.push({ img, url });
+    }
+    await Promise.all(extras.map(({ img }) => img.decode().catch(() => {})));
+    montarCabecalhoRelatorio(u.ctx);
+  } finally {
+    botao.disabled = false;
+    botao.innerHTML = textoOriginal;
+  }
+  const limpar = () => {
+    extras.forEach(({ img, url }) => { img.remove(); URL.revokeObjectURL(url); });
+    window.removeEventListener('afterprint', limpar);
+  };
+  window.addEventListener('afterprint', limpar);
+  window.print();
+});
+
+function montarCabecalhoRelatorio(ctx) {
+  const analise = listarAnalises().find((a) => a.id === estado.analiseAtualId);
+  const titulo = analise?.nome || ctx.agravo;
+  const linhas = [
+    ['Estudo', ctx.agravo],
+    ['Fonte dos dados', ctx.fonte],
+    ['Período', `${ctx.anoInicio} a ${ctx.anoFim}`],
+    ['Unidade de análise', ctx.nivelTexto],
+    ['Indicador', `Taxa de ${ctx.indicador} por ${T.textoMultiplicador(ctx.multiplicador, ctx.rotuloDenominador)}`],
+    ['Denominador', ctx.usouIBGE ? 'População do IBGE (estimativas e Censos 2010 e 2022)' : (ctx.rotuloDenominador || 'Coluna da planilha')],
+    ['Gerado em', new Date().toLocaleString('pt-BR')],
+  ];
+  $('cabecalho-relatorio').innerHTML = `
+    <h1>${escapar(titulo)}</h1>
+    <dl>${linhas.map(([k, v]) => `<dt>${escapar(k)}</dt><dd>${escapar(v)}</dd>`).join('')}</dl>
+    <p class="nota">Relatório gerado pelo EpiFácil. Cálculos em R (${escapar(ctx.versaoR)}). Revise os números e os textos antes de usar em trabalhos.</p>`;
 }
 
 // ---------------------------------------------------------------------------

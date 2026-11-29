@@ -10,6 +10,15 @@ Você envia a planilha (exportação do TabNet ou Excel) e a ferramenta:
 4. **Desenha o mapa** das taxas por UF ou região.
 5. **Explica cada resultado em português simples** e **escreve os parágrafos de métodos e resultados** para o artigo, com as referências.
 6. **Gera o script R** com os dados e as funções, para conferir ou reproduzir tudo no RStudio.
+7. **Gera um relatório completo em PDF**, com cabeçalho do estudo, gráficos, tabelas, mapa e textos.
+
+Outros recursos:
+
+- **Sidebar de navegação**, com o índice da análise, a seção visível em destaque e as etapas concluídas marcadas. No celular, vira um menu lateral.
+- **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
+- **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
+- Gráficos e mapa para baixar em PNG de alta resolução, com fundo branco.
+- Modo claro e escuro.
 
 Os cálculos rodam em **R dentro do navegador** ([webR](https://docs.r-wasm.org/webr/)). Os dados não saem do computador: a ferramenta só consulta o IBGE informando anos e locais.
 
@@ -47,7 +56,9 @@ epifacil/
 ├── index.html          página
 ├── css/estilo.css
 ├── js/
-│   ├── app.js          fluxo da página, webR, gráficos e mapa
+│   ├── app.js          fluxo da página, webR, gráficos, mapa e relatório
+│   ├── navegacao.js    sidebar: seção ativa, andamento e menu no celular
+│   ├── historico.js    Minhas análises (localStorage)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
 │   ├── textos.js       interpretações e textos do artigo
 │   └── referencias.js  UFs, regiões e IDHM
