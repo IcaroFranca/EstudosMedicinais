@@ -6,13 +6,16 @@ import {
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
+import { iniciarVistas } from './vistas.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
 import { confirmar, pedirTexto, avisar } from './dialogo.js';
 import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
 import { criarCombo } from './combo.js';
+import codigoAnalisesR from '../r/analises.R?raw';
 import { CATALOGO, FONTE_POR_SISTEMA, sistemaDaTabela, defDoEndereco, carregarFormulario, tabular } from './tabnet.js';
 
 iniciarNavegacao();
+iniciarVistas();
 atualizarNavegacao({ temDados: false, analisado: false });
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
@@ -32,6 +35,8 @@ const estado = {
 // ---------------------------------------------------------------------------
 let webR = null;
 const rPronto = iniciarR();
+// O assistente (aba de chat) usa este mesmo R, já com as funções de análise carregadas
+window.epifacilWebR = rPronto.then(() => webR);
 
 async function iniciarR() {
   const status = $('status-r');
@@ -39,8 +44,8 @@ async function iniciarR() {
     const { WebR } = await import(WEBR_URL);
     webR = new WebR();
     await webR.init();
-    // no-cache: depois de uma atualização, o navegador confere se o arquivo R mudou
-    estado.codigoR = await (await fetch('r/analises.R', { cache: 'no-cache' })).text();
+    // O código R vem junto do site (o Vite embute o arquivo no build)
+    estado.codigoR = codigoAnalisesR;
     await webR.evalRVoid(estado.codigoR);
     const versao = await webR.evalRString('R.version.string');
     estado.versaoR = `versão ${(versao.match(/\d+\.\d+\.\d+/) || ['?'])[0]}`;

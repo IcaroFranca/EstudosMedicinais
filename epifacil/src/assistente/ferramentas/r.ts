@@ -1,5 +1,5 @@
 // R dentro do navegador (webR), com as mesmas funções de análise do EpiFácil.
-import codigoAnalises from '../../../epifacil/r/analises.R?raw';
+import codigoAnalises from '../../../r/analises.R?raw';
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
 
@@ -9,8 +9,10 @@ type WebR = any;
 
 let promessa: Promise<WebR> | null = null;
 
-// Carrega o R na primeira vez que for preciso (leva alguns segundos)
+// Usa o R que o EpiFácil já carrega na página; se não houver, carrega um (leva alguns segundos)
 export function carregarR(): Promise<WebR> {
+  const doEpiFacil = (window as unknown as { epifacilWebR?: Promise<WebR> }).epifacilWebR;
+  if (doEpiFacil) return doEpiFacil;
   promessa ??= (async () => {
     const { WebR } = await import(/* @vite-ignore */ WEBR_URL);
     const webR = new WebR();

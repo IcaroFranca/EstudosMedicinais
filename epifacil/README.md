@@ -66,7 +66,7 @@ O botão **Buscar no DATASUS (TabNet)** faz a tabulação direto no TabNet, sem 
 
 O TabNet reparte as conexões entre servidores e um deles às vezes não aceita a conexão. O intermediário tenta conectar por até 5 segundos e, se não conseguir, tenta de novo; depois espera até 2 minutos pela tabulação (10 anos de dengue por UF levam cerca de 25 segundos).
 
-O intermediário fica em `servidor.py` (rota `/api/tabnet`) e em `api/tabnet.js` (Vercel, com tempo máximo de 60 segundos por consulta).
+O intermediário fica em `api/tabnet.js` (no computador, roda dentro do servidor do Vite; na Vercel, com tempo máximo de 60 segundos por consulta).
 
 ## Buscar dados da OMS
 
@@ -78,8 +78,11 @@ O botão **Buscar dados da OMS** traz indicadores do Global Health Observatory (
 
 A API da OMS não permite chamadas direto do navegador. Por isso as buscas passam por um intermediário que só acessa a API da OMS:
 
-- no computador: a rota `/api/oms` do `servidor.py`;
-- na Vercel: a função `api/oms.js` (publicada junto com o site, sem configuração extra).
+a função `api/oms.js`, que roda dentro do servidor do Vite no computador e como função na Vercel.
+
+## Assistente (chat)
+
+A aba **Assistente**, na sidebar, faz a análise conversando: o aluno pede ("tendência da sífilis por região nos últimos 10 anos", "obesidade no Brasil") e o assistente busca os dados no TabNet (com filtros por CID-10, sexo, faixa etária…) ou na OMS, calcula as taxas com a população do IBGE, roda o Prais-Winsten no R e explica os resultados. Também aceita planilhas anexadas (só o resumo vai para o Claude, nunca as linhas). Detalhes, login e configuração em [ASSISTENTE.md](ASSISTENTE.md).
 
 Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE), as 5 regiões e "Brasil". Para municípios, inclua uma coluna de população.
 
@@ -95,24 +98,26 @@ Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE),
 
 ## Como rodar no computador
 
-A página precisa ser aberta por um servidor local (não funciona com duplo clique no arquivo):
+O EpiFácil é um projeto Vite (o assistente é feito em React; o resto continua em JavaScript puro):
 
 ```powershell
-python servidor.py
+npm install
+npm run dev
 ```
 
-Depois, abra <http://localhost:8765>.
+Depois, abra <http://localhost:5173>. As funções da pasta `api/` (TabNet, OMS, chat) rodam dentro do servidor de desenvolvimento, como na Vercel. Para o assistente responder, crie o `.env.local` a partir do `.env.example` (veja [ASSISTENTE.md](ASSISTENTE.md)).
 
-Ao publicar uma atualização, troque o número de versão (`?v=…`) no `index.html`, no link do CSS, no import map e no `app.js`. Assim o navegador de quem já usou o site baixa os arquivos novos, em vez de usar cópias antigas.
+O build (`npm run build`) gera nomes de arquivo com hash, então o navegador sempre baixa a versão nova depois de uma atualização.
 
 ## Estrutura
 
 ```
 epifacil/
-├── index.html          página
+├── index.html          página (sidebar com as abas Análise ecológica e Assistente)
 ├── css/estilo.css
 ├── js/
 │   ├── app.js          fluxo da página, webR, gráficos, mapa e relatório
+│   ├── vistas.js       troca entre as abas da sidebar
 │   ├── navegacao.js    sidebar: seção ativa, andamento e menu no celular
 │   ├── historico.js    Minhas análises (localStorage)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
@@ -122,10 +127,15 @@ epifacil/
 │   ├── tabnet.js       busca no TabNet do DATASUS
 │   ├── combo.js        caixa de busca com sugestões
 │   └── dialogo.js      popups (confirmar, renomear, avisos)
-├── api/oms.js          intermediário da OMS na Vercel
-├── api/tabnet.js       intermediário do TabNet na Vercel
+├── src/assistente/     aba Assistente (React): chat, ferramentas, login
+├── api/
+│   ├── oms.js          intermediário da OMS
+│   ├── tabnet.js       intermediário do TabNet
+│   ├── chat.ts         conversa com o Claude (chave da API só aqui)
+│   ├── eu.ts           quem está logado e se é administrador
+│   └── _auth.ts        confere o login (Supabase)
 ├── r/analises.R        funções estatísticas (só R base)
-└── exemplos/           planilha de exemplo com dados fictícios
+└── public/exemplos/    planilha de exemplo com dados fictícios
 ```
 
 ## Validação

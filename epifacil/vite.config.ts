@@ -55,7 +55,6 @@ export default defineConfig(({ mode }) => {
   memoria.__variaveisDoEnv = novas;
   return {
     plugins: [react(), funcoesApi()],
-    // Reaproveita os módulos do EpiFácil (TabNet, leitura de dados, população do IBGE, R)
-    server: { port: 5173, fs: { allow: [path.resolve(import.meta.dirname, '..')] } },
+    server: { port: 5173 },
   };
 });

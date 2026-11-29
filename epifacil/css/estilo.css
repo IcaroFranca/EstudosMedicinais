@@ -630,3 +630,13 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   #cabecalho-relatorio .nota { margin-top: 8pt; font-size: 8.5pt; color: #555; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ===========================================================================
+   Ferramentas da sidebar: Análise ecológica × Assistente (js/vistas.js)
+   =========================================================================== */
+.vista-assistente { display: none; }
+:root[data-vista="assistente"] .vista-assistente { display: block; }
+:root[data-vista="assistente"] .cabecalho-pagina,
+:root[data-vista="assistente"] main { display: none; }
+/* No chat, as etapas da análise ficam esmaecidas (clicar nelas volta para a análise) */
+:root[data-vista="assistente"] .sidebar-etapas { opacity: .6; }

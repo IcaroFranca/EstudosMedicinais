@@ -63,7 +63,7 @@ export function TelaLogin() {
       <div className="login-cartao">
         <img src="/favicon.svg" alt="" width={36} height={36} />
         <h1>Entrar no assistente</h1>
-        <p className="ajuda">Sem senha: entre com a sua conta Google ou receba um código por e-mail.</p>
+        <p className="nota">Sem senha: entre com a sua conta Google ou receba um código por e-mail.</p>
 
         <button type="button" className="botao-google" onClick={entrarComGoogle} disabled={ocupado}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
@@ -91,7 +91,7 @@ export function TelaLogin() {
               value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="000000" className="campo-codigo"
             />
             <button type="submit" className="botao-principal" disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Entrar'}</button>
-            <button type="button" className="link-acao" onClick={() => { setEtapa('email'); setCodigo(''); setMensagem(null); }}>Usar outro e-mail</button>
+            <button type="button" className="link-chat" onClick={() => { setEtapa('email'); setCodigo(''); setMensagem(null); }}>Usar outro e-mail</button>
           </form>
         )}
 

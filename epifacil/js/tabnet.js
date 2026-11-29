@@ -86,7 +86,16 @@ export async function carregarFormulario(def) {
   const linha = opcoes('Linha');
   if (!linha.length) throw new Error('Esse endereço não parece um formulário do TabNet.');
   const titulo = limpar(doc.querySelector('title')?.textContent).replace(/^TabNet[^:]*:\s*/i, '');
-  const filtros = [...doc.querySelectorAll('select[name^="S"]')].map((s) => s.name);
+  const caixasFiltro = [...doc.querySelectorAll('select[name^="S"]')];
+  const filtros = caixasFiltro.map((s) => s.name);
+  // Filtros (Seleções disponíveis): nome do campo, rótulo e opções (sem "Todas as categorias")
+  const selecoes = caixasFiltro.map((s) => ({
+    nome: s.name,
+    rotulo: limpar(doc.querySelector(`label[for="${s.id}"]`)?.textContent) || s.name.replace(/^S/, '').replace(/_/g, ' '),
+    opcoes: [...s.options]
+      .filter((o) => o.value !== 'TODAS_AS_CATEGORIAS__')
+      .map((o) => ({ valor: o.value, rotulo: limpar(o.textContent) })),
+  }));
   return {
     def,
     titulo,
@@ -95,18 +104,21 @@ export async function carregarFormulario(def) {
     incremento: opcoes('Incremento'),
     arquivos: opcoes('Arquivos'),
     filtros,
+    selecoes,
   };
 }
 
-// Faz a tabulação e devolve o texto CSV (separado por ";")
-export async function tabular(formulario, { linha, coluna, incremento, arquivos }) {
+// Faz a tabulação e devolve o texto CSV (separado por ";").
+// filtros (opcional): { nomeDoFiltro: [valores] }; os filtros não informados ficam com todas as categorias.
+export async function tabular(formulario, { linha, coluna, incremento, arquivos, filtros = {} }) {
   const campos = [
     ['Linha', linha],
     ['Coluna', coluna],
     ['Incremento', incremento],
     ...arquivos.map((a) => ['Arquivos', a]),
-    // Sem filtros: todas as categorias
-    ...formulario.filtros.map((f) => [f, 'TODAS_AS_CATEGORIAS__']),
+    ...formulario.filtros.flatMap((f) => (filtros[f]?.length
+      ? filtros[f].map((v) => [f, v])
+      : [[f, 'TODAS_AS_CATEGORIAS__']])),
     ['formato', 'prn'],
     ['mostre', 'Mostra'],
   ];

@@ -28,7 +28,7 @@ export function GraficoTendencia({ resultado, rotuloY }: { resultado: ResultadoT
   const passoAno = Math.ceil((a1 - a0 + 1) / 10);
 
   return (
-    <figure className="grafico">
+    <figure className="grafico-chat">
       <svg viewBox={`0 0 ${L} ${A}`} role="img" aria-label={`${rotuloY} em ${resultado.local}, ${a0} a ${a1}`}>
         {marcas(yMin, yMax).map((v) => (
           <g key={v}>
@@ -44,11 +44,11 @@ export function GraficoTendencia({ resultado, rotuloY }: { resultado: ResultadoT
         )}
         {pontos.map((p) => (
           <circle key={p.ano} cx={x(p.ano)} cy={y(p.taxa!)} r={4} className="ponto-serie">
-            <title>{`${p.ano}: ${fmt(p.taxa!)} (${p.casos.toLocaleString('pt-BR')} casos)`}</title>
+            <title>{`${p.ano}: ${fmt(p.taxa!)}`}</title>
           </circle>
         ))}
       </svg>
-      <figcaption className="ajuda">
+      <figcaption className="nota">
         <span className="legenda-ponto" /> taxa observada <span className="legenda-linha" /> ajuste de Prais-Winsten · {rotuloY}
       </figcaption>
     </figure>
