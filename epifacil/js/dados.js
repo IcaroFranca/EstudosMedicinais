@@ -4,19 +4,57 @@ import { identificarLocal, semAcento } from './referencias.js';
 // ---------------------------------------------------------------------------
 // Leitura de arquivos
 // ---------------------------------------------------------------------------
+// Retorna { abas: [{ nome, tabela }] }. CSV tem uma aba só; Excel traz todas as abas com dados.
 export async function lerArquivo(arquivo) {
   const nome = arquivo.name.toLowerCase();
   const buffer = await arquivo.arrayBuffer();
   if (nome.endsWith('.xlsx') || nome.endsWith('.xls') || nome.endsWith('.ods')) {
-    const livro = window.XLSX.read(buffer, { type: 'array' });
-    const planilha = livro.Sheets[livro.SheetNames[0]];
-    // raw: true mantém a precisão dos números (o texto formatado pode cortar casas decimais)
-    return window.XLSX.utils
-      .sheet_to_json(planilha, { header: 1, raw: true, defval: '' })
-      .map((linha) => linha.map((c) => (c === null || c === undefined ? '' : String(c).trim())))
-      .filter((linha) => linha.some((c) => c !== ''));
+    const livro = window.XLSX.read(buffer, { type: 'array', cellDates: true });
+    const abas = livro.SheetNames.map((nomeAba) => ({
+      nome: nomeAba,
+      // raw: true mantém a precisão dos números; datas viram "aaaa-mm-dd"
+      tabela: window.XLSX.utils
+        .sheet_to_json(livro.Sheets[nomeAba], { header: 1, raw: true, defval: '' })
+        .map((linha) => linha.map(celulaParaTexto))
+        .filter((linha) => linha.some((c) => c !== '')),
+    })).filter((a) => a.tabela.length > 0);
+    return { abas };
   }
-  return lerTextoCSV(decodificar(buffer));
+  return { abas: [{ nome: 'Planilha', tabela: lerTextoCSV(decodificar(buffer)) }] };
+}
+
+function celulaParaTexto(c) {
+  if (c === null || c === undefined) return '';
+  if (c instanceof Date && !Number.isNaN(c.getTime())) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${c.getFullYear()}-${p(c.getMonth() + 1)}-${p(c.getDate())}`;
+  }
+  return String(c).trim();
+}
+
+// Junta o cabeçalho de duas linhas (ex.: "Homens" mesclado sobre "2015 | 2016").
+// Células vazias da linha de cima herdam o texto da célula anterior (efeito de célula mesclada).
+export function juntarCabecalho(linhaCima, linhaBaixo) {
+  let anterior = '';
+  return linhaBaixo.map((c, i) => {
+    const cima = (linhaCima[i] ?? '').trim() || anterior;
+    anterior = cima;
+    return [cima, (c ?? '').trim()].filter(Boolean).join(' ').trim();
+  });
+}
+
+// Sugere a linha do cabeçalho: a primeira linha (entre as 20 primeiras) com várias células de texto
+// seguida de linhas com o mesmo número de colunas preenchidas.
+export function sugerirLinhaCabecalho(tabela) {
+  const ehTexto = (c) => c && Number.isNaN(numeroBR(c));
+  for (let i = 0; i < Math.min(20, tabela.length - 1); i++) {
+    const preenchidas = tabela[i].filter((c) => c !== '').length;
+    if (preenchidas >= 2 && tabela[i].filter(ehTexto).length >= Math.max(2, preenchidas * 0.6)) {
+      const proxima = tabela[i + 1].filter((c) => c !== '').length;
+      if (proxima >= preenchidas * 0.6) return i;
+    }
+  }
+  return 0;
 }
 
 // O TabNet exporta em ISO-8859-1; outras planilhas costumam vir em UTF-8.
@@ -209,37 +247,59 @@ export function registrosDeIndicador(tab, perfil, cfg) {
 // Interpretação da tabela
 // ---------------------------------------------------------------------------
 // Retorna { formato: 'largo' | 'longo', cabecalho, linhas, ... }
-export function interpretarTabela(tabela) {
-  // Formato largo (TabNet): uma linha de cabeçalho com vários anos.
-  const idxLargo = tabela.findIndex((l) => l.filter(ehAno).length >= 3);
-  if (idxLargo >= 0) {
-    const cab = tabela[idxLargo];
-    const colunasAno = cab.map((c, i) => (ehAno(c) ? i : -1)).filter((i) => i >= 0);
-    const registros = [];
+// Interpreta a tabela e devolve sempre o formato longo (uma linha por ano):
+// { formato: 'largo' | 'longo', cabecalho, linhas, sugestao, ignorados, linhaCabecalho, inteiros }
+// opcoes = { linhaCabecalho, cabecalhoDuplo }
+export function interpretarTabela(tabela, opcoes = {}) {
+  const idxAuto = tabela.findIndex((l) => l.filter(ehAno).length >= 3);
+  const idx = Number.isInteger(opcoes.linhaCabecalho) && opcoes.linhaCabecalho >= 0
+    ? opcoes.linhaCabecalho
+    : (idxAuto >= 0 ? idxAuto : sugerirLinhaCabecalho(tabela));
+  let cab = tabela[idx] || [];
+  // Anos repetidos no cabeçalho (ex.: 2019 2020 2019 2020) indicam títulos mesclados na linha de cima
+  const anosNaLinha = cab.filter(ehAno);
+  const anosRepetidos = anosNaLinha.length > new Set(anosNaLinha).size;
+  const duplo = opcoes.cabecalhoDuplo || (anosRepetidos && idx > 0);
+  if (duplo && idx > 0) cab = juntarCabecalho(tabela[idx - 1], cab);
+  const corpo = tabela.slice(idx + 1);
+
+  // Anos nas colunas (TabNet e tabelas parecidas): converte para uma linha por ano
+  const colunasAno = cab.map((c, i) => (ehAno(String(c).trim().slice(-4)) && /^\D*(19|20)\d{2}$/.test(String(c).trim()) ? i : -1)).filter((i) => i >= 0);
+  if (colunasAno.length >= 3) {
+    const primeiraAno = colunasAno[0];
+    const categorias = cab.map((_, i) => i).filter((i) => i < primeiraAno && (cab[i] || i === 0));
+    const nomesCat = categorias.map((i) => cab[i] || 'Local');
+    // Texto antes do ano no cabeçalho (ex.: "Homens 2015") vira uma coluna de grupo
+    const prefixo = (i) => String(cab[i]).trim().slice(0, -4).trim();
+    const temGrupo = new Set(colunasAno.map(prefixo)).size > 1;
+    const linhas = [];
     const ignorados = [];
-    for (const linha of tabela.slice(idxLargo + 1)) {
-      const local = linha[0];
-      if (!local) continue;
-      const chave = semAcento(local);
+    const valores = [];
+    for (const linha of corpo) {
+      const rotulo = linha[categorias[0] ?? 0];
+      if (!rotulo) continue;
+      const chave = semAcento(rotulo);
       if (chave.startsWith('total')) continue;
-      // Linhas de rodapé do TabNet (Fonte:, Notas:, etc.) não têm números nas colunas de ano.
-      const valores = colunasAno.map((i) => numeroBR(linha[i]));
-      if (valores.every((v) => Number.isNaN(v))) continue;
-      if (/ignorad|em branco|exterior/.test(chave)) { ignorados.push(local); continue; }
-      colunasAno.forEach((i, k) => {
-        if (!Number.isNaN(valores[k])) {
-          registros.push({ ano: Number(cab[i]), local, casos: valores[k] });
-        }
+      // Rodapé (Fonte:, Notas:…) não tem números nas colunas de ano
+      const nums = colunasAno.map((i) => numeroBR(linha[i]));
+      if (nums.every((v) => Number.isNaN(v))) continue;
+      if (/ignorad|em branco|exterior/.test(chave)) { ignorados.push(rotulo); continue; }
+      colunasAno.forEach((i) => {
+        const bruto = linha[i];
+        if (bruto === undefined || String(bruto).trim() === '') return;
+        linhas.push([...categorias.map((c) => linha[c]), ...(temGrupo ? [prefixo(i)] : []), String(cab[i]).trim().slice(-4), bruto]);
+        valores.push(numeroBR(bruto));
       });
     }
-    return { formato: 'largo', registros, ignorados, titulo: tabela.slice(0, idxLargo).map((l) => l.join(' ')).join(' ').trim() };
+    const inteiros = valores.filter(Number.isFinite).every((v) => Number.isInteger(v));
+    const cabecalho = [...nomesCat, ...(temGrupo ? ['Grupo'] : []), 'Ano', inteiros ? 'Casos' : 'Valor'];
+    return {
+      formato: 'largo', cabecalho, linhas, ignorados, linhaCabecalho: idx, inteiros, cabecalhoDuplo: duplo,
+      sugestao: sugerirColunas(cabecalho),
+    };
   }
 
-  // Formato longo: primeira linha com texto é o cabeçalho.
-  const idxCab = tabela.findIndex((l) => l.filter((c) => c && Number.isNaN(numeroBR(c))).length >= 2);
-  const cabecalho = idxCab >= 0 ? tabela[idxCab] : tabela[0];
-  const linhas = tabela.slice((idxCab >= 0 ? idxCab : 0) + 1);
-  return { formato: 'longo', cabecalho, linhas, sugestao: sugerirColunas(cabecalho) };
+  return { formato: 'longo', cabecalho: cab, linhas: corpo, ignorados: [], linhaCabecalho: idx, cabecalhoDuplo: duplo, sugestao: sugerirColunas(cab) };
 }
 
 function sugerirColunas(cabecalho) {

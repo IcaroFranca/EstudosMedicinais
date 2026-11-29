@@ -56,7 +56,7 @@ Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE),
 A página precisa ser aberta por um servidor local (não funciona com duplo clique no arquivo):
 
 ```powershell
-python -m http.server 8765 --directory epifacil
+python servidor.py
 ```
 
 Depois, abra <http://localhost:8765>.

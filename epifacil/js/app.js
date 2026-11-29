@@ -111,22 +111,65 @@ $('usar-exemplo').addEventListener('click', async () => {
 
 async function abrirArquivo(arquivo) {
   try {
-    const tabela = await lerArquivo(arquivo);
-    const tab = interpretarTabela(tabela);
+    const { abas } = await lerArquivo(arquivo);
+    if (!abas.length) throw new Error('A planilha está vazia.');
+    estado.arquivo = { abas };
     estado.nomeArquivo = arquivo.name;
-    if (tab.formato === 'largo') {
-      $('mapeamento').classList.add('oculto');
-      estado.ignorados = tab.ignorados;
-      definirRegistros(consolidar(tab.registros), arquivo.name);
-    } else {
-      estado.tabelaLonga = tab;
-      mostrarMapeamento(tab);
-    }
+    // Aba com mais linhas é a sugestão inicial
+    const maior = abas.reduce((m, a, i) => (a.tabela.length > abas[m].tabela.length ? i : m), 0);
+    $('aba').innerHTML = abas.map((a, i) => `<option value="${i}">${escapar(a.nome)} (${a.tabela.length} linhas)</option>`).join('');
+    $('aba').value = String(maior);
+    $('campo-aba').classList.toggle('oculto', abas.length < 2);
+    $('cabecalho-duplo').checked = false;
+    prepararLinhasCabecalho(null);
+    $('opcoes-leitura').classList.remove('oculto');
+    processarTabela();
   } catch (e) {
     console.error(e);
-    mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${e.message || ''}`);
+    mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${escapar(e.message || '')}`);
   }
 }
+
+const tabelaAtual = () => estado.arquivo.abas[Number($('aba').value)].tabela;
+
+// Opções da linha do cabeçalho com um trecho de cada linha, para ele reconhecer
+function prepararLinhasCabecalho(selecionada) {
+  const tabela = tabelaAtual();
+  $('linha-cabecalho').innerHTML = tabela.slice(0, 25).map((l, i) => {
+    const trecho = l.filter((c) => c !== '').slice(0, 4).join(' | ').slice(0, 60);
+    return `<option value="${i}">Linha ${i + 1}: ${escapar(trecho)}</option>`;
+  }).join('');
+  if (selecionada !== null) $('linha-cabecalho').value = String(selecionada);
+}
+
+function processarTabela(linhaEscolhida = null) {
+  const tab = interpretarTabela(tabelaAtual(), {
+    linhaCabecalho: linhaEscolhida,
+    cabecalhoDuplo: $('cabecalho-duplo').checked,
+  });
+  $('linha-cabecalho').value = String(tab.linhaCabecalho);
+  $('cabecalho-duplo').checked = !!tab.cabecalhoDuplo;
+  estado.tabelaLonga = tab;
+  estado.ignorados = tab.ignorados;
+  // Exportação do TabNet (local + anos nas colunas + contagens): segue direto, como antes
+  if (tab.formato === 'largo' && tab.inteiros && tab.cabecalho.length === 3) {
+    $('mapeamento').classList.add('oculto');
+    const registros = registrosDoFormatoLongo(tab, { local: 0, ano: 1, casos: 2, populacao: -1, idhm: -1 });
+    definirRegistros(consolidar(registros), estado.nomeArquivo);
+    $('resumo-dados').insertAdjacentHTML('beforeend',
+      '<br><span class="ajuda">Li como <strong>número de casos</strong>. Se forem taxas ou prevalências, <button type="button" class="link-acao" id="revisar-colunas">revise as colunas</button>.</span>');
+    return;
+  }
+  mostrarMapeamento(tab);
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'revisar-colunas') mostrarMapeamento(estado.tabelaLonga);
+});
+
+$('aba').addEventListener('change', () => { prepararLinhasCabecalho(null); processarTabela(); });
+$('linha-cabecalho').addEventListener('change', () => processarTabela(Number($('linha-cabecalho').value)));
+$('cabecalho-duplo').addEventListener('change', () => processarTabela(Number($('linha-cabecalho').value)));
 
 function mostrarMapeamento(tab) {
   const perfil = perfilColunas(tab.cabecalho, tab.linhas);
