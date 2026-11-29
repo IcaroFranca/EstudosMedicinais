@@ -225,7 +225,12 @@ export function sugerirModo(perfil, totalLinhas = 0) {
 // Para um indicador, acha as colunas de IC inferior e superior pelo nome
 export function parearIC(perfil, indiceIndicador) {
   const base = nomeBaseIC(perfil[indiceIndicador].nome);
-  const candidatos = perfil.filter((p) => p.indice !== indiceIndicador && p.numerico && p.ic && nomeBaseIC(p.nome) === base);
+  let candidatos = perfil.filter((p) => p.indice !== indiceIndicador && p.numerico && p.ic && nomeBaseIC(p.nome) === base);
+  // Colunas genéricas ("IC inferior", "LI 95%"): se houver um único par, ele é do indicador
+  if (!candidatos.length) {
+    const genericos = perfil.filter((p) => p.indice !== indiceIndicador && p.numerico && p.ic && !nomeBaseIC(p.nome));
+    if (genericos.filter((p) => p.ic === 'inf').length === 1 && genericos.filter((p) => p.ic === 'sup').length === 1) candidatos = genericos;
+  }
   return {
     inf: candidatos.find((p) => p.ic === 'inf')?.indice ?? -1,
     sup: candidatos.find((p) => p.ic === 'sup')?.indice ?? -1,
@@ -326,7 +331,8 @@ export function registrosDeIndicador(tab, perfil, cfg) {
   const registros = [];
   const separar = cfg.colunas.filter((c) => c.modo === 'separar').map((c) => c.indice);
   const filtros = cfg.colunas.filter((c) => c.modo === 'filtrar');
-  const lerAno = perfil[cfg.ano].lerAno;
+  const semTempo = cfg.ano < 0;
+  const lerAno = semTempo ? () => 0 : perfil[cfg.ano].lerAno;
   const lerValor = perfil[cfg.valor].ler;
   const lerInf = cfg.icInf >= 0 ? perfil[cfg.icInf].ler : null;
   const lerSup = cfg.icSup >= 0 ? perfil[cfg.icSup].ler : null;

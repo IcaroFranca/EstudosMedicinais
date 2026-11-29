@@ -195,7 +195,9 @@ function mostrarMapeamento(tab) {
   // Modo "valores já calculados"
   const anos = perfil.filter((p) => p.ano || p.data);
   const numericas = perfil.filter((p) => p.numerico && !p.ano);
-  $('ind-ano').innerHTML = opcoes(anos.length ? anos : perfil, false);
+  // Ano é opcional: sem ele, os dados são de um único momento (estudo transversal)
+  $('ind-ano').innerHTML = '<option value="-1">(não tem: dados de um único momento)</option>' + opcoes(anos, false);
+  $('ind-ano').value = anos.length ? String(anos[0].indice) : '-1';
   $('ind-valor').innerHTML = opcoes(numericas.length ? numericas : perfil, false);
   $('ind-ic-inf').innerHTML = opcoes(numericas, true);
   $('ind-ic-sup').innerHTML = opcoes(numericas, true);
@@ -303,13 +305,14 @@ $('aplicar-colunas').addEventListener('click', () => {
     const nomeColuna = perfil[cfg.valor].nome;
     definirRegistrosIndicador(registros, {
       nomeColuna,
-      unidade: cfg.escala === 100 ? '%' : '',
+      unidade: cfg.escala === 100 || /%|percent|porcent/i.test(nomeColuna) ? '%' : '',
       temIC: registros.some((r) => Number.isFinite(r.ic_inf) && Number.isFinite(r.ic_sup)),
       contexto: estado.contextoColunas,
       repetidos,
-      datas: !!perfil[cfg.ano].data,
+      datas: cfg.ano >= 0 && !!perfil[cfg.ano].data,
       filtros: cfg.colunas.filter((c) => c.modo === 'filtrar').map((c) => `${perfil[c.indice].nome} = ${traduzirRotulo(c.valor)}`),
       gruposPor: cfg.colunas.filter((c) => c.modo === 'separar').map((c) => nomeColunaTexto(perfil[c.indice].nome)),
+      semTempo: cfg.ano < 0,
     }, estado.nomeArquivo);
     return;
   }
@@ -399,7 +402,7 @@ function definirRegistrosIndicador(registros, meta, nomeArquivo = '') {
   const grupos = [...new Set(registros.map((r) => r.local))];
   const anos = registros.map((r) => r.ano);
   let html = `<strong>${nomeArquivo ? escapar(nomeArquivo) + ': ' : ''}valores carregados.</strong> `;
-  html += `${escapar(meta.nomeColuna)}, de ${Math.min(...anos)} a ${Math.max(...anos)}, `;
+  html += meta.semTempo ? `${escapar(meta.nomeColuna)}, dados de um único momento, ` : `${escapar(meta.nomeColuna)}, de ${Math.min(...anos)} a ${Math.max(...anos)}, `;
   html += `${grupos.length} ${grupos.length === 1 ? 'série' : 'séries'} (${grupos.slice(0, 6).map(escapar).join(', ')}${grupos.length > 6 ? '…' : ''})`;
   html += meta.temIC ? ', com intervalo de confiança.' : '.';
   if (meta.contexto.length) html += `<br>Recorte: ${meta.contexto.map(escapar).join('; ')}.`;
@@ -417,6 +420,9 @@ function definirRegistrosIndicador(registros, meta, nomeArquivo = '') {
 function prepararEtapaEstudo() {
   const indicador = estado.modo === 'indicador';
   $('campo-nome-indicador').classList.toggle('oculto', !indicador);
+  // Sem ano não há tendência temporal
+  const semTempo = indicador && !!estado.meta?.semTempo;
+  $('fazer-tendencia').closest('label').classList.toggle('oculto', semTempo);
   $('campo-tipo-taxa').classList.toggle('oculto', indicador);
   $('grupo-denominador').classList.toggle('oculto', indicador);
   $('etapa-estudo').classList.remove('desativado');
@@ -598,7 +604,8 @@ async function analisar() {
     }
 
     // Código R
-    const fazerTendencia = $('fazer-tendencia').checked;
+    const semTempo = modoIndicador && !!estado.meta.semTempo;
+    const fazerTendencia = $('fazer-tendencia').checked && !semTempo;
     let codigo = montarCodigoDados(registros, multiplicador);
     codigo += 'res <- list()\n';
     if (fazerTendencia) codigo += 'res$tendencias <- tendencia_por_local(taxas)\n';
@@ -626,6 +633,7 @@ async function analisar() {
       rotuloY,
       temIC: modoIndicador && estado.meta.temIC,
       contagem: modoIndicador && !!estado.meta.contagem,
+      semTempo,
       gruposPor: modoIndicador ? (estado.meta.gruposPor || []) : [],
       totalContagem: modoIndicador ? soma(registros.filter((r) => mediasComparaveis.some((m) => m.local === r.local)), 'taxa') : NaN,
       contexto: modoIndicador ? estado.meta.contexto : [],
@@ -658,7 +666,7 @@ async function analisar() {
     desenharTaxas(registros, medias, rotuloY);
     desenharTendencias(tendencias, nomeNoTexto);
     desenharCorrelacao(correlacao, paresCorrelacao, nomeNoTexto);
-    await desenharMapa(mediasComparaveis, modoIndicador ? `${rotuloY}, média do período` : `Taxa média por ${T.textoMultiplicador(multiplicador, rotuloDenominador)}`, avisos);
+    await desenharMapa(mediasComparaveis, modoIndicador ? (semTempo ? rotuloY : `${rotuloY}, média do período`) : `Taxa média por ${T.textoMultiplicador(multiplicador, rotuloDenominador)}`, avisos);
     escreverTextos(ctx);
     atualizarNavegacao({ temDados: true, analisado: true });
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -740,6 +748,7 @@ function registrarFaixaIC() {
     id: 'faixaIC',
     beforeDatasetsDraw(chart) {
       const { ctx, scales: { x, y } } = chart;
+      if (chart.config.type === 'bar') return;
       chart.data.datasets.forEach((d, i) => {
         if (!d.icInf || !chart.isDatasetVisible(i)) return;
         const pontos = d.data.map((_, k) => k).filter((k) => Number.isFinite(d.icInf[k]) && Number.isFinite(d.icSup[k]));
@@ -755,10 +764,85 @@ function registrarFaixaIC() {
         ctx.restore();
       });
     },
+    // Barras: linha vertical do IC com traços nas pontas
+    afterDatasetsDraw(chart) {
+      if (chart.config.type !== 'bar') return;
+      const { ctx, scales: { x, y } } = chart;
+      const d = chart.data.datasets[0];
+      if (!d?.icInf) return;
+      const cor = getComputedStyle(document.documentElement).getPropertyValue('--texto').trim() || '#0a1830';
+      ctx.save();
+      ctx.strokeStyle = chart.$corBigode || cor;
+      ctx.lineWidth = 1.5;
+      d.data.forEach((_, k) => {
+        if (!Number.isFinite(d.icInf[k]) || !Number.isFinite(d.icSup[k])) return;
+        const px = x.getPixelForValue(k);
+        const [y1, y2] = [y.getPixelForValue(d.icInf[k]), y.getPixelForValue(d.icSup[k])];
+        ctx.beginPath();
+        ctx.moveTo(px, y1); ctx.lineTo(px, y2);
+        ctx.moveTo(px - 5, y1); ctx.lineTo(px + 5, y1);
+        ctx.moveTo(px - 5, y2); ctx.lineTo(px + 5, y2);
+        ctx.stroke();
+      });
+      ctx.restore();
+    },
   });
 }
 
+// Dados de um único momento: barras ordenadas, com IC quando houver
+function desenharBarras(registros, medias, rotuloY) {
+  const ordem = [...medias].sort((a, b) => b.taxa - a.taxa);
+  const reg = new Map(registros.map((r) => [r.local, r]));
+  const temIC = registros.some((r) => Number.isFinite(r.ic_inf));
+  registrarFaixaIC();
+  graficos.taxas?.destroy();
+  Chart.defaults.color = corDoTexto();
+  Chart.defaults.font.family = 'Geist, system-ui, sans-serif';
+  graficos.taxas = criarGrafico('grafico-taxas', {
+    type: 'bar',
+    data: {
+      labels: ordem.map((m) => m.local),
+      datasets: [{
+        label: rotuloY,
+        data: ordem.map((m) => m.taxa),
+        backgroundColor: ordem.map((m, i) => corDoLocal(m.id, i)),
+        borderRadius: 4,
+        ...(temIC ? { icInf: ordem.map((m) => reg.get(m.local)?.ic_inf ?? null), icSup: ordem.map((m) => reg.get(m.local)?.ic_sup ?? null) } : {}),
+      }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (c) => {
+              const inf = c.dataset.icInf?.[c.dataIndex];
+              const sup = c.dataset.icSup?.[c.dataIndex];
+              const ic = Number.isFinite(inf) && Number.isFinite(sup) ? ` (IC95%: ${T.fmt(inf)} a ${T.fmt(sup)})` : '';
+              return `${T.fmt(c.parsed.y)}${ic}`;
+            },
+          },
+        },
+      },
+      scales: { y: { title: { display: true, text: rotuloY }, beginAtZero: true } },
+    },
+  });
+  $('legenda-taxas').innerHTML = '';
+  $('ajuda-legenda').classList.add('oculto');
+  document.querySelector('.acoes-grafico').classList.add('oculto');
+  let html = `<table><thead><tr><th>Série</th><th>Valor</th>${temIC ? '<th>IC95%</th>' : ''}</tr></thead><tbody>`;
+  for (const m of ordem) {
+    const r = reg.get(m.local);
+    html += `<tr><td>${escapar(m.local)}</td><td>${T.fmt(m.taxa)}</td>${temIC ? `<td>${T.fmt(r?.ic_inf)} a ${T.fmt(r?.ic_sup)}</td>` : ''}</tr>`;
+  }
+  $('tabela-taxas').innerHTML = html + '</tbody></table>';
+}
+
 function desenharTaxas(registros, medias, rotuloY) {
+  if (estado.modo === 'indicador' && estado.meta?.semTempo) { desenharBarras(registros, medias, rotuloY); return; }
+  $('ajuda-legenda').classList.remove('oculto');
+  document.querySelector('.acoes-grafico').classList.remove('oculto');
   const anos = [...new Set(registros.map((r) => r.ano))].sort((a, b) => a - b);
   const ordem = [...medias].sort((a, b) => b.taxa - a.taxa).map((m) => m.local);
   const valor = new Map(registros.map((r) => [`${r.local}|${r.ano}`, r]));
@@ -913,6 +997,8 @@ async function renderizarGraficoPNG(grafico, largura, altura, { claro = false } 
       },
       plugins: [fundoBranco],
     });
+    copia.$corBigode = cores.texto;
+    copia.update('none');
     return await new Promise((ok) => canvas.toBlob(ok, 'image/png'));
   } finally {
     copia?.destroy();
@@ -1234,7 +1320,7 @@ $('baixar-taxas').addEventListener('click', () => {
   let linhas;
   if (u.ctx.modo === 'indicador') {
     linhas = [['ano', 'serie', 'valor', 'ic95_inf', 'ic95_sup'].join(';')];
-    for (const r of u.registros) linhas.push([r.ano, r.local, num(r.taxa), num(r.ic_inf), num(r.ic_sup)].join(';'));
+    for (const r of u.registros) linhas.push([u.ctx.semTempo ? '' : r.ano, r.local, num(r.taxa), num(r.ic_inf), num(r.ic_sup)].join(';'));
   } else {
     linhas = [['ano', 'local', 'casos', 'populacao', 'taxa'].join(';')];
     for (const r of u.registros) linhas.push([r.ano, r.local, r.casos, r.populacao, num(r.taxa)].join(';'));
@@ -1369,7 +1455,7 @@ function montarCabecalhoRelatorio(ctx) {
   const linhas = [
     ['Estudo', ctx.agravo],
     ['Fonte dos dados', ctx.fonte],
-    ['Período', `${ctx.anoInicio} a ${ctx.anoFim}`],
+    ['Período', ctx.semTempo ? 'Um único momento' : `${ctx.anoInicio} a ${ctx.anoFim}`],
     ...(ctx.modo === 'indicador' ? [
       ['Indicador', ctx.rotuloY],
       ['Séries', ctx.medias.map((m) => m.local).join(', ')],

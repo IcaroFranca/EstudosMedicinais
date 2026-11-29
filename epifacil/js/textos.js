@@ -141,7 +141,44 @@ function fraseTendencias(ctx, citar) {
   return `A tendência foi ${listaNatural(partes)}.`;
 }
 
+// Dados de um único momento (sem ano): estudo transversal
+function textoMetodosTransversal(ctx) {
+  const partes = [];
+  const recorte = ctx.contexto.length ? ` (${ctx.contexto.join('; ')})` : '';
+  const grupos = ctx.gruposPor?.length ? `, segundo ${listaNatural(ctx.gruposPor)}` : '';
+  partes.push(`Trata-se de um estudo ecológico transversal sobre ${comArtigo(ctx.nomeIndicador)}${recorte}, com dados ${deFonte(ctx.fonte)}${grupos}.`);
+  partes.push(`Foram utilizadas as estimativas publicadas pela fonte${ctx.temIC ? ', com seus intervalos de 95%' : ''}${ctx.filtros.length ? `, considerando ${ctx.filtros.join('; ')}` : ''}.`);
+  if (ctx.correlacao && !ctx.correlacao.erro) {
+    partes.push(`A correlação entre o indicador e o IDHM foi avaliada pelo coeficiente de ${nomeMetodo(ctx.correlacao.metodo)}, escolhido após o teste de normalidade de Shapiro-Wilk, e classificada segundo Mukaka (2012). Adotou-se nível de significância de 5%.`);
+  }
+  partes.push(`As análises foram feitas no software R (${ctx.versaoR}).`);
+  return partes.join(' ');
+}
+
+function textoResultadosTransversal(ctx) {
+  const partes = [];
+  const nome = ctx.nomeIndicador;
+  const ms = [...ctx.medias].sort((a, b) => b.taxa - a.taxa);
+  const valor = (m) => comIC(m.primeiro, ctx);
+  if (ms.length === 1) {
+    partes.push(`${artigo(nome) === 'o' ? 'O' : 'A'} ${nome} foi de ${valor(ms[0])}.`);
+  } else if (ms.length <= 4) {
+    partes.push(`${artigo(nome) === 'o' ? 'O' : 'A'} ${nome} foi de ${listaNatural(ms.map((m) => `${valor(m)} ${emSerie(m)}`))}.`);
+  } else {
+    const citar = (m) => `${emSerie(m)} (${comUnidade(m.taxa, ctx)})`;
+    partes.push(`Os maiores valores de ${nome} foram observados ${listaNatural(ms.slice(0, 2).map(citar))}, e o menor, ${citar(ms.at(-1))}.`);
+  }
+  const c = ctx.correlacao;
+  if (c && !c.erro) {
+    partes.push(c.p < 0.05
+      ? `Observou-se correlação ${c.coeficiente > 0 ? 'positiva' : 'negativa'} e ${forcaCorrelacao(c.coeficiente)} entre o indicador e o IDHM (${simboloMetodo(c.metodo)} = ${fmt(c.coeficiente)}; ${fmtP(c.p)}).`
+      : `Não houve correlação estatisticamente significativa entre o indicador e o IDHM (${simboloMetodo(c.metodo)} = ${fmt(c.coeficiente)}; ${fmtP(c.p)}).`);
+  }
+  return partes.join(' ');
+}
+
 function textoMetodosIndicador(ctx) {
+  if (ctx.semTempo) return textoMetodosTransversal(ctx);
   const partes = [];
   const nome = ctx.nomeIndicador;
   const recorte = ctx.contexto.length ? ` (${ctx.contexto.join('; ')})` : '';
@@ -164,6 +201,7 @@ function textoMetodosIndicador(ctx) {
 }
 
 function textoResultadosIndicador(ctx) {
+  if (ctx.semTempo) return textoResultadosTransversal(ctx);
   const partes = [];
   const nome = ctx.nomeIndicador;
   const ms = ctx.medias;
