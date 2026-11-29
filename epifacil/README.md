@@ -102,7 +102,10 @@ epifacil/
 │   ├── historico.js    Minhas análises (localStorage)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
 │   ├── textos.js       interpretações e textos do artigo
-│   └── referencias.js  UFs, regiões e IDHM
+│   ├── referencias.js  UFs, regiões, IDHM e preposições
+│   ├── oms.js          busca no Global Health Observatory (OMS)
+│   └── dialogo.js      popups (confirmar, renomear, avisos)
+├── api/oms.js          intermediário da OMS na Vercel
 ├── r/analises.R        funções estatísticas (só R base)
 └── exemplos/           planilha de exemplo com dados fictícios
 ```
