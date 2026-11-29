@@ -44,6 +44,44 @@
   }
 }
 
+/* Tema escuro escolhido pelo botão (vale mesmo com o sistema no claro) */
+:root[data-theme="dark"] {
+  --fundo: #0f1419;
+  --cartao: #171e26;
+  --texto: #e6ebf0;
+  --texto-suave: #9aa6b4;
+  --borda: #2a3440;
+  --primaria: #3fb6b0;
+  --primaria-escura: #5fd0ca;
+  --primaria-clara: #15302f;
+  --alerta-fundo: #2b2414;
+  --alerta-borda: #7a6128;
+  --erro: #f28b82;
+  --cresce: #f28b82;
+  --cresce-fundo: #3a1e1c;
+  --cai: #7fd3a0;
+  --cai-fundo: #16301f;
+  --estavel: #9aa6b4;
+  --estavel-fundo: #222b35;
+  --sombra: none;
+  color-scheme: dark;
+}
+
+.topo-acoes { display: flex; align-items: center; gap: 10px; }
+.botao-tema {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--borda); background: var(--cartao); color: var(--texto-suave);
+  cursor: pointer; transition: color .15s, border-color .15s, background .15s;
+}
+.botao-tema:hover { color: var(--primaria); border-color: var(--primaria); background: var(--primaria-clara); }
+.botao-tema:focus-visible { outline: 2px solid var(--primaria); outline-offset: 2px; }
+.botao-tema svg { width: 18px; height: 18px; }
+/* Mostra a lua no tema claro (para escurecer) e o sol no escuro (para clarear) */
+.botao-tema .icone-sol { display: none; }
+:root[data-tema-efetivo="dark"] .botao-tema .icone-sol { display: block; }
+:root[data-tema-efetivo="dark"] .botao-tema .icone-lua { display: none; }
+
 * { box-sizing: border-box; }
 
 body {

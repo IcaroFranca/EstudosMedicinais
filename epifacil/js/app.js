@@ -858,6 +858,44 @@ function baixar(conteudo, nome, tipo) {
 }
 
 // ---------------------------------------------------------------------------
+// Tema claro/escuro
+// ---------------------------------------------------------------------------
+const consultaEscuro = matchMedia('(prefers-color-scheme: dark)');
+
+function temaEfetivo() {
+  const escolhido = document.documentElement.getAttribute('data-theme');
+  if (escolhido === 'light' || escolhido === 'dark') return escolhido;
+  return consultaEscuro.matches ? 'dark' : 'light';
+}
+
+function aplicarTema() {
+  document.documentElement.setAttribute('data-tema-efetivo', temaEfetivo());
+  $('botao-tema').setAttribute('aria-label', temaEfetivo() === 'dark' ? 'Mudar para o modo claro' : 'Mudar para o modo escuro');
+  // Os gráficos guardam as cores do momento em que foram desenhados; atualiza eixos e legendas.
+  const cor = corDoTexto();
+  Chart.defaults.color = cor;
+  for (const g of Object.values(graficos)) {
+    if (!g?.options) continue;
+    for (const escala of Object.values(g.options.scales || {})) {
+      if (escala.ticks) escala.ticks.color = cor;
+      if (escala.title) escala.title.color = cor;
+    }
+    if (g.options.plugins?.legend?.labels) g.options.plugins.legend.labels.color = cor;
+    g.update('none');
+  }
+}
+
+$('botao-tema').addEventListener('click', () => {
+  const novo = temaEfetivo() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', novo);
+  try { localStorage.setItem('epifacil-tema', novo); } catch { /* sem armazenamento: vale só nesta visita */ }
+  aplicarTema();
+});
+// Sem escolha manual, acompanha o tema do sistema
+consultaEscuro.addEventListener('change', aplicarTema);
+aplicarTema();
+
+// ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------
 function agrupar(lista, chave) {
