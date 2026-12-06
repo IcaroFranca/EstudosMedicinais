@@ -64,7 +64,7 @@ A regra geral: cada modelo 3D entra **ligado a uma ferramenta que já existe**, 
 
 - **Na mesma tela da calculadora:** o 3D explica o resultado, e numa aba separada quase ninguém faria essa ligação. O 3Dmol.js e os `.pdb` só carregam quando o cartão aparece na tela, então quem só quer o cálculo não paga por eles.
 - **Coadjuvante:** o cartão "Em 3D" fica depois do resultado e da interpretação, nunca entre o formulário e a resposta. No celular, o modelo e o resumo do estado ficam sempre à mostra, e os parágrafos de explicação ficam num "Saiba mais" fechado.
-- **Reage ao resultado:** ✅ feito no ácido-base (`reagirAGasometria` em `js/calculadoras/acido-base-3d.js`) e no potencial de membrana (`reagirAoPotencial` em `js/calculadoras/potencial-membrana-3d.js`: a força motriz do K⁺ e a fila de íons atravessando o canal). É isso que justifica o 3D estar nessa tela.
+- **Reage ao resultado:** ✅ feito no ácido-base (`reagirAGasometria` em `js/calculadoras/acido-base-3d.js`) no potencial de membrana (`reagirAoPotencial` em `js/calculadoras/potencial-membrana-3d.js`: a força motriz do K⁺ e a fila de íons atravessando o canal) e na osmolaridade (`reagirAOsmolaridade` em `js/calculadoras/osmolaridade-3d.js`: a água entra, sai ou fica parada nos poros da aquaporina conforme a tonicidade, pelo mesmo critério da calculadora). É isso que justifica o 3D estar nessa tela.
   - **Quem decide é o pH, não o tipo de distúrbio:** com acidemia (pH < 7,35), abre no estado T; com alcalemia (pH > 7,45), no estado R; com pH normal, mesmo num distúrbio compensado, o cartão fica como está e sem frase.
   - **O T é o estado favorecido nos tecidos, não o do paciente:** mesmo com pH 7,21 o sangue arterial continua quase todo oxigenado (estado R). O rótulo diz "estado favorecido pela acidemia nos tecidos", e a frase segue a linha "com pH 7,21 a hemoglobina solta O₂ mais fácil nos tecidos".
   - **O CO₂ também entra:** o efeito Bohr vem do H⁺ e do CO₂. Com a pCO₂ alta (acidose respiratória), a frase cita os dois.
@@ -78,7 +78,7 @@ Bibliotecas prontas para o navegador (3Dmol.js, NGL, Mol*) e dados abertos: PubC
 
 - **Biofísica, ácido-base:** ✅ hemoglobina nos estados T e R, com a ponte salina His146β–Asp94β do efeito Bohr, e a anidrase carbônica com o CO₂ no sítio ativo.
 - **Biofísica, potencial de membrana:** ✅ o canal de K⁺ (KcsA, PDB 1K4C), com a fila de K⁺ e água atravessando o filtro pelo mecanismo de empurrão.
-- **Biofísica, osmolaridade:** a aquaporina-1 (PDB 1J4N, 2,2 Å), a das hemácias e do túbulo proximal, que também conversa com a calculadora renal.
+- **Biofísica, osmolaridade:** ✅ a aquaporina-1 (PDB 1J4N, 2,2 Å), a das hemácias e do túbulo proximal, com a fila de água nos quatro poros. Também conversa com a calculadora renal.
 - **Bioquímica, cinética enzimática:** a enzima com o sítio ativo e o inibidor competitivo ocupando o lugar do substrato.
 - **Bioquímica, vias metabólicas:** a molécula intermediária de cada passo da glicólise (glicose, frutose-1,6-bisfosfato, piruvato, ATP).
 
@@ -124,7 +124,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet. Indicadores ✅ prontos (`js/calculadoras/indicadores.js`), com IC 95% e as classificações da RIPSA. Pirâmide etária ✅ pronta (`js/calculadoras/piramide.js`): Brasil, UF ou município, de 2000 a 2025, com comparação entre anos e os indicadores demográficos da RIPSA.
 3. **Biofísica: o resto da disciplina.** Vem antes da Fisiologia I porque a Biofísica é do 1º semestre e a Fisiologia I do 2º, e porque prepara o terreno para ela.
    - **Potencial de membrana:** ✅ pronto (`js/calculadoras/potencial-membrana.js`). Nernst para K⁺, Na⁺, Cl⁻ e Ca²⁺, Goldman para a membrana e a tendência de cada íon, com a temperatura em °C, K ou °F. O canal de K⁺ (KcsA, PDB 1K4C) em 3D acompanha os controles, com os íons atravessando o poro. O **controle deslizante** e o **gráfico ao vivo** ficaram na estrutura das calculadoras (`grafico-linhas.js`), prontos para a cinética enzimática e a lei de Poiseuille. Os íons trazem o símbolo do elemento em `IONS`; a ligação com a tabela periódica só é feita no item 7, quando a tabela existir.
-   - **Osmolaridade:** osmolaridade calculada e gap osmolar, com a aquaporina-1 em 3D. A fórmula clássica é 2 × Na⁺ + glicose/18 + BUN/2,8, mas os laboratórios brasileiros informam a **ureia**, e não o BUN: com ureia, o termo vira ureia/6. A calculadora aceita as duas, e o seletor de unidade da estrutura resolve mg/dL e mmol/L.
+   - **Osmolaridade:** ✅ pronta (`js/calculadoras/osmolaridade.js`). Osmolaridade calculada com ureia (ureia/6, o que os laboratórios brasileiros informam) ou BUN (BUN/2,8), em mg/dL ou mmol/L; osmolaridade efetiva (tonicidade), que deixa a ureia de fora; sódio corrigido pela glicose; critério de estado hiperglicêmico hiperosmolar (ADA/EASD 2024); e gap osmolar, com o etanol descontado quando informado. A aquaporina-1 em 3D mostra a água entrando ou saindo da célula pela tonicidade. A ligação com o ácido-base (ânion gap alto com gap osmolar alto) ainda falta: ver a tabela de ligações.
    - **Física da circulação:** Poiseuille (o raio cai pela metade, o fluxo cai 16 vezes) e Reynolds. Usa o controle deslizante e prepara a resistência vascular da Fisiologia I.
 4. **Fisiologia I,** em três calculadoras, na ordem do semestre:
    - **Cardiovascular:** débito cardíaco, PAM, resistência vascular e fração de ejeção. A resistência aponta para a lei de Poiseuille.
@@ -156,7 +156,7 @@ Cada ferramenta nova deve apontar para as que já existem. É o que transforma o
 | Qualquer calculadora | Flashcards | "Criar card disto" a partir de uma definição ou de um resultado. |
 | Casos com IA | Qualquer calculadora | Abre a calculadora já preenchida com os valores do caso. |
 
-A próxima linha a ganhar vida é a do ácido-base para o respiratório, junto com a calculadora respiratória do item 4.
+As próximas linhas a ganhar vida são a do ácido-base para a osmolaridade, que já pode ser feita (as duas calculadoras existem), e a do ácido-base para o respiratório, junto com a calculadora respiratória do item 4.
 
 ## Pendências pequenas
 
