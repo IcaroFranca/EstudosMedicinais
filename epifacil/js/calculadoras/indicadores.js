@@ -232,7 +232,7 @@ const exemplos = [
   { nome: 'Município pequeno', valores: { populacao: 8000, obitosTotais: 52, nascidosVivos: 110, obitosMenor1: 3, obitosMaternos: 0 } },
 ];
 
-const contagem = (id, rotulo, dica, unidade) => ({ id, rotulo, unidade, dica, min: 0, max: 300000000, opcional: true, inteiro: true });
+const contagem = (id, rotulo, dica, unidade) => ({ id, rotulo, unidade, dica, min: 0, max: 10000000000, opcional: true, inteiro: true });
 
 export const indicadores = {
   id: 'indicadores',
