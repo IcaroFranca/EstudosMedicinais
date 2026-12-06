@@ -1087,3 +1087,6 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .piramide-legenda { flex-wrap: wrap; }
 .piramide-alternar[hidden] { display: none; }
 .detalhes-animados { display: flow-root; }
+.calc-origem { margin: -6px 0 14px; padding: 8px 12px; border-radius: var(--raio); background: var(--primaria-clara); font-size: .84rem; color: var(--texto); }
+.calc-origem[hidden] { display: none; }
+.piramide-cabecalho .piramide-levar { margin-top: 10px; width: auto; }

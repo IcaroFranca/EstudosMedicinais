@@ -5,7 +5,7 @@
 
 import { carregarFormulario, tabular } from '../tabnet.js';
 import { criarCombo } from '../combo.js';
-import { fmt } from './estrutura.js';
+import { fmt, levarParaCalculadora } from './estrutura.js';
 import { animarDetalhes } from './animacao.js';
 import { lerTabulacao, indicadoresDemograficos, descreverFormato } from './piramide-calculo.js';
 
@@ -342,6 +342,12 @@ function criarPagina(def) {
       piramide.ignoradas?.length
         ? el('p', { class: 'calc-detalhe' }, `Fora da pirâmide e do total: ${piramide.ignoradas.map((l) => `${int(l.pessoas)} em "${l.rotulo}"`).join('; ')}.`)
         : null,
+      // Ligação com os indicadores: a população vira o denominador das taxas
+      el('button', {
+        type: 'button', class: 'botao fantasma pequeno piramide-levar',
+        onclick: () => levarParaCalculadora('indicadores', { populacao: piramide.total },
+          `População de ${atual.local.nome} em ${atual.ano} (${int(piramide.total)} habitantes), trazida da pirâmide etária.`),
+      }, 'Usar esta população nos indicadores →'),
     ].filter(Boolean));
     larguraDesenhada = Math.max(300, Math.round(grafico.clientWidth || 680));
     grafico.replaceChildren(desenhar({ atual, comparacao, emPercentual, aoPassar: mostrarDica, largura: larguraDesenhada }));

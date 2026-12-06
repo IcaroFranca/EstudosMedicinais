@@ -92,6 +92,16 @@ const el = (tag, props = {}, ...filhos) => {
 };
 
 
+/**
+ * Leva valores de uma ferramenta para uma calculadora: abre a página dela e preenche só os campos
+ * enviados (os outros ficam como estão). origem: de onde vieram, mostrado acima dos campos.
+ * Ex.: levarParaCalculadora('indicadores', { populacao: 1503256 }, 'População de Goiânia (GO) em 2025, trazida da pirâmide etária.')
+ */
+export function levarParaCalculadora(id, valores, origem = '') {
+  location.hash = `#${id}`;
+  window.dispatchEvent(new CustomEvent('calculadora:preencher', { detail: { id, valores, origem } }));
+}
+
 /** Item da calculadora na sidebar (mesmo formato das outras ferramentas). */
 export function criarLinkSidebar(def) {
   const a = el('a', { class: 'sidebar-ferramenta', href: `#${def.id}`, 'data-vista': def.id, title: def.titulo },
@@ -134,6 +144,7 @@ export function criarPaginaCalculadora(def) {
       def.exemplos.map((ex) => el('button', {
         type: 'button', class: 'botao pequeno',
         onclick: () => {
+          esquecerOrigem();
           preencher(ex.valores, false);
           if (def.contexto) { escolhidos.splice(0, escolhidos.length, ...(ex.contexto ?? []).map(def.contexto.porId).filter(Boolean)); desenharEscolhidos(); }
           atualizar();
@@ -144,6 +155,7 @@ export function criarPaginaCalculadora(def) {
   const botaoLimpar = el('button', {
     type: 'button', class: 'botao fantasma pequeno',
     onclick: () => {
+      esquecerOrigem();
       for (const c of campos) entradas[c.id].value = '';
       escolhidos.length = 0;
       desenharEscolhidos();
@@ -202,8 +214,32 @@ export function criarPaginaCalculadora(def) {
     });
   }
 
+  // Valores trazidos de outra ferramenta (levarParaCalculadora): diz de onde vieram, até a pessoa
+  // mexer neles, limpar ou escolher um exemplo
+  const avisoOrigem = el('p', { class: 'calc-origem', hidden: true, 'aria-live': 'polite' });
+  let camposDaOrigem = new Set();
+  function esquecerOrigem() {
+    avisoOrigem.hidden = true;
+    camposDaOrigem = new Set();
+  }
+  window.addEventListener('calculadora:preencher', (e) => {
+    const { id, valores, origem } = e.detail ?? {};
+    if (id !== def.id) return;
+    camposDaOrigem = new Set();
+    for (const [chave, x] of Object.entries(valores ?? {})) {
+      const c = campos.find((k) => k.id === chave);
+      if (!c || x == null) continue;
+      entradas[c.id].value = fmt(x, c.inteiro ? 0 : casasDe(x));
+      camposDaOrigem.add(c.id);
+    }
+    avisoOrigem.textContent = origem;
+    avisoOrigem.hidden = !origem;
+    atualizar();
+  });
+
   const formulario = el('section', { class: 'cartao calc-formulario' },
     el('h2', {}, 'Valores'),
+    avisoOrigem,
     def.grupos.map((g) => g.titulo
       ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(campo)))
       : el('div', { class: 'grade-campos' }, g.campos.map(campo))),
@@ -295,7 +331,12 @@ export function criarPaginaCalculadora(def) {
       p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null)));
   }
 
-  for (const c of campos) entradas[c.id].addEventListener('input', atualizar);
+  for (const c of campos) {
+    entradas[c.id].addEventListener('input', () => {
+      if (camposDaOrigem.has(c.id)) esquecerOrigem();
+      atualizar();
+    });
+  }
   atualizar();
   return pagina;
 }
