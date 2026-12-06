@@ -46,7 +46,16 @@ export function calcularOsmolaridade({ na, glicose, ureia = null, bun = null, et
   // 1. Osmolaridade calculada (precisa da ureia ou do BUN)
   if (calculada != null) {
     const faixa = calculada < OSM_NORMAL[0] ? 'baixa' : calculada > OSM_NORMAL[1] ? 'alta' : 'normal';
+    // Ureia alta: o rim é quem a elimina; a calculadora renal mostra a função dele (a ureia vai em mg/dL)
+    const ureiaMgDl = nitrogenio.nome === 'ureia' ? nitrogenio.valor : nitrogenio.valor * 2.14;
+    const acaoRenal = ureiaMgDl > 50 && ureiaMgDl <= 600 ? {
+      rotulo: 'Ver a função renal',
+      para: 'renal',
+      valores: { modo: 'tfg', ureia: Math.round(ureiaMgDl) },
+      origem: `Ureia de ${n(ureiaMgDl)} mg/dL, trazida da osmolaridade. Complete a creatinina, a idade e o sexo.`,
+    } : null;
     passos.push({
+      acao: acaoRenal,
       titulo: `Osmolaridade calculada: ${osm(calculada)}`,
       formula: `Osm = 2 × Na⁺ + glicose ÷ 18 + ${nitrogenio.nome} ÷ ${fmt(nitrogenio.divisor, nitrogenio.divisor % 1 ? 1 : 0)}`,
       conta: `2 × ${n(na)} + ${n(glicose)} ÷ 18 + ${n(nitrogenio.valor)} ÷ ${fmt(nitrogenio.divisor, nitrogenio.divisor % 1 ? 1 : 0)} = ${n(2 * na)} + ${n(termoGlicose)} + ${n(termoUreia)} = ${osm(calculada)}`,
@@ -66,6 +75,16 @@ export function calcularOsmolaridade({ na, glicose, ureia = null, bun = null, et
         ? 'Plasma hipotônico: a água entra nas células, que incham. No cérebro, isso dá dor de cabeça, náusea, confusão e convulsão (edema cerebral).'
         : 'Tonicidade normal: a água não tem para onde ir, e as células mantêm o volume.'}`,
     tom: tom === 'normal' ? null : 'alerta',
+    // Fora do normal: o rim corrige pela água livre (a osmolalidade medida, se houver, é a melhor)
+    acao: tom === 'normal' ? null : (() => {
+      const posm = medida ?? calculada ?? efetiva;
+      return posm >= 200 && posm <= 400 ? {
+        rotulo: 'Ver como o rim responde',
+        para: 'renal',
+        valores: { modo: 'agua', posm: Math.round(posm) },
+        origem: `Osmolalidade do plasma de ${n(posm)} mOsm/kg, trazida da osmolaridade${medida == null ? ' (a calculada, que fica perto da medida)' : ''}. Complete a osmolalidade e o volume da urina.`,
+      } : null;
+    })(),
   });
 
   // 3. Sódio corrigido pela glicose: a glicose alta puxa água das células e dilui o Na⁺
