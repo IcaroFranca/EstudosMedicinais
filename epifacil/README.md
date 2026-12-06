@@ -15,6 +15,7 @@ Você envia a planilha (exportação do TabNet ou Excel) e a ferramenta:
 Outros recursos:
 
 - **Sidebar de navegação**, com o índice da análise, a seção visível em destaque e as etapas concluídas marcadas. No celular, vira um menu lateral.
+- **Acesso só com login**: o site inteiro fica atrás da tela de entrar (Google ou código por e-mail, pelo Supabase). As buscas no TabNet e na OMS também só respondem a quem está na conta. Sem Supabase configurado, o site abre direto, mas só no computador de quem desenvolve.
 - **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída. Quem entra na conta (Google ou código por e-mail) tem as análises guardadas também na nuvem (Supabase) e pode abri-las em outros aparelhos. Comparações de grupos têm uma linha por pessoa e ficam só no navegador. Veja [Minhas análises na nuvem](#minhas-análises-na-nuvem).
 - **Rascunho automático**: o que está na tela (planilha, colunas, filtros, opções e resultados) fica salvo neste navegador por 7 dias. Se a pessoa fechar a aba ou recarregar sem querer, a tela volta como estava. O botão Nova análise apaga o rascunho.
 - **Nova análise**: um botão limpa o arquivo, os filtros, as opções e os resultados para começar do zero, sem apagar Minhas análises.
@@ -68,7 +69,7 @@ O botão **Buscar no DATASUS (TabNet)** faz a tabulação direto no TabNet, sem 
 
 O TabNet reparte as conexões entre servidores e um deles às vezes não aceita a conexão. O intermediário tenta conectar por até 5 segundos e, se não conseguir, tenta de novo; depois espera até 2 minutos pela tabulação (10 anos de dengue por UF levam cerca de 25 segundos).
 
-O intermediário fica em `api/tabnet.js` (no computador, roda dentro do servidor do Vite; na Vercel, com tempo máximo de 60 segundos por consulta).
+O intermediário fica em `api/tabnet.ts` (no computador, roda dentro do servidor do Vite; na Vercel, com tempo máximo de 60 segundos por consulta).
 
 ## Buscar dados da OMS
 
@@ -80,7 +81,7 @@ O botão **Buscar dados da OMS** traz indicadores do Global Health Observatory (
 
 A API da OMS não permite chamadas direto do navegador. Por isso as buscas passam por um intermediário que só acessa a API da OMS:
 
-a função `api/oms.js`, que roda dentro do servidor do Vite no computador e como função na Vercel.
+a função `api/oms.ts`, que roda dentro do servidor do Vite no computador e como função na Vercel.
 
 ## Assistente (chat)
 
@@ -123,6 +124,7 @@ epifacil/
 │   ├── navegacao.js    sidebar: seção ativa, andamento e menu no celular
 │   ├── historico.js    Minhas análises (localStorage, a primeira cópia)
 │   ├── nuvem.js        sincroniza Minhas análises com o Supabase (com login)
+│   ├── sessao.js       manda o login nas buscas do TabNet e da OMS
 │   ├── rascunho.js     rascunho automático da tela (IndexedDB)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
 │   ├── textos.js       interpretações e textos do artigo
@@ -132,6 +134,7 @@ epifacil/
 │   ├── combo.js        caixa de busca com sugestões
 │   └── dialogo.js      popups (confirmar, renomear, avisos)
 ├── src/assistente/     aba Assistente (React): chat, ferramentas, login
+├── src/conta/portao.tsx tela de login na frente do site inteiro
 ├── src/conta/login.tsx janela de login aberta por Minhas análises
 ├── supabase/analises.sql  tabela e regras de acesso de Minhas análises
 ├── api/

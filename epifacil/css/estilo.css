@@ -153,6 +153,12 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
   letter-spacing: .18em; text-transform: uppercase; color: var(--texto-suave);
 }
 
+/* Portão de login: enquanto confere a sessão (conferindo) ou sem login (fechado), o site fica
+   escondido; só a tela de login aparece. */
+:root[data-portao] .layout { display: none; }
+#portao { display: none; }
+:root[data-portao="fechado"] #portao { display: grid; place-items: center; min-height: 100vh; }
+
 /* ---------------------------------------------------------------------------
    Layout: sidebar colada na borda esquerda + conteúdo fluido
    --------------------------------------------------------------------------- */

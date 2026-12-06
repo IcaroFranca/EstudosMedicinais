@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 // No servidor de desenvolvimento, roda as funções da pasta api/ como a Vercel faria
-// (/api/chat -> api/chat.ts, /api/tabnet -> api/tabnet.js), com os mesmos atalhos
+// (/api/chat -> api/chat.ts, /api/tabnet -> api/tabnet.ts), com os mesmos atalhos
 // req.query, req.body, res.status() e res.json().
 function funcoesApi(): Plugin {
   return {

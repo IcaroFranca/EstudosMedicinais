@@ -1,6 +1,6 @@
 /* Estilo do assistente (aba de chat). Tudo fica dentro de #assistente-raiz para não mexer no
    resto do EpiFácil, e as cores vêm das variáveis do tema do EpiFácil (claro e escuro). */
-#assistente-raiz, .janela-login {
+#assistente-raiz, .janela-login, #portao {
   --erro-fundo: color-mix(in srgb, var(--erro) 12%, transparent);
 
   .assistente { position: relative; max-width: 900px; margin: 0 auto; padding: 8px 0 0; }
@@ -132,7 +132,7 @@
   .botao-secundario { color: var(--texto); background: var(--cartao); border: 1px solid var(--borda-forte); }
   .botao-secundario:hover { border-color: var(--destaque); }
 
-  /* Login (só para o assistente; o resto do EpiFácil continua aberto) */
+  /* Login (portão do site, assistente e janela de Minhas análises) */
   .login { display: grid; place-items: center; padding: 6vh 16px; }
   .login-cartao {
     width: min(400px, 100%); padding: 32px 28px; text-align: center;

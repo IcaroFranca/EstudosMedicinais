@@ -39,7 +39,7 @@ export async function autenticar(req: IncomingMessage): Promise<Autenticacao> {
 
   const cabecalho = req.headers.authorization;
   const token = typeof cabecalho === 'string' && cabecalho.startsWith('Bearer ') ? cabecalho.slice(7).trim() : '';
-  if (!token) return { ok: false, status: 401, erro: 'Entre na sua conta para usar o assistente.' };
+  if (!token) return { ok: false, status: 401, erro: 'Entre na sua conta para continuar.' };
 
   supabase ??= createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });
   try {

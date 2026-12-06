@@ -1,5 +1,6 @@
 // Busca no TabNet do DATASUS (SINAN, SIM, SIH, SINASC…), pelo intermediário /api/tabnet.
 // O TabNet devolve a tabulação em CSV (formato "prn"), o mesmo que a exportação manual.
+import { cabecalhoDeLogin } from './sessao.js';
 
 const PROXY = 'api/tabnet';
 
@@ -60,9 +61,10 @@ export function defDoEndereco(texto) {
 async function chamar(def, campos) {
   let resposta;
   try {
+    const login = await cabecalhoDeLogin();
     resposta = await fetch(`${PROXY}?def=${encodeURIComponent(def)}`, campos
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campos }) }
-      : undefined);
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...login }, body: JSON.stringify({ campos }) }
+      : { headers: login });
   } catch {
     throw new Error('Não consegui falar com o servidor. A busca no TabNet funciona com "python servidor.py" ou no site publicado.');
   }

@@ -1,6 +1,7 @@
 // Busca de dados no Global Health Observatory (GHO) da Organização Mundial da Saúde.
 // A API da OMS não libera chamadas direto do navegador (sem CORS), então as chamadas passam
-// por um intermediário: a rota /api/oms do servidor.py (no computador) ou api/oms.js (na Vercel).
+// por um intermediário: a rota /api/oms do servidor.py (no computador) ou api/oms.ts (na Vercel).
+import { cabecalhoDeLogin } from './sessao.js';
 
 const PROXY = 'api/oms';
 
@@ -35,7 +36,7 @@ async function chamar(caminho, parametros = {}) {
   const busca = new URLSearchParams({ caminho, ...parametros });
   let resposta;
   try {
-    resposta = await fetch(`${PROXY}?${busca}`);
+    resposta = await fetch(`${PROXY}?${busca}`, { headers: await cabecalhoDeLogin() });
   } catch {
     throw new Error('Não consegui falar com o servidor. A busca na OMS funciona com "python servidor.py" ou no site publicado.');
   }

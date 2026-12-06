@@ -21,6 +21,8 @@
       if (salvo === 'light' || salvo === 'dark') raiz.setAttribute('data-theme', salvo);
       var escuro = salvo ? salvo === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
       raiz.setAttribute('data-tema-efetivo', escuro ? 'dark' : 'light');
+      // Portão: a página fica escondida até conferir o login (src/conta/portao.tsx)
+      raiz.setAttribute('data-portao', 'conferindo');
       // Sidebar recolhida fica lembrada
       try { if (localStorage.getItem('epifacil-sidebar') === 'recolhida') raiz.setAttribute('data-sidebar', 'recolhida'); } catch (e) {}
     })();
@@ -30,9 +32,12 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" defer></script>
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="/src/conta/portao.tsx"></script>
   <script type="module" src="/src/assistente/montar.tsx"></script>
 </head>
 <body>
+  <!-- Tela de login: ninguém vê o site sem entrar na conta -->
+  <div id="portao"></div>
   <div class="layout">
   <div class="fundo-menu" id="fundo-menu" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="Navegação">
