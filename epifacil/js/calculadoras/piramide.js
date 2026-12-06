@@ -440,7 +440,7 @@ function criarPagina(def) {
   // (na primeira vez, o mais novo que não é projeção)
   function preencherAnos() {
     const anos = anosDe(local);
-    const anterior = Number(selAno.value) || new Date().getFullYear();
+    const anterior = Number(selAno.value) || anos.find((a) => !ehProjecao(local, a)) || anos[0];
     const ano = anos.includes(anterior) ? anterior
       : anos.reduce((m, a) => (Math.abs(a - anterior) < Math.abs(m - anterior) ? a : m), anos[0]);
     selAno.replaceChildren(...anos.map((a) => el('option', { value: String(a) }, ehProjecao(local, a) ? `${a} (projeção)` : String(a))));
@@ -469,8 +469,8 @@ function criarPagina(def) {
   // Brasil: lista do TabNet (só quando a pessoa chega na página ou escolhe o Brasil)
   function garantirBase() {
     // A projeção do IBGE é opcional: se não abrir, o Brasil fica só com os anos do TabNet
-    const projecao = fetch('/dados/piramides/brasil-projecao.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    carregandoBase ??= Promise.all([prepararLocais(), projecao]).then(([b, p]) => { projecaoIBGE = p; base = b; return b; })
+    const projecao = () => fetch('/dados/piramides/brasil-projecao.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    carregandoBase ??= Promise.all([prepararLocais(), projecao()]).then(([b, p]) => { projecaoIBGE = p; base = b; return b; })
       .catch((e) => { carregandoBase = null; throw e; });
     return carregandoBase;
   }
@@ -727,6 +727,7 @@ export const piramide = {
   criarPagina,
   referencias: [
     'Brasil. Ministério da Saúde. DATASUS. População residente: estudo de estimativas populacionais por município, idade e sexo, 2000-2025. TabNet. Disponível em: tabnet.datasus.gov.br.',
+    'Instituto Brasileiro de Geografia e Estatística (IBGE). Projeções da população do Brasil e das Unidades da Federação: revisão 2024. Rio de Janeiro: IBGE; 2024. Disponível em: ibge.gov.br.',
     'Rede Interagencial de Informações para a Saúde (RIPSA). Indicadores básicos para a saúde no Brasil: conceitos e aplicações. 2. ed. Brasília: Organização Pan-Americana da Saúde; 2008.',
     'Vasconcelos AMN, Gomes MMF. Transição demográfica: a experiência brasileira. Epidemiol Serv Saúde. 2012;21(4):539-48.',
   ],
