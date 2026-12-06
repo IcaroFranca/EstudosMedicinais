@@ -18,7 +18,7 @@ Outros recursos:
 - **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
 - **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
 - Gráficos e mapa para baixar em PNG de alta resolução, nas cores do tema da tela (claro ou escuro). O relatório em PDF sai sempre claro.
-- Tema claro, escuro ou seguindo o sistema.
+- Tema claro ou escuro: abre no tema do sistema e um botão (sol/lua) alterna entre os dois.
 - Sidebar retrátil, colada na borda esquerda, com a escolha lembrada.
 
 O visual segue a estrutura do Portal de Chamados da Flexibase (sidebar, barra superior, fontes Geist e Geist Mono, rótulos em mono), com cor principal azul-marinho (#16305B) e tema escuro em tons de azul.

@@ -2111,8 +2111,9 @@ function temaEfetivo() {
 
 function aplicarTema() {
   document.documentElement.setAttribute('data-tema-efetivo', temaEfetivo());
-  const escolhido = document.documentElement.getAttribute('data-theme') || 'system';
-  document.querySelectorAll('.seletor-tema button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.tema === escolhido)));
+  const rotulo = temaEfetivo() === 'dark' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro';
+  $('botao-tema').setAttribute('aria-label', rotulo);
+  $('botao-tema').title = rotulo;
   // Os gráficos guardam as cores do momento em que foram desenhados; atualiza eixos e legendas.
   const cor = corDoTexto();
   Chart.defaults.color = cor;
@@ -2128,18 +2129,18 @@ function aplicarTema() {
   }
 }
 
-// Seletor de tema: claro, escuro ou seguir o sistema
-document.querySelectorAll('.seletor-tema button').forEach((botao) => {
-  botao.addEventListener('click', () => {
-    const tema = botao.dataset.tema;
-    try {
-      if (tema === 'system') localStorage.removeItem('epifacil-tema');
-      else localStorage.setItem('epifacil-tema', tema);
-    } catch { /* sem armazenamento: vale só nesta visita */ }
-    if (tema === 'system') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', tema);
-    aplicarTema();
-  });
+// Botão de tema: alterna entre claro e escuro. Quem nunca escolheu segue o tema do sistema;
+// se a escolha voltar a ser igual à do sistema, deixa de ser guardada e o site volta a acompanhá-lo.
+$('botao-tema').addEventListener('click', () => {
+  const tema = temaEfetivo() === 'dark' ? 'light' : 'dark';
+  const doSistema = consultaEscuro.matches ? 'dark' : 'light';
+  try {
+    if (tema === doSistema) localStorage.removeItem('epifacil-tema');
+    else localStorage.setItem('epifacil-tema', tema);
+  } catch { /* sem armazenamento: vale só nesta visita */ }
+  if (tema === doSistema) document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', tema);
+  aplicarTema();
 });
 // Sem escolha manual, acompanha o tema do sistema
 consultaEscuro.addEventListener('change', aplicarTema);
