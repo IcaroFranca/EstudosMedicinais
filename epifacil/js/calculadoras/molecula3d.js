@@ -104,7 +104,7 @@ export function criarCartao3D(config) {
   const aviso = el('p', { class: 'mol-aviso' }, 'Carregando o modelo 3D…');
   const botaoTelaCheia = el('button', { type: 'button', class: 'mol-tela-cheia', onclick: () => alternarTelaCheia() });
   const moldura = el('div', { class: 'mol-moldura' }, palco, aviso,
-    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · clique para ver o nome'),
+    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · botão direito move · clique para ver o nome'),
     botaoTelaCheia);
   const etiqueta = el('div', { class: 'mol-etiqueta', hidden: true, role: 'status' });
   moldura.append(etiqueta);
@@ -192,10 +192,28 @@ export function criarCartao3D(config) {
       redimensionar = requestAnimationFrame(() => { viewer.resize(); viewer.render(); });
     }).observe(palco);
     ligarZoomPelaRoda();
+    ligarArrasteDireito();
     ligarInercia();
     viewer.setViewChangeCallback(() => posicionarEtiqueta());
     pintarFundo();
     new MutationObserver(pintarFundo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo', 'data-theme'] });
+  }
+
+  // Botão direito: o 3Dmol usa para zoom (que aqui já fica na roda). Arrastar com ele passa a mover
+  // o objeto na tela, como o botão do meio: o clique é trocado, antes de chegar ao 3Dmol, por um do
+  // botão do meio (que ele lê como which = 2, mover).
+  function ligarArrasteDireito() {
+    palco.addEventListener('mousedown', (e) => {
+      if (e.button !== 2 || e.__trocado) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const meio = new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, view: window, button: 1, buttons: 4,
+        clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY,
+      });
+      meio.__trocado = true;
+      e.target.dispatchEvent(meio);
+    }, true);
   }
 
   // Inércia: ao soltar depois de arrastar, o modelo continua girando e para devagar. A rotação
