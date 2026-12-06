@@ -1169,3 +1169,15 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   .com-deslizantes .calc-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
   .com-deslizantes .calc-grupo-solto { grid-column: 1 / -1; }
 }
+
+/* Seletor de unidade dentro do campo (estrutura.js, campos com unidades) */
+.calc-entrada input:has(+ .calc-unidade-escolha) { padding-right: 76px; }
+.calc-unidade-escolha {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: auto; height: 28px; min-height: 0;
+  margin: 0; padding: 0 22px 0 8px; border: 1px solid transparent; border-radius: var(--raio);
+  background-color: var(--superficie); font-family: var(--fonte-mono); font-size: 12px; color: var(--texto); cursor: pointer;
+  background-position: right 6px center; background-size: 12px;
+}
+.calc-unidade-escolha:hover { border-color: var(--borda-forte); }
+.calc-unidade-escolha:focus-visible { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px var(--anel); }
+@supports (appearance: base-select) { .calc-unidade-escolha { padding: 0 6px 0 8px; gap: 4px; } }

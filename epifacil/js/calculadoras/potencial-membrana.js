@@ -2,7 +2,7 @@
 // para a membrana, com controles deslizantes e o gráfico do potencial em função do K⁺ de fora, que
 // mostra por que o potencial de repouso se afasta do E_K⁺ quando o K⁺ está baixo.
 
-import { fmt } from './estrutura.js';
+import { fmt, UNIDADES_TEMPERATURA } from './estrutura.js';
 import { moleculasPotencial } from './potencial-membrana-3d.js';
 
 const R = 8.314462618;    // J/(mol·K)
@@ -155,7 +155,7 @@ export const potencialMembrana = {
   descricao: 'Mexa nas concentrações e nas permeabilidades e veja o potencial de equilíbrio de cada íon (Nernst) e o potencial da membrana (Goldman) mudarem na hora.',
   icone: '<path d="M2 12h3l2-6 3 12 3-9 2 3h7"/>',
   grupos: [
-    { campos: [{ id: 'temp', rotulo: 'Temperatura', unidade: '°C', min: 0, max: 45, dica: '37', deslizante: {} }] },
+    { campos: [{ id: 'temp', rotulo: 'Temperatura', unidades: UNIDADES_TEMPERATURA, min: 0, max: 45, dica: '37', dicaBase: 37, deslizante: {} }] },
     {
       titulo: 'Potássio (K⁺)',
       campos: [concentracao('kOut', 'Fora da célula', 0.5, 100, '4', true), concentracao('kIn', 'Dentro da célula', 10, 400, '140', true)],

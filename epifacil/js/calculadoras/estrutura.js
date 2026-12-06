@@ -7,6 +7,9 @@
 //   id, titulo, disciplina ('Biofísica · 1º ano'), descricao, icone (o miolo de um <svg> 24×24)
 //   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, inteiro?, dica? }] }]
 //     (inteiro: contagens como população e óbitos; aceita ponto de milhar, "250.000")
+//     unidades?: [{ id, rotulo, de?(base), para?(x) }] troca o texto da unidade por um seletor; o valor
+//       vai para calcular sempre na primeira (a base), e min/max ficam na base (ex.: UNIDADES_TEMPERATURA)
+//       (dicaBase: o texto de exemplo do campo na base, para ele também mudar de unidade)
 //     deslizante?: { log? } põe um controle deslizante embaixo do campo, ligado a ele nos dois sentidos
 //     (log: anda em escala logarítmica, para valores que vão de 0,0001 a 100)
 //   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
@@ -80,6 +83,13 @@ export function formatarMilhares(entrada, evento, anterior) {
   if (document.activeElement === entrada) entrada.setSelectionRange(cursor, cursor);
 }
 
+/** Temperatura em °C (a base), K ou °F. */
+export const UNIDADES_TEMPERATURA = [
+  { id: 'C', rotulo: '°C' },
+  { id: 'K', rotulo: 'K', de: (c) => c + 273.15, para: (k) => k - 273.15 },
+  { id: 'F', rotulo: '°F', de: (c) => (c * 9) / 5 + 32, para: (f) => ((f - 32) * 5) / 9 },
+];
+
 /** Número em português, com a quantidade de casas pedida (7.4 → "7,40"). */
 export function fmt(x, casas = 1) {
   return x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -138,12 +148,41 @@ export function criarPaginaCalculadora(def) {
       entrada.addEventListener('focus', () => { anterior = entrada.value; });
     }
     erros[c.id] = el('span', { class: 'calc-erro', id: `${idHtml}-erro`, 'aria-live': 'polite' });
-    const caixa = el('span', { class: 'calc-entrada' }, entrada, c.unidade ? el('span', { class: 'calc-unidade' }, c.unidade) : null);
+    const caixa = el('span', { class: 'calc-entrada' }, entrada,
+      c.unidades ? criarSeletorDeUnidade(c) : c.unidade ? el('span', { class: 'calc-unidade' }, c.unidade) : null);
     return el('label', { for: idHtml },
       el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional && temObrigatorio ? el('small', {}, ' (opcional)') : null),
       c.deslizante ? el('span', { class: 'calc-entrada-deslizante' }, caixa, criarDeslizante(c, entrada)) : caixa,
       erros[c.id]);
   };
+
+  // Unidades: o campo mostra o número na unidade escolhida, mas tudo por dentro (cálculo, faixa
+  // permitida, controle deslizante, exemplos) fica na base, a primeira da lista
+  const unidadeAtual = {};
+  const unidadeDe = (c) => unidadeAtual[c.id] ?? c.unidades?.[0];
+  const naBase = (c, x) => (x == null || Number.isNaN(x) ? x : unidadeDe(c)?.para?.(x) ?? x);
+  const naTela = (c, base) => unidadeDe(c)?.de?.(base) ?? base;
+  const textoNaTela = (c, base) => {
+    const x = Number(naTela(c, base).toFixed(2));
+    return fmt(x, c.inteiro ? 0 : casasDe(x));
+  };
+  // Escreve no campo um valor que está na base
+  function escrever(c, base) {
+    entradas[c.id].value = base == null ? '' : textoNaTela(c, base);
+  }
+  function criarSeletorDeUnidade(c) {
+    const seletor = el('select', { class: 'calc-unidade-escolha', 'aria-label': `Unidade de ${c.rotulo.toLowerCase()}` },
+      c.unidades.map((u) => el('option', { value: u.id }, u.rotulo)));
+    seletor.addEventListener('change', () => {
+      const base = naBase(c, (c.inteiro ? lerInteiro : lerNumero)(entradas[c.id].value));
+      unidadeAtual[c.id] = c.unidades.find((u) => u.id === seletor.value);
+      if (base != null && !Number.isNaN(base)) escrever(c, base);
+      // O texto de exemplo do campo também muda de unidade (dicaBase: o exemplo na base)
+      if (c.dicaBase != null) entradas[c.id].placeholder = textoNaTela(c, c.dicaBase);
+      atualizar();
+    });
+    return seletor;
+  }
 
   // Controle deslizante ligado ao campo: mexer nele escreve o número no campo; digitar move o controle
   const deslizantes = {};
@@ -153,7 +192,7 @@ export function criarPaginaCalculadora(def) {
     const valor = (p) => (log ? 10 ** p : p);
     const faixa = el('input', {
       type: 'range', class: 'calc-deslizante', min: posicao(c.min), max: posicao(c.max), step: 'any',
-      'aria-label': `${c.rotulo}${c.unidade ? ` (${c.unidade})` : ''}`,
+      'aria-label': `${c.rotulo}${c.unidade ? ` (${c.unidade})` : ''}${c.unidades ? ` (em ${c.unidades[0].rotulo})` : ''}`,
     });
     // Parte preenchida do trilho (o CSS pinta até --progresso)
     const pintar = () => {
@@ -162,8 +201,7 @@ export function criarPaginaCalculadora(def) {
     };
     faixa.addEventListener('input', () => {
       pintar();
-      const x = tresAlgarismos(valor(Number(faixa.value)));
-      entrada.value = fmt(x, casasDe(x));
+      escrever(c, tresAlgarismos(valor(Number(faixa.value))));
       atualizar();
     });
     deslizantes[c.id] = (x) => {
@@ -265,7 +303,7 @@ export function criarPaginaCalculadora(def) {
     for (const [chave, x] of Object.entries(valores ?? {})) {
       const c = campos.find((k) => k.id === chave);
       if (!c || x == null) continue;
-      entradas[c.id].value = fmt(x, c.inteiro ? 0 : casasDe(x));
+      escrever(c, x);
       camposDaOrigem.add(c.id);
     }
     avisoOrigem.textContent = origem;
@@ -311,10 +349,11 @@ export function criarPaginaCalculadora(def) {
     let faltando = false;
     let invalido = false;
     for (const c of campos) {
-      const x = (c.inteiro ? lerInteiro : lerNumero)(entradas[c.id].value);
+      const x = naBase(c, (c.inteiro ? lerInteiro : lerNumero)(entradas[c.id].value));
       let msg = '';
       if (Number.isNaN(x)) msg = c.inteiro ? 'Digite um número inteiro (pode usar ponto de milhar).' : 'Digite só o número.';
-      else if (x != null && (x < c.min || x > c.max)) msg = `Fora da faixa possível (${fmt(c.min, casasDe(c.min))} a ${fmt(c.max, casasDe(c.max))}).`;
+      // 1e-9: a conversão de unidade (310,15 K → 37 °C) pode passar da borda por arredondamento
+      else if (x != null && (x < c.min - 1e-9 || x > c.max + 1e-9)) msg = `Fora da faixa possível (${textoNaTela(c, c.min)} a ${textoNaTela(c, c.max)}${c.unidades ? ` ${unidadeDe(c).rotulo}` : ''}).`;
       erros[c.id].textContent = msg;
       entradas[c.id].toggleAttribute('aria-invalid', !!msg);
       if (msg) invalido = true;
@@ -350,10 +389,7 @@ export function criarPaginaCalculadora(def) {
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula
   function preencher(valores, recalcular = true) {
-    for (const c of campos) {
-      const x = valores[c.id];
-      entradas[c.id].value = x == null ? '' : fmt(x, c.inteiro ? 0 : casasDe(x));
-    }
+    for (const c of campos) escrever(c, valores[c.id] ?? null);
     if (recalcular) atualizar();
   }
 
