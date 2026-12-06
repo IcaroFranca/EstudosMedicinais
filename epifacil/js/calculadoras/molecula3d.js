@@ -139,6 +139,12 @@ export function criarCartao3D(config) {
   const legenda = el('ul', { class: 'mol-legenda' });
   const textoEstado = el('div', { class: 'mol-estado', 'aria-live': 'polite' });
   const explicacao = el('div', { class: 'mol-texto' });
+  // No celular, a explicação fica num "Saiba mais" fechado; no computador, sempre aberta
+  const saibaMais = el('details', { class: 'mol-saiba-mais' }, el('summary', {}, 'Saiba mais'), explicacao);
+  const celular = matchMedia('(max-width: 760px)');
+  const ajustarSaibaMais = () => { saibaMais.open = !celular.matches; };
+  ajustarSaibaMais();
+  celular.addEventListener('change', ajustarSaibaMais);
   // O que o resultado da calculadora diz sobre a molécula (config.reagir)
   const caixaReacao = el('div', { class: 'mol-reacao', hidden: true, 'aria-live': 'polite' });
   const credito = el('p', { class: 'mol-credito' });
@@ -155,7 +161,7 @@ export function criarCartao3D(config) {
     el('div', { class: 'mol-corpo' },
       moldura,
       el('div', { class: 'mol-lado' }, controles, legenda, textoEstado)),
-    explicacao,
+    saibaMais,
     credito);
 
   let viewer = null;

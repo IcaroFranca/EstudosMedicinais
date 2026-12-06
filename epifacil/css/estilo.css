@@ -998,6 +998,16 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-reacao p { margin: 0; }
 .mol-reacao .calc-rotulo { margin: 0; }
 .mol-estado-favorecido { font-size: .8rem; font-weight: 500; color: var(--destaque); }
+.mol-saiba-mais { margin-top: 16px; }
+.mol-saiba-mais > summary {
+  cursor: pointer; width: fit-content; padding: 6px 0; font-size: .9rem; font-weight: 600; color: var(--destaque);
+  list-style: none;
+}
+.mol-saiba-mais > summary::-webkit-details-marker { display: none; }
+.mol-saiba-mais > summary::after { content: " ▾"; }
+.mol-saiba-mais[open] > summary::after { content: " ▴"; }
+@media (min-width: 761px) { .mol-saiba-mais > summary { display: none; } }
+.mol-saiba-mais .mol-texto { margin-top: 0; }
 .mol-texto { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .mol-texto p { margin: 0; font-size: .9rem; line-height: 1.6; }
 .mol-credito { margin: 14px 0 0; font-size: .78rem; color: var(--texto-suave); }
