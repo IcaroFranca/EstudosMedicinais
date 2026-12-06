@@ -359,11 +359,19 @@ export function criarPaginaCalculadora(def) {
   // lado no computador, para o formulário não ficar comprido demais
   const comDeslizantes = campos.some((c) => c.deslizante);
   const aoVivo = comDeslizantes ? el('p', { class: 'calc-ao-vivo', 'aria-hidden': 'true' }) : null;
+  // Barra de modo: um primeiro grupo sem título, só com campos de escolha (ex.: o "Modo" da circulação).
+  // Fica logo abaixo do título, antes da faixa ao vivo e dos grupos, para não mudar de lugar quando
+  // a faixa some ou os grupos de cada modo trocam (padrão das ferramentas)
+  const [primeiro] = def.grupos;
+  const barraModo = primeiro && !primeiro.titulo && !primeiro.mostrarSe && primeiro.campos.every((c) => c.escolha && !c.mostrarSe)
+    ? el('div', { class: 'calc-barra-modo' }, primeiro.campos.map(montarCampo))
+    : null;
   const formulario = el('section', { class: `cartao calc-formulario${comDeslizantes ? ' com-deslizantes' : ''}` },
     el('h2', {}, 'Valores'),
+    barraModo,
     aoVivo,
     avisoOrigem,
-    el('div', { class: 'calc-grupos' }, def.grupos.map((g) => {
+    el('div', { class: 'calc-grupos' }, (barraModo ? def.grupos.slice(1) : def.grupos).map((g) => {
       const e = g.titulo
         ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(montarCampo)))
         : el('div', { class: 'grade-campos calc-grupo-solto' }, g.campos.map(montarCampo));
