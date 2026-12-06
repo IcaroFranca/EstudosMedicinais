@@ -252,6 +252,9 @@ export function criarPaginaCalculadora(def) {
       escrever(c, tresAlgarismos(valor(Number(faixa.value))));
       atualizar();
     });
+    // Campo vazio: o controle começa no valor sugerido do campo (dicaBase, na unidade base, ou dica)
+    const padrao = c.dicaBase ?? (c.dica != null ? lerNumero(String(c.dica)) : null);
+    if (Number.isFinite(padrao) && padrao >= c.min && padrao <= c.max) faixa.value = posicao(padrao);
     deslizantes[c.id] = (x) => {
       if (x != null && x >= c.min && x <= c.max) faixa.value = posicao(x);
       pintar();

@@ -779,7 +779,7 @@ export const circulacao = {
       mostrarSe: eModo('relativo'),
       campos: [
         { id: 'raioRel', rotulo: 'Raio', unidade: '% do normal', min: 5, max: 150, dica: '50', deslizante: {} },
-        { id: 'comprimentoRel', rotulo: 'Comprimento', unidade: '% do normal', min: 10, max: 500, opcional: true, dica: '100' },
+        { id: 'comprimentoRel', rotulo: 'Comprimento', unidade: '% do normal', min: 10, max: 500, opcional: true, dica: '100', deslizante: { log: true } },
       ],
     },
     {
