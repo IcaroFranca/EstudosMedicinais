@@ -1083,3 +1083,6 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .piramide-tabela > summary { cursor: pointer; width: fit-content; font-size: .88rem; font-weight: 600; color: var(--destaque); }
 .piramide-tabela td:not(:first-child), .piramide-tabela th:not(:first-child) { text-align: right; }
 .piramide-formato { margin: 12px 0 4px; }
+.piramide-legenda .piramide-alternar { margin: 0 0 0 auto; width: auto; flex: none; }
+.piramide-legenda { flex-wrap: wrap; }
+.piramide-alternar[hidden] { display: none; }

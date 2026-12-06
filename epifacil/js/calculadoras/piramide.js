@@ -168,22 +168,49 @@ function desenhar({ atual, comparacao, emPercentual, aoPassar, largura: LARGURA 
   lado('Homens', xEsq, 'end', 'piramide-homens');
   lado('Mulheres', xDir, 'start', 'piramide-mulheres');
 
-  // Barras
+  // Barras (guardadas para a troca animada entre os dois anos)
   const [s] = series;
+  const barrasH = [];
+  const barrasM = [];
+  const ys = grupos.map((g, i) => TOPO + i * LINHA + (LINHA - BARRA) / 2);
   grupos.forEach((g, i) => {
-    const y = TOPO + i * LINHA + (LINHA - BARRA) / 2;
-    raiz.append(svg('path', { d: barra(xEsq, y, s.homens[i] * escala, -1), class: 'piramide-homens' }));
-    raiz.append(svg('path', { d: barra(xDir, y, s.mulheres[i] * escala, 1), class: 'piramide-mulheres' }));
+    const y = ys[i];
+    barrasH.push(svg('path', { d: barra(xEsq, y, s.homens[i] * escala, -1), class: 'piramide-homens' }));
+    barrasM.push(svg('path', { d: barra(xDir, y, s.mulheres[i] * escala, 1), class: 'piramide-mulheres' }));
+    raiz.append(barrasH[i], barrasM[i]);
     const t = svg('text', { x: LARGURA / 2, y: y + BARRA / 2 + 4, class: 'piramide-idade', 'text-anchor': 'middle' });
     t.textContent = g.rotulo;
     raiz.append(t);
   });
 
   // Comparação: contorno em degraus, por cima das barras
+  let contornoH = null;
+  let contornoM = null;
   if (series[1]) {
-    raiz.append(svg('path', { d: contorno(series[1].homens, escala, xEsq, -1), class: 'piramide-contorno' }));
-    raiz.append(svg('path', { d: contorno(series[1].mulheres, escala, xDir, 1), class: 'piramide-contorno' }));
+    contornoH = svg('path', { d: contorno(series[1].homens, escala, xEsq, -1), class: 'piramide-contorno' });
+    contornoM = svg('path', { d: contorno(series[1].mulheres, escala, xDir, 1), class: 'piramide-contorno' });
+    raiz.append(contornoH, contornoM);
   }
+
+  // Troca animada: as barras deslizam até a comparação e o contorno até o ano de agora. A escala
+  // já considera os dois anos, então nada pula; no fim, quem chamou redesenha com os papéis trocados.
+  raiz.trocar = (duracao, aoTerminar) => {
+    if (!series[1]) { aoTerminar?.(); return; }
+    const [a, b] = series;
+    const inicio = performance.now();
+    const quadro = (agora) => {
+      const t = duracao > 0 ? Math.min(1, (agora - inicio) / duracao) : 1;
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; // acelera e freia
+      const mistura = (de, para) => de.map((v, i) => v + (para[i] - v) * e);
+      mistura(a.homens, b.homens).forEach((v, i) => barrasH[i].setAttribute('d', barra(xEsq, ys[i], v * escala, -1)));
+      mistura(a.mulheres, b.mulheres).forEach((v, i) => barrasM[i].setAttribute('d', barra(xDir, ys[i], v * escala, 1)));
+      contornoH.setAttribute('d', contorno(mistura(b.homens, a.homens), escala, xEsq, -1));
+      contornoM.setAttribute('d', contorno(mistura(b.mulheres, a.mulheres), escala, xDir, 1));
+      if (t < 1) requestAnimationFrame(quadro);
+      else aoTerminar?.();
+    };
+    requestAnimationFrame(quadro);
+  };
 
   // Áreas de passar o mouse: a linha inteira, maior que a barra
   grupos.forEach((g, i) => {
@@ -223,7 +250,10 @@ function criarPagina(def) {
   const cabecalho = el('div', { class: 'piramide-cabecalho' });
   const grafico = el('div', { class: 'piramide-grafico' });
   const dica = el('div', { class: 'piramide-dica', hidden: true, role: 'status' });
-  const legendaComparacao = el('p', { class: 'piramide-legenda', hidden: true });
+  const textoComparacao = el('span');
+  const botaoAlternar = el('button', { type: 'button', class: 'botao fantasma pequeno piramide-alternar', onclick: () => alternar() });
+  const legendaComparacao = el('p', { class: 'piramide-legenda', hidden: true },
+    el('span', { class: 'piramide-amostra-contorno', 'aria-hidden': 'true' }), textoComparacao, botaoAlternar);
   const tabela = el('details', { class: 'piramide-tabela' });
   const fonte = el('p', { class: 'mol-credito' }, 'Fonte: Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).');
   const resultado = el('section', { class: 'cartao calc-resultado piramide-resultado' },
@@ -310,10 +340,35 @@ function criarPagina(def) {
     grafico.replaceChildren(desenhar({ atual, comparacao, emPercentual, aoPassar: mostrarDica, largura: larguraDesenhada }));
     legendaComparacao.hidden = !comparacao;
     if (comparacao) {
-      legendaComparacao.replaceChildren(el('span', { class: 'piramide-amostra-contorno', 'aria-hidden': 'true' }),
-        `Contorno: ${comparacao.local.nome} em ${comparacao.ano}${emPercentual ? '' : ' (em número de pessoas; para comparar o formato, use a escala em %)'}.`);
+      textoComparacao.textContent = `Contorno: ${comparacao.local.nome} em ${comparacao.ano}${emPercentual ? '' : ' (em número de pessoas; para comparar o formato, use a escala em %)'}.`;
+      // Alternar só entre dois anos do mesmo lugar (a comparação com o Brasil não tem o caminho de volta)
+      botaoAlternar.hidden = comparacao.local !== atual.local;
+      botaoAlternar.textContent = `⇄ Ver ${comparacao.ano}`;
+      botaoAlternar.setAttribute('aria-label', `Trocar a pirâmide para ${comparacao.ano}, com ${atual.ano} no contorno`);
     }
     desenharTabela();
+  }
+
+  // Troca os papéis dos dois anos: as barras viram o outro ano, deslizando, e o contorno o de antes
+  let alternando = false;
+  function alternar() {
+    if (!comparacao || alternando || comparacao.local !== atual.local) return;
+    const svgAtual = grafico.querySelector('svg');
+    alternando = true;
+    botaoAlternar.disabled = true;
+    dica.hidden = true;
+    const meu = pedido;
+    svgAtual.trocar(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750, () => {
+      alternando = false;
+      botaoAlternar.disabled = false;
+      if (meu !== pedido) return; // a pessoa mudou o local ou o ano no meio
+      [atual, comparacao] = [comparacao, atual];
+      selAno.value = String(atual.ano);
+      preencherComparacao();
+      selComparar.value = String(comparacao.ano);
+      redesenhar();
+      mostrarIndicadores();
+    });
   }
 
   function mostrarDica(g, i, alvo) {
