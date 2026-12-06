@@ -60,6 +60,13 @@ Dá para contornar com bancos abertos (Wikimedia, Open Anatomy), mas é preciso 
 
 A regra geral: cada modelo 3D entra **ligado a uma ferramenta que já existe**, nunca solto.
 
+### Como o 3D convive com a calculadora
+
+- **Na mesma tela da calculadora:** o 3D explica o resultado, e numa aba separada quase ninguém faria essa ligação. O 3Dmol.js e os `.pdb` só carregam quando o cartão aparece na tela, então quem só quer o cálculo não paga por eles.
+- **Coadjuvante:** o cartão "Em 3D" fica depois do resultado e da interpretação, nunca entre o formulário e a resposta. Se ocupar muita altura no celular, começa fechado.
+- **Reage ao resultado (próximo passo no ácido-base):** hoje o cartão é fixo. Na acidose, ele deve abrir já no estado T, com uma frase como "com pH 7,21 a hemoglobina solta O₂ mais fácil nos tecidos". Na alcalose, no estado R. É isso que justifica o 3D estar nessa tela.
+- **Galeria de moléculas, mais adiante:** quando o canal de K⁺ e a aquaporina entrarem, uma página reúne todas as moléculas, para quem quer estudar só a estrutura. Cada molécula aponta para a calculadora de origem, e vice-versa. A galeria complementa o 3D dentro das calculadoras, não o substitui.
+
 ### 🟢 Moléculas e proteínas em 3D
 
 Bibliotecas prontas para o navegador (3Dmol.js, NGL, Mol*) e dados abertos: PubChem para moléculas pequenas e PDB para proteínas (domínio público, CC0). Não precisa modelar nada.
@@ -108,7 +115,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 
 ## Ordem sugerida
 
-1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras.
+1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. Falta o 3D reagir ao resultado (estado T na acidose, R na alcalose).
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet.
 3. **Fisiologia I:** usa a mesma estrutura de calculadora.
 4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
