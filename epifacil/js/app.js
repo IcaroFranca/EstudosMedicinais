@@ -8,6 +8,7 @@ import * as T from './textos.js';
 import { iniciarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { iniciarCalculadoras } from './calculadoras/index.js';
+import { iniciarAnimacoes, entrarEmCascata } from './animar.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise, vaiParaNuvem } from './historico.js';
 import { nuvemLigada, situacaoNuvem, sair as sairDaConta } from './nuvem.js';
 import { confirmar, pedirTexto, avisar, notificar } from './dialogo.js';
@@ -19,6 +20,7 @@ import codigoAnalisesR from '../r/analises.R?raw';
 import { CATALOGO, FONTE_POR_SISTEMA, sistemaDaTabela, defDoEndereco, carregarFormulario, tabular } from './tabnet.js';
 
 iniciarNavegacao();
+iniciarAnimacoes();
 iniciarCalculadoras(); // antes das vistas: cria os itens da sidebar que elas reconhecem
 iniciarVistas();
 iniciarReescrita();
