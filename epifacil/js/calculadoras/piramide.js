@@ -1,6 +1,8 @@
-// Pirâmide etária (Introdução à Saúde Coletiva, 1º ano): a pessoa escolhe o Brasil, uma UF ou um
-// município e o ano; a população por faixa etária e sexo vem do TabNet (estimativas do Ministério
-// da Saúde) e vira a pirâmide em SVG, com os indicadores demográficos da RIPSA.
+// Pirâmide etária (Introdução à Saúde Coletiva, 1º ano): a pessoa escolhe o país (ou o mundo), um
+// estado ou província e o ano. No Brasil (UF ou município), a população por faixa etária e sexo vem
+// do TabNet (estimativas do Ministério da Saúde), na hora; nos outros países, de arquivos gerados por
+// scripts/gerar-piramides.py (ONU e os órgãos de estatística de cada país). Vira a pirâmide em SVG,
+// com os indicadores demográficos da RIPSA.
 // Os cálculos ficam em piramide-calculo.js; aqui só a busca e a tela.
 
 import { carregarFormulario, tabular } from '../tabnet.js';
@@ -8,7 +10,7 @@ import { criarCombo } from '../combo.js';
 import { fmt, levarParaCalculadora } from './estrutura.js';
 import { animarDetalhes } from './animacao.js';
 import { esqueleto, linha, bloco, grupo } from '../esqueleto.js';
-import { lerTabulacao, indicadoresDemograficos, descreverFormato } from './piramide-calculo.js';
+import { lerTabulacao, indicadoresDemograficos, descreverFormato, piramideDeSerie } from './piramide-calculo.js';
 
 const DEF = 'ibge/cnv/popsvs2024br.def';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -76,6 +78,46 @@ function buscarLocais(locais, termo) {
   achados.sort((a, b) => (b.busca.startsWith(inicio) - a.busca.startsWith(inicio))
     || (a.tipo === 'mun') - (b.tipo === 'mun') || a.busca.localeCompare(b.busca));
   return achados.slice(0, 40);
+}
+
+// Países da lista (além do Brasil, os dados vêm de public/dados/piramides/<id>.json)
+const PAISES = [
+  { id: 'global', nome: 'Global' },
+  { id: 'brasil', nome: 'Brasil' },
+  { id: 'eua', nome: 'Estados Unidos' },
+  { id: 'canada', nome: 'Canadá' },
+  { id: 'mexico', nome: 'México' },
+  { id: 'india', nome: 'Índia' },
+  { id: 'china', nome: 'China' },
+  { id: 'russia', nome: 'Rússia' },
+  { id: 'reino-unido', nome: 'Reino Unido' },
+];
+
+const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+// Arquivo do país → { nacional, subdivisoes, tipoSubdivisao }, com os locais no formato da lista
+const paisesCarregados = new Map();
+function carregarPais(pais) {
+  if (!paisesCarregados.has(pais.id)) {
+    const promessa = fetch(`/dados/piramides/${pais.id}.json`)
+      .then((r) => { if (!r.ok) throw new Error(`Não foi possível abrir a população de ${pais.nome}.`); return r.json(); })
+      .then((d) => {
+        const local = (nome, anos, fonte, nacional) => ({
+          tipo: 'ext', pais, nacional, faixas: d.faixas, anos, fonte,
+          projecaoDesde: nacional ? d.projecaoDesde : null,
+          nome: nacional ? pais.nome : `${nome} (${pais.nome})`, rotulo: nome, busca: semAcento(nome),
+          detalhe: d.tipoSubdivisao,
+        });
+        return {
+          nacional: local(pais.nome, d.anos, d.fonteNacional, true),
+          subdivisoes: d.subdivisoes.map((s) => local(s.nome, s.anos, d.fonteSubdivisoes, false)),
+          tipoSubdivisao: d.tipoSubdivisao,
+        };
+      });
+    promessa.catch(() => paisesCarregados.delete(pais.id));
+    paisesCarregados.set(pais.id, promessa);
+  }
+  return paisesCarregados.get(pais.id);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -272,7 +314,11 @@ function desenhar({ atual, comparacao, emPercentual, aoPassar, largura: LARGURA 
 // Página
 
 function criarPagina(def) {
-  const entradaLocal = el('input', { type: 'text', id: 'piramide-local', autocomplete: 'off', placeholder: 'Brasil, uma UF ou um município', value: 'Brasil' });
+  const entradaPais = el('select', { id: 'piramide-pais' },
+    PAISES.map((p) => el('option', { value: p.id, selected: p.id === 'brasil' }, p.nome)));
+  const entradaSub = el('input', { type: 'text', id: 'piramide-sub', autocomplete: 'off', placeholder: 'Todo o país' });
+  const rotuloSub = el('span', { class: 'calc-rotulo-campo' }, 'UF ou município');
+  const campoSub = el('label', { for: 'piramide-sub' }, rotuloSub, entradaSub);
   const selAno = el('select', { id: 'piramide-ano', disabled: true }, el('option', {}, 'Carregando…'));
   const selComparar = el('select', { id: 'piramide-comparar', disabled: true }, el('option', { value: '' }, 'Nada'));
   // Só o ícone; o nome da escala fica no aria-label e na dica (title)
@@ -295,7 +341,8 @@ function criarPagina(def) {
   const formulario = el('section', { class: 'cartao calc-formulario' },
     el('h2', {}, 'Local e ano'),
     el('div', { class: 'grade-campos piramide-campos' },
-      el('label', { for: 'piramide-local' }, el('span', { class: 'calc-rotulo-campo' }, 'Local'), entradaLocal),
+      el('label', { for: 'piramide-pais' }, el('span', { class: 'calc-rotulo-campo' }, 'País'), entradaPais),
+      campoSub,
       el('label', { for: 'piramide-ano' }, el('span', { class: 'calc-rotulo-campo' }, 'Ano'), selAno),
       el('label', { for: 'piramide-comparar' }, el('span', { class: 'calc-rotulo-campo' }, 'Comparar com'), selComparar)));
   // Escala: barra fixa no topo do cartão da pirâmide, antes do aviso de carregamento e do cabeçalho,
@@ -325,7 +372,8 @@ function criarPagina(def) {
     el('span', { class: 'piramide-amostra-contorno', 'aria-hidden': 'true' }), textoComparacao, botaoAlternar);
   const tabela = el('details', { class: 'piramide-tabela' });
   animarDetalhes(tabela);
-  const fonte = el('p', { class: 'mol-credito' }, 'Fonte: Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).');
+  const FONTE_TABNET = 'Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).';
+  const fonte = el('p', { class: 'mol-credito' }, `Fonte: ${FONTE_TABNET}`);
   const resultado = el('section', { class: 'cartao calc-resultado piramide-resultado' },
     barraEscala, carregando, estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
   const indicadores = el('section', { class: 'cartao calc-resultado', hidden: true });
@@ -342,7 +390,10 @@ function criarPagina(def) {
         el('p', {}, def.descricao))),
     el('div', { class: 'calc-conteudo' }, formulario, resultado, indicadores, referencias));
 
-  let base = null;          // { locais, campos, anos, form }
+  let base = null;          // Brasil, do TabNet: { locais, campos, anos, form }
+  let carregandoBase = null;
+  let pais = PAISES.find((p) => p.id === 'brasil');
+  let dadosPais = null;     // países de fora: { nacional, subdivisoes, tipoSubdivisao }
   let local = null;         // item da lista de locais
   const cache = new Map();  // "valor|arquivo" → Promise da pirâmide
   let atual = null;
@@ -350,31 +401,101 @@ function criarPagina(def) {
   let pedido = 0;
   let larguraDesenhada = 0;
 
+  const doBrasil = (lugar) => lugar.tipo !== 'ext';
+  const nacionalDe = (lugar) => (doBrasil(lugar) ? base.locais[0] : dadosPais.nacional);
+  const ehNacional = (lugar) => lugar.tipo === 'brasil' || lugar.nacional;
+  const ehProjecao = (lugar, ano) => lugar.projecaoDesde != null && ano >= lugar.projecaoDesde;
+  // Anos do local, do mais novo para o mais antigo
+  const anosDe = (lugar) => (doBrasil(lugar) ? base.anos.map((a) => a.ano)
+    : Object.keys(lugar.anos).map(Number).sort((a, b) => b - a));
+
   async function piramideDe(lugar, ano) {
-    const chave = `${lugar.tipo}:${lugar.valor ?? ''}|${ano.arquivo}`;
+    if (!doBrasil(lugar)) return { local: lugar, ano, piramide: piramideDeSerie(lugar.faixas, lugar.anos[ano]) };
+    const arquivo = base.anos.find((a) => a.ano === ano).arquivo;
+    const chave = `${lugar.tipo}:${lugar.valor ?? ''}|${arquivo}`;
     if (!cache.has(chave)) {
       const filtros = lugar.tipo === 'brasil' ? {} : { [lugar.filtro]: [lugar.valor] };
-      const promessa = tabular(base.form, { ...base.campos, arquivos: [ano.arquivo], filtros }).then(lerTabulacao);
+      const promessa = tabular(base.form, { ...base.campos, arquivos: [arquivo], filtros }).then(lerTabulacao);
       promessa.catch(() => cache.delete(chave));
       cache.set(chave, promessa);
     }
-    return { local: lugar, ano: ano.ano, piramide: await cache.get(chave) };
+    return { local: lugar, ano, piramide: await cache.get(chave) };
+  }
+
+  // Anos do local escolhido; fica no mesmo ano se ele existir, senão no mais perto
+  // (na primeira vez, o mais novo que não é projeção)
+  function preencherAnos() {
+    const anos = anosDe(local);
+    const anterior = Number(selAno.value) || new Date().getFullYear();
+    const ano = anos.includes(anterior) ? anterior
+      : anos.reduce((m, a) => (Math.abs(a - anterior) < Math.abs(m - anterior) ? a : m), anos[0]);
+    selAno.replaceChildren(...anos.map((a) => el('option', { value: String(a) }, ehProjecao(local, a) ? `${a} (projeção)` : String(a))));
+    selAno.value = String(ano);
+    selAno.disabled = false;
+    selComparar.disabled = false;
   }
 
   function preencherComparacao() {
     const anterior = selComparar.value;
     const ano = Number(selAno.value);
     const opcoes = [el('option', { value: '' }, 'Nada')];
-    if (local?.tipo !== 'brasil') opcoes.push(el('option', { value: 'brasil' }, `Brasil em ${ano}`));
-    for (const a of base.anos) if (a.ano !== ano) opcoes.push(el('option', { value: String(a.ano) }, `${local?.nome ?? ''} em ${a.ano}`));
+    if (!ehNacional(local) && anosDe(nacionalDe(local)).includes(ano)) opcoes.push(el('option', { value: 'pais' }, `${pais.nome} em ${ano}`));
+    for (const a of anosDe(local)) if (a !== ano) opcoes.push(el('option', { value: String(a) }, `${local.nome} em ${a}`));
     selComparar.replaceChildren(...opcoes);
     selComparar.value = [...selComparar.options].some((o) => o.value === anterior) ? anterior : '';
   }
 
-  async function atualizar() {
-    if (!base || !local) return;
+  function escolherLocal(item) {
+    local = item;
+    entradaSub.value = ehNacional(item) ? '' : item.rotulo;
+    preencherAnos();
+    preencherComparacao();
+    atualizar();
+  }
+
+  // Brasil: lista do TabNet (só quando a pessoa chega na página ou escolhe o Brasil)
+  function garantirBase() {
+    carregandoBase ??= prepararLocais().then((b) => { base = b; return b; })
+      .catch((e) => { carregandoBase = null; throw e; });
+    return carregandoBase;
+  }
+
+  async function escolherPais(item) {
+    pais = item;
+    entradaPais.value = item.id;
+    entradaSub.value = '';
     const meu = ++pedido;
-    const ano = base.anos.find((a) => a.ano === Number(selAno.value));
+    estado.hidden = true;
+    resultado.classList.add('carregando');
+    if (!atual) carregando.hidden = false;
+    try {
+      let nacional;
+      if (item.id === 'brasil') {
+        await garantirBase();
+        dadosPais = null;
+        nacional = base.locais[0];
+        rotuloSub.textContent = 'UF ou município';
+      } else {
+        dadosPais = await carregarPais(item);
+        nacional = dadosPais.nacional;
+        rotuloSub.textContent = maiuscula(dadosPais.tipoSubdivisao ?? 'Estado');
+      }
+      if (meu !== pedido) return;
+      const temSub = item.id === 'brasil' || dadosPais.subdivisoes.length > 0;
+      campoSub.hidden = !temSub;
+      formulario.classList.toggle('sem-subdivisao', !temSub);
+      escolherLocal(nacional);
+    } catch (e) {
+      if (meu !== pedido) return;
+      resultado.classList.remove('carregando');
+      mostrarErro(e.message || `Não foi possível abrir a população de ${item.nome}.`);
+    }
+  }
+
+  async function atualizar() {
+    if (!local) return;
+    const meu = ++pedido;
+    const ano = Number(selAno.value);
     const outro = selComparar.value;
     // Primeira vez (ou depois de um erro): esqueleto; com uma pirâmide na tela, ela só esmaece
     estado.hidden = true;
@@ -383,18 +504,19 @@ function criarPagina(def) {
     try {
       const [a, c] = await Promise.all([
         piramideDe(local, ano),
-        outro === 'brasil' ? piramideDe(base.locais[0], ano)
-          : outro ? piramideDe(local, base.anos.find((x) => x.ano === Number(outro))) : null,
+        outro === 'pais' ? piramideDe(nacionalDe(local), ano)
+          : outro ? piramideDe(local, Number(outro)) : null,
       ]);
       if (meu !== pedido) return;
       atual = a;
       comparacao = c;
       carregando.hidden = true;
+      estado.hidden = true;
       redesenhar();
       mostrarIndicadores();
     } catch (e) {
       if (meu !== pedido) return;
-      mostrarErro(e.message || 'Não foi possível buscar a população no TabNet.');
+      mostrarErro(e.message || (doBrasil(local) ? 'Não foi possível buscar a população no TabNet.' : 'Não foi possível montar a pirâmide.'));
     } finally {
       if (meu === pedido) resultado.classList.remove('carregando');
     }
@@ -404,7 +526,7 @@ function criarPagina(def) {
     if (!atual) return;
     const { piramide } = atual;
     cabecalho.replaceChildren(...[
-      el('p', { class: 'calc-rotulo' }, `População em ${atual.ano}`),
+      el('p', { class: 'calc-rotulo' }, `População em ${atual.ano}${ehProjecao(atual.local, atual.ano) ? ' (projeção)' : ''}`),
       el('p', { class: 'calc-conclusao' }, `${atual.local.nome}: ${int(piramide.total)} habitantes`),
       el('p', { class: 'calc-detalhe' }, `${int(piramide.homens)} homens e ${int(piramide.mulheres)} mulheres.`),
       // Linhas que não são faixa de idade ("Idade ignorada") ficam de fora, mas não em silêncio
@@ -432,6 +554,8 @@ function criarPagina(def) {
       botaoAlternar.setAttribute('aria-label', `Trocar a pirâmide para ${comparacao.ano}, com ${atual.ano} no contorno`);
     }
     desenharTabela();
+    const fontes = [...new Set([atual, comparacao].filter(Boolean).map((p) => p.local.fonte ?? FONTE_TABNET))];
+    fonte.textContent = `${fontes.length > 1 ? 'Fontes' : 'Fonte'}: ${fontes.join(' ')}`;
   }
 
   // Troca os papéis dos dois anos: as barras viram o outro ano, deslizando, e o contorno o de antes
@@ -540,16 +664,11 @@ function criarPagina(def) {
     iniciado = true;
     observador.disconnect();
     try {
-      base = await prepararLocais();
-      local = base.locais[0];
-      selAno.replaceChildren(...base.anos.map((a) => el('option', { value: String(a.ano) }, String(a.ano))));
-      selAno.disabled = false;
-      selComparar.disabled = false;
-      preencherComparacao();
-      atualizar();
+      await garantirBase();
+      if (pais.id === 'brasil' && !local) escolherLocal(base.locais[0]);
     } catch (e) {
       iniciado = false;
-      mostrarErro(e.message || 'Não foi possível abrir a tabela de população do TabNet.');
+      if (pais.id === 'brasil') mostrarErro(e.message || 'Não foi possível abrir a tabela de população do TabNet.');
     }
   });
   observador.observe(pagina);
@@ -563,19 +682,26 @@ function criarPagina(def) {
     });
   }).observe(grafico);
 
+  entradaPais.addEventListener('change', () => escolherPais(PAISES.find((p) => p.id === entradaPais.value)));
+  const TODO_PAIS = { rotulo: 'Todo o país', detalhe: '' };
   criarCombo({
-    input: entradaLocal,
-    buscar: async (termo) => (base ? buscarLocais(base.locais, termo === local?.rotulo ? '' : termo) : []),
-    aoEscolher: (item) => {
-      local = item;
-      entradaLocal.value = item.rotulo;
-      preencherComparacao();
-      atualizar();
+    input: entradaSub,
+    buscar: async (termo) => {
+      const t = termo === local?.rotulo ? '' : termo;
+      const todo = { ...TODO_PAIS, detalhe: pais.nome };
+      if (pais.id === 'brasil') {
+        if (!base) return [];
+        return [...(t ? [] : [todo]), ...buscarLocais(base.locais, t).filter((l) => l.tipo !== 'brasil')];
+      }
+      if (!dadosPais) return [];
+      const palavras = semAcento(t).split(/\s+/).filter(Boolean);
+      return [...(t ? [] : [todo]), ...dadosPais.subdivisoes.filter((l) => palavras.every((x) => l.busca.includes(x)))];
     },
-    vazio: 'Nenhum local com esse nome.',
+    aoEscolher: (item) => escolherLocal(item.rotulo === TODO_PAIS.rotulo && !item.tipo ? nacionalDe(local) : item),
+    vazio: 'Nenhum lugar com esse nome.',
   });
-  entradaLocal.addEventListener('focus', () => entradaLocal.select());
-  entradaLocal.addEventListener('blur', () => { if (local) setTimeout(() => { entradaLocal.value = local.rotulo; }, 150); });
+  entradaSub.addEventListener('focus', () => entradaSub.select());
+  entradaSub.addEventListener('blur', () => setTimeout(() => { if (local) entradaSub.value = ehNacional(local) ? '' : local.rotulo; }, 150));
   selAno.addEventListener('change', () => { preencherComparacao(); atualizar(); });
   selComparar.addEventListener('change', atualizar);
 
@@ -586,7 +712,7 @@ export const piramide = {
   id: 'piramide',
   titulo: 'Pirâmide etária',
   disciplina: 'Saúde Coletiva',
-  descricao: 'Escolha o Brasil, uma UF ou um município e o ano: a população por idade e sexo vem do TabNet e vira a pirâmide, com os indicadores demográficos.',
+  descricao: 'Escolha o país (ou o mundo), um estado e o ano: a população por idade e sexo vira a pirâmide, com os indicadores demográficos. No Brasil, por UF ou município, direto do TabNet.',
   icone: '<path d="M12 3v18"/><path d="M12 5H8M12 9H6M12 13H5M12 17H4M12 5h3M12 9h5M12 13h6M12 17h7"/>',
   criarPagina,
   referencias: [

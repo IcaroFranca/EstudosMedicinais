@@ -116,3 +116,17 @@ export function descreverFormato(piramide, ind) {
   }
   return frases;
 }
+
+/**
+ * Pirâmide a partir dos arquivos de public/dados/piramides: `faixas` são os inícios das faixas
+ * (a última é aberta, "85 ou mais") e `[homens, mulheres]` as pessoas em cada uma.
+ */
+export function piramideDeSerie(faixas, [homens, mulheres]) {
+  const grupos = faixas.map((inicio, i) => {
+    const faixa = { inicio, fim: i < faixas.length - 1 ? faixas[i + 1] - 1 : null };
+    return { ...faixa, rotulo: rotuloCurto(faixa), homens: homens[i] ?? 0, mulheres: mulheres[i] ?? 0 };
+  });
+  const h = grupos.reduce((s, g) => s + g.homens, 0);
+  const m = grupos.reduce((s, g) => s + g.mulheres, 0);
+  return { grupos, homens: h, mulheres: m, total: h + m, ignoradas: [] };
+}

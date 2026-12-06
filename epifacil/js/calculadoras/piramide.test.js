@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerFaixa, lerTabulacao, indicadoresDemograficos, descreverFormato } from './piramide-calculo.js';
+import { lerFaixa, lerTabulacao, indicadoresDemograficos, descreverFormato, piramideDeSerie } from './piramide-calculo.js';
 
 const GOIANIA_2025 = `"Faixa Etária 2";"Masculino";"Feminino";"Total"
 "De 0 a 4 anos";40923;39202;80125
@@ -95,4 +95,13 @@ test('formato: base larga quando há muitos jovens', () => {
   const csv = '"F";"Masculino";"Feminino";"Total"\n"De 0 a 4 anos";200;200;400\n"De 5 a 9 anos";150;150;300\n"De 10 a 14 anos";100;100;200\n"De 15 a 19 anos";100;100;200\n"De 60 a 64 anos";50;50;100';
   const p = lerTabulacao(csv);
   assert.match(descreverFormato(p, indicadoresDemograficos(p))[0], /Base larga/);
+});
+
+test('piramideDeSerie: faixas de 5 anos com a última aberta e totais', () => {
+  const p = piramideDeSerie([0, 5, 85], [[10, 20, 3], [11, 19, 6]]);
+  assert.deepEqual(p.grupos.map((g) => g.rotulo), ['0–4', '5–84', '85+']);
+  assert.equal(p.grupos[2].fim, null);
+  assert.equal(p.homens, 33);
+  assert.equal(p.mulheres, 36);
+  assert.equal(p.total, 69);
 });
