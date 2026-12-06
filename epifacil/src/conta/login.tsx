@@ -23,7 +23,7 @@ export function abrirLogin() {
       </button>
       <TelaLogin
         titulo="Guardar na sua conta"
-        nota="Entre para guardar Minhas análises na nuvem e abrir em outros aparelhos. Sem senha: conta Google ou código por e-mail."
+        nota="Entre para guardar Minhas análises na nuvem e abrir em outros aparelhos."
       />
     </>,
   );

@@ -21,6 +21,26 @@ export const supabase: SupabaseClient | null = criarCliente();
 
 export const loginDesligado = !supabase;
 
+// Formas de login ligadas no painel do Supabase (Authentication > Sign In / Providers).
+// Serve para não mostrar um botão que levaria a uma tela de erro. Pergunta uma vez por visita;
+// se não der para perguntar, mostra tudo, como antes.
+export type Provedores = { google: boolean; email: boolean };
+let provedores: Promise<Provedores> | null = null;
+export function provedoresAtivos(): Promise<Provedores> {
+  provedores ??= (async () => {
+    try {
+      const resposta = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: chave ?? '' } });
+      if (!resposta.ok) throw new Error(String(resposta.status));
+      const { external = {} } = await resposta.json();
+      return { google: external.google !== false, email: external.email !== false };
+    } catch {
+      provedores = null; // tenta de novo na próxima vez
+      return { google: true, email: true };
+    }
+  })();
+  return provedores;
+}
+
 // Token atual (o Supabase renova sozinho quando está perto de vencer)
 export async function tokenDaSessao(): Promise<string | null> {
   if (!supabase) return null;

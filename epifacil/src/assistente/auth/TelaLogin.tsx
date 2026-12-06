@@ -1,19 +1,28 @@
-import { useState } from 'react';
-import { supabase } from './supabase.ts';
+import { useEffect, useState } from 'react';
+import { supabase, provedoresAtivos, type Provedores } from './supabase.ts';
 
 // Entrar sem senha: com a conta Google ou com um código de 6 dígitos enviado por e-mail
 // Usada no Assistente (tela cheia) e na janela de login de Minhas análises
 export function TelaLogin({
   titulo = 'Entrar no assistente',
-  nota = 'Sem senha: entre com a sua conta Google ou receba um código por e-mail.',
+  nota = '',
 }: { titulo?: string; nota?: string } = {}) {
   const [email, setEmail] = useState('');
   const [codigo, setCodigo] = useState('');
   const [etapa, setEtapa] = useState<'email' | 'codigo'>('email');
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<{ tipo: 'erro' | 'info'; texto: string } | null>(null);
+  const [provedores, setProvedores] = useState<Provedores | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+    provedoresAtivos().then((p) => { if (ativo) setProvedores(p); });
+    return () => { ativo = false; };
+  }, []);
 
   if (!supabase) return null;
+  // O botão do Google só aparece com o Google ligado no Supabase (sem ele, o clique dá erro)
+  const comGoogle = provedores?.google === true;
   const auth = supabase.auth;
 
   async function entrarComGoogle() {
@@ -67,8 +76,12 @@ export function TelaLogin({
       <div className="login-cartao">
         <img src="/favicon.svg" alt="" width={36} height={36} />
         <h1>{titulo}</h1>
-        <p className="nota">{nota}</p>
+        <p className="nota">
+          {nota && `${nota} `}
+          {comGoogle ? 'Sem senha: entre com a sua conta Google ou receba um código por e-mail.' : 'Sem senha: você recebe um código por e-mail.'}
+        </p>
 
+        {comGoogle && <>
         <button type="button" className="botao-google" onClick={entrarComGoogle} disabled={ocupado}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
             <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -80,6 +93,7 @@ export function TelaLogin({
         </button>
 
         <div className="separador"><span>ou</span></div>
+        </>}
 
         {etapa === 'email' ? (
           <form onSubmit={enviarCodigo} className="login-form">
