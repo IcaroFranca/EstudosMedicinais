@@ -123,7 +123,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. O 3D reage ao resultado: estado T na acidemia, R na alcalemia, anidrase com acetazolamida.
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet. Indicadores ✅ prontos (`js/calculadoras/indicadores.js`), com IC 95% e as classificações da RIPSA. Pirâmide etária ✅ pronta (`js/calculadoras/piramide.js`): Brasil, UF ou município, de 2000 a 2025, com comparação entre anos e os indicadores demográficos da RIPSA.
 3. **Biofísica: o resto da disciplina.** Vem antes da Fisiologia I porque a Biofísica é do 1º semestre e a Fisiologia I do 2º, e porque prepara o terreno para ela.
-   - **Potencial de membrana primeiro:** ✅ pronto (`js/calculadoras/potencial-membrana.js`); o controle deslizante e o gráfico ao vivo ficaram na estrutura (`grafico-linhas.js`), e os íons trazem o símbolo do elemento em `IONS`. Nernst para cada íon e Goldman para a membrana, com o canal de K⁺ em 3D. É aqui que nasce o **controle deslizante** e o **gráfico que se redesenha ao vivo**, dois componentes que a cinética enzimática e a lei de Poiseuille vão reaproveitar. Os íons (K⁺, Na⁺, Ca²⁺, Cl⁻) já nascem como botões prontos para abrir a tabela periódica, mas a ligação só é feita no item 7, quando a tabela existir.
+   - **Potencial de membrana:** ✅ pronto (`js/calculadoras/potencial-membrana.js`). Nernst para K⁺, Na⁺, Cl⁻ e Ca²⁺, Goldman para a membrana e a tendência de cada íon, com a temperatura em °C, K ou °F. O canal de K⁺ (KcsA, PDB 1K4C) em 3D acompanha os controles, com os íons atravessando o poro. O **controle deslizante** e o **gráfico ao vivo** ficaram na estrutura das calculadoras (`grafico-linhas.js`), prontos para a cinética enzimática e a lei de Poiseuille. Os íons trazem o símbolo do elemento em `IONS`; a ligação com a tabela periódica só é feita no item 7, quando a tabela existir.
    - **Osmolaridade:** osmolaridade calculada e gap osmolar, com a aquaporina em 3D.
    - **Física da circulação:** Poiseuille (o raio cai pela metade, o fluxo cai 16 vezes) e Reynolds. Usa o controle deslizante e prepara a resistência vascular da Fisiologia I.
 4. **Fisiologia I,** em três calculadoras, na ordem do semestre:
@@ -147,17 +147,19 @@ Cada ferramenta nova deve apontar para as que já existem. É o que transforma o
 
 | De | Para | Como |
 |---|---|---|
-| Pirâmide etária | Indicadores de saúde | Botão "usar esta população": leva a população do município e do ano para o campo de população dos indicadores. |
-| Ácido-base | Respiratório | A mesma gasometria: pH e pCO₂ passam de uma para a outra. |
+| Pirâmide etária | Indicadores de saúde | ✅ Botão "Usar esta população nos indicadores": leva a população do local e do ano para o campo de população dos indicadores. |
+| Ácido-base | Respiratório | A mesma gasometria: a pCO₂ e a PaO₂ passam de uma para a outra, e o pH vai só como contexto. |
 | Potencial de membrana | Tabela periódica | Clicar num íon abre o elemento. |
 | Física da circulação | Cardiovascular | A resistência vascular explicada pela lei de Poiseuille. |
 | Osmolaridade | Renal | O rim como quem controla a osmolaridade. |
 | Qualquer calculadora | Flashcards | "Criar card disto" a partir de uma definição ou de um resultado. |
 | Casos com IA | Qualquer calculadora | Abre a calculadora já preenchida com os valores do caso. |
 
-A primeira linha é a mais barata e já dá para fazer: as duas ferramentas estão prontas.
+A próxima linha a ganhar vida é a do ácido-base para o respiratório, junto com a calculadora respiratória do item 4.
 
 ## Pendências pequenas
 
-- **Pirâmide etária:** o leitor de faixas reconhece "menos de 1", mas não "Menor 1 ano". Se o TabNet devolver essa faixa separada, ela some sem aviso. Com as faixas de 5 em 5 anos de hoje não acontece, mas vale aceitar as duas grafias e avisar quando uma linha não for reconhecida.
-- **Ácido-base com acetazolamida:** hoje o cartão 3D mostra só a anidrase e some a frase da hemoglobina. Com acidemia, manter também a frase do efeito Bohr na caixa.
+Nenhuma aberta no momento. Resolvidas:
+
+- ✅ **Pirâmide etária:** aceita "Menor 1 ano" além de "menos de 1" e avisa as linhas que ficam de fora.
+- ✅ **Ácido-base com acetazolamida:** com acidemia, a frase do efeito Bohr continua na caixa junto com a da anidrase.
