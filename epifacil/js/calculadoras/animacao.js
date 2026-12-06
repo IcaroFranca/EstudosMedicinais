@@ -40,9 +40,10 @@ export function trocarConteudo(caixa, filhos) {
   const textosAntes = antes.map((p) => p.textContent);
   const alturaAntes = caixa.getBoundingClientRect().height;
 
+  const primeiraVez = !caixa.childNodes.length;
   caixa.getAnimations().forEach((a) => a.cancel());
   caixa.replaceChildren(novo);
-  if (reduzir.matches) return;
+  if (reduzir.matches || primeiraVez) return; // a página acabou de ser montada: nada aconteceu ainda
 
   const depois = pecas(caixa);
   if (antes.length && estrutura(depois) === estruturaAntes) {
@@ -74,6 +75,7 @@ export function sumir(elemento, depois) {
   if (reduzir.matches) { depois(); return; }
   let feito = false;
   const fim = () => { if (!feito) { feito = true; depois(); } };
+  elemento.style.animation = '';
   elemento.classList.remove('novo');
   elemento.classList.add('saindo');
   elemento.addEventListener('animationend', fim, { once: true });

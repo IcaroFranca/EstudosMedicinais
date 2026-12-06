@@ -171,21 +171,13 @@
   }
 
   /* Animações: cada mensagem entra ao ser criada (o React mantém as antigas, então só a nova anima);
-     a do usuário vem da direita, a do assistente e as ferramentas sobem com um pequeno quique */
+     a do usuário vem da direita, a do assistente e as ferramentas sobem com um pequeno quique.
+     Ao terminar, js/animar.js desliga a animação no elemento, para não repetir ao voltar à aba. */
   .mensagens > .balao-usuario { animation: assistente-entra-direita .5s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: right bottom; }
   .mensagens > :not(.balao-usuario) { animation: assistente-entra .55s cubic-bezier(.34, 1.56, .64, 1) both; }
-  .boas-vindas > *, .sugestoes > .sugestao { animation: assistente-entra .6s cubic-bezier(.34, 1.56, .64, 1) both; }
-  .boas-vindas > :nth-child(2) { animation-delay: 70ms; }
-  .boas-vindas > :nth-child(3) { animation-delay: 140ms; }
-  .boas-vindas > :nth-child(4) { animation-delay: 420ms; }
-  .sugestoes > .sugestao:nth-child(1) { animation-delay: 180ms; }
-  .sugestoes > .sugestao:nth-child(2) { animation-delay: 230ms; }
-  .sugestoes > .sugestao:nth-child(3) { animation-delay: 280ms; }
-  .sugestoes > .sugestao:nth-child(4) { animation-delay: 330ms; }
-  .sugestoes > .sugestao:nth-child(n+5) { animation-delay: 380ms; }
   .anexos > .anexo { animation: assistente-pop .4s cubic-bezier(.34, 1.56, .64, 1) both; }
   @media (prefers-reduced-motion: reduce) {
-    .mensagens > *, .boas-vindas > *, .sugestoes > .sugestao, .anexos > .anexo { animation: none; }
+    .mensagens > *, .anexos > .anexo { animation: none; }
   }
 
   /* Na janela de login de Minhas análises, o popup já é o cartão */

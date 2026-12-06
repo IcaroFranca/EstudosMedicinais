@@ -1,10 +1,11 @@
-// Animações do site inteiro, no mesmo espírito das calculadoras: em vez de aparecer de uma vez,
-// o conteúdo entra em cascata, com um pequeno "quique".
-// - troca de aba (e a entrada depois do login): as partes da aba aberta entram uma a uma;
+// Animações do site inteiro, no mesmo espírito das calculadoras. Só anima quando algo acontece
+// na tela; abrir uma aba ou entrar no site não anima nada.
 // - o que estava escondido (classe .oculto ou atributo hidden) e aparece: cartões deslizam,
 //   blocos menores se abrem crescendo;
 // - quem chama pode animar o que quiser com entrarEmCascata (resultados, itens novos de lista).
-// Usa Web Animations, sem classes extras. Com "reduzir movimento" ligado no sistema, nada anima.
+// Usa Web Animations, que não se repetem ao voltar para uma aba. As animações de CSS (calculadoras,
+// Assistente) se repetiriam ao reaparecer; por isso, ao terminar, ficam desligadas no elemento.
+// Com "reduzir movimento" ligado no sistema, nada anima.
 
 export const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -55,39 +56,26 @@ export function sairAnimando(el) {
   return Promise.race([anim.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, 400))]);
 }
 
-// O que entra em cascata em cada aba (em ordem de documento)
-function partesDaVista(vista) {
-  if (vista === 'analise') return '.coluna-principal > .cabecalho-pagina, main > :not(#resultados):not(.oculto), #resultados:not(.oculto) > :not(.oculto)';
-  if (vista === 'minhas') return '#vista-minhas .cabecalho-pagina, #vista-minhas .conta-nuvem:not(.oculto), #vista-minhas .item-analise, #vista-minhas .lista-analises > .vazio';
-  if (vista === 'assistente') return '#vista-assistente .assistente-barra, #vista-assistente .conversa, #vista-assistente .caixa-entrada';
-  const pagina = `.vista-calculadora[data-pagina="${CSS.escape(vista)}"]`;
-  return `${pagina} .cabecalho-pagina, ${pagina} .calc-conteudo > *`;
-}
-
-function animarVista(vista) {
-  entrarEmCascata(document.querySelectorAll(partesDaVista(vista)), { passo: 60 });
-}
-
 // Partes que mostram e escondem coisas por conta própria (listas de sugestões, menu, avisos)
 const IGNORAR = '.combo-lista, [role="listbox"], .contador, .fundo-menu, .aviso-rapido, .vista-calculadora, #portao, .calc-erro';
 
 const tinhaOculto = (antigo) => (antigo ?? '').split(/\s+/).includes('oculto');
 
+// Animações de CSS de entrada: ao terminarem, ficam desligadas no elemento, para não recomeçarem
+// quando a aba é escondida e mostrada de novo (o navegador reinicia animações de CSS nesse caso)
+const ENTRADAS_CSS = new Set(['calc-entra', 'calc-pop', 'calc-mudou', 'chip-pop', 'assistente-entra', 'assistente-entra-direita', 'assistente-pop']);
+
 export function iniciarAnimacoes() {
-  // Troca de aba
-  window.addEventListener('epifacil:vista', (e) => animarVista(e.detail));
+  document.addEventListener('animationend', (e) => {
+    if (e.animationName === 'calc-pulso') e.target.classList.add('animou-antes'); // o pulso é do ::before
+    else if (ENTRADAS_CSS.has(e.animationName) && !e.pseudoElement) e.target.style.animation = 'none';
+  }, true);
 
-  // Entrada depois do login: o portão some e a aba aberta entra
-  const raiz = document.documentElement;
-  new MutationObserver(() => {
-    if (!raiz.hasAttribute('data-portao')) animarVista(raiz.dataset.vista || 'analise');
-  }).observe(raiz, { attributes: true, attributeFilter: ['data-portao'] });
-
-  // Coisas que estavam escondidas e aparecem
+  // Coisas que estavam escondidas e aparecem (enquanto a página ainda carrega e na tela de login, não)
   const layout = document.querySelector('.layout');
   if (!layout) return;
   new MutationObserver((registros) => {
-    if (reduzir.matches) return;
+    if (reduzir.matches || document.documentElement.hasAttribute('data-portao') || document.readyState !== 'complete') return;
     const apareceram = new Set();
     for (const r of registros) {
       const el = r.target;

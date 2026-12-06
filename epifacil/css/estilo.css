@@ -936,6 +936,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-conclusao.calc-entra { animation-name: calc-pop; animation-duration: .6s; transform-origin: left center; }
 .calc-passos > li.passo-alerta.calc-entra::before { animation: calc-pulso .9s ease-out both; animation-delay: calc(var(--atraso, 0ms) + 300ms); }
 .calc-mudou { animation: calc-mudou .7s ease-out; border-radius: var(--raio); }
+.calc-passos > li.animou-antes::before { animation: none !important; }
 .calc-contexto .chip-escolhido.novo { animation: chip-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; }
 .calc-contexto .chip-escolhido.saindo { animation: chip-sai .2s ease-in both; pointer-events: none; }
 
