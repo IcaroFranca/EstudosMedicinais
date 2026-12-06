@@ -52,8 +52,43 @@ function seletor(rotulo, opcoes, aoEscolher) {
 export function criarCartao3D(config) {
   const palco = el('div', { class: 'mol-palco', role: 'img' });
   const aviso = el('p', { class: 'mol-aviso' }, 'Carregando o modelo 3D…');
+  const botaoTelaCheia = el('button', { type: 'button', class: 'mol-tela-cheia', onclick: () => alternarTelaCheia() });
   const moldura = el('div', { class: 'mol-moldura' }, palco, aviso,
-    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · role ou pince para aproximar'));
+    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · role ou pince para aproximar'),
+    botaoTelaCheia);
+
+  // Tela cheia: a API do navegador; onde ela não existe ou é recusada (iPhone, páginas embutidas),
+  // a moldura cobre a janela
+  const nativa = !!(moldura.requestFullscreen && document.fullscreenEnabled);
+  const cobrindo = () => moldura.classList.contains('cobrindo');
+  const emTelaCheia = () => document.fullscreenElement === moldura || cobrindo();
+  function cobrir(sim) {
+    moldura.classList.toggle('cobrindo', sim);
+    document.documentElement.classList.toggle('mol-sem-rolagem', sim);
+    desenharBotaoTelaCheia();
+  }
+  function desenharBotaoTelaCheia() {
+    const cheia = emTelaCheia();
+    botaoTelaCheia.setAttribute('aria-label', cheia ? 'Sair da tela cheia' : 'Ver em tela cheia');
+    botaoTelaCheia.title = cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia';
+    botaoTelaCheia.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cheia
+      ? '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>'
+      : '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>'}</svg>`;
+  }
+  function alternarTelaCheia() {
+    if (cobrindo()) return cobrir(false);
+    if (document.fullscreenElement === moldura) return void document.exitFullscreen();
+    if (!nativa) return cobrir(true);
+    // Alguns navegadores embutidos deixam o pedido sem resposta: depois de um tempo, cobre a janela
+    const espera = setTimeout(() => { if (!document.fullscreenElement) cobrir(true); }, 800);
+    moldura.requestFullscreen().catch(() => { clearTimeout(espera); cobrir(true); });
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement === moldura && cobrindo()) cobrir(false);
+    desenharBotaoTelaCheia();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cobrindo()) cobrir(false); });
+  desenharBotaoTelaCheia();
   const controles = el('div', { class: 'mol-controles' });
   const legenda = el('ul', { class: 'mol-legenda' });
   const textoEstado = el('div', { class: 'mol-estado', 'aria-live': 'polite' });

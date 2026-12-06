@@ -944,7 +944,20 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-palco { position: absolute; inset: 0; touch-action: none; }
 .mol-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--texto-suave); font-size: .9rem; }
 .mol-aviso[hidden] { display: none; }
-.mol-dica { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--cartao) 80%, transparent); font-family: var(--fonte-mono); font-size: 10.5px; color: var(--texto-suave); pointer-events: none; }
+.mol-dica { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 64px); margin: 0; padding: 2px 8px; border-radius: var(--raio); background: color-mix(in srgb, var(--cartao) 80%, transparent); font-family: var(--fonte-mono); font-size: 10.5px; color: var(--texto-suave); pointer-events: none; }
+.mol-tela-cheia {
+  position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 1px solid var(--borda); border-radius: var(--raio); cursor: pointer;
+  background: color-mix(in srgb, var(--cartao) 85%, transparent); color: var(--texto);
+}
+.mol-tela-cheia:hover { border-color: var(--borda-forte); background: var(--cartao); }
+.mol-tela-cheia:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.mol-tela-cheia svg { width: 18px; height: 18px; }
+.mol-moldura:fullscreen { aspect-ratio: auto; border: none; border-radius: 0; }
+.mol-moldura.cobrindo { position: fixed; inset: 0; z-index: 1000; aspect-ratio: auto; border: none; border-radius: 0; }
+.mol-sem-rolagem { overflow: hidden; }
+.mol-moldura:fullscreen .mol-tela-cheia, .mol-moldura.cobrindo .mol-tela-cheia { right: 16px; bottom: 16px; }
+.mol-moldura:fullscreen .mol-dica, .mol-moldura.cobrindo .mol-dica { left: 16px; bottom: 20px; }
 .mol-lado { display: flex; flex-direction: column; gap: 14px; }
 .mol-controles { display: flex; flex-direction: column; gap: 12px; }
 .mol-controles:empty { display: none; }
