@@ -326,19 +326,19 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; 
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border: 1px dashed var(--borda-forte); border-radius: var(--raio-grande); padding: 30px 16px;
   cursor: pointer; text-align: center; background: var(--superficie); margin-bottom: 12px;
-  transition: border-color .15s, background .15s;
+  transition: border-color .2s ease, background-color .2s ease;
 }
 .area-arquivo:hover { border-color: var(--foco); background: var(--primaria-clara); }
 .area-arquivo:focus-within { border-color: var(--foco); box-shadow: 0 0 0 3px var(--anel); }
 .area-arquivo input { display: none; }
 .area-arquivo strong { font-weight: 600; font-size: .95rem; }
 .area-arquivo span { color: var(--texto-suave); font-size: .85rem; }
-.area-arquivo .icone-arquivo, .area-arquivo .trocar-arquivo, .area-arquivo .soltar-aqui { display: none; }
+.area-arquivo .icone-arquivo, .area-arquivo .trocar-arquivo { display: none; }
 /* Ícone de envio: deixa claro que dá para arrastar o arquivo para cá */
 .area-arquivo .icone-envio {
   display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 8px;
   border-radius: 50%; background: var(--primaria-clara); color: var(--destaque);
-  border: 1px solid var(--borda-forte); transition: transform .15s;
+  border: 1px solid var(--borda-forte); transition: transform .15s, opacity .18s ease;
 }
 .area-arquivo .icone-envio svg { width: 26px; height: 26px; stroke-width: 2; }
 .area-arquivo:hover .icone-envio { transform: translateY(-2px); }
@@ -370,15 +370,22 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; 
 /* Arrastando um arquivo por cima: o aviso de soltar cobre a área sem mudar o tamanho dela
    (se o tamanho mudasse, o ponteiro sairia e entraria de novo, e a área ficaria piscando).
    Vem depois dos outros estados para valer também com um arquivo já carregado. */
-.area-arquivo.arrastando { border-style: dashed; border-color: var(--destaque); background: var(--primaria-clara); }
-.area-arquivo.arrastando > * { visibility: hidden; }
-.area-arquivo.arrastando > .soltar-aqui {
-  visibility: visible; display: flex; position: absolute; inset: 0;
+.area-arquivo > * { transition: opacity .18s ease; }
+.area-arquivo.arrastando { border-style: dashed; border-color: var(--destaque); background-color: var(--primaria-clara); }
+.area-arquivo.arrastando > * { opacity: 0; }
+/* O aviso fica sempre montado por cima, invisível, e só aparece com um fade */
+.area-arquivo > .soltar-aqui {
+  display: flex; position: absolute; inset: 0;
   flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  color: var(--destaque); pointer-events: none;
+  color: var(--destaque); pointer-events: none; opacity: 0;
 }
-.area-arquivo .soltar-aqui svg { width: 30px; height: 30px; }
+.area-arquivo > .soltar-aqui svg { width: 30px; height: 30px; transform: translateY(6px); transition: transform .22s ease; }
+.area-arquivo.arrastando > .soltar-aqui { opacity: 1; }
+.area-arquivo.arrastando > .soltar-aqui svg { transform: none; }
 .area-arquivo .soltar-aqui strong { color: var(--destaque); }
+@media (prefers-reduced-motion: reduce) {
+  .area-arquivo, .area-arquivo > *, .area-arquivo > .soltar-aqui svg { transition: none; }
+}
 @keyframes girar { to { transform: rotate(360deg); } }
 
 /* Caixa de busca com sugestões */

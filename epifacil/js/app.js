@@ -123,14 +123,26 @@ function marcarAreaArquivo(situacao, titulo = '', detalhe = '') {
 }
 
 const area = $('area-arquivo');
-area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('arrastando'); });
+// A saída do modo "arrastando" espera um instante: se o ponteiro voltar logo (por exemplo,
+// ao raspar na borda), o aviso nem chega a sumir, e a área não pisca.
+let saidaDoArrasto = null;
+function entrarArrasto() {
+  clearTimeout(saidaDoArrasto);
+  area.classList.add('arrastando');
+}
+function sairArrasto(imediato = false) {
+  clearTimeout(saidaDoArrasto);
+  if (imediato) area.classList.remove('arrastando');
+  else saidaDoArrasto = setTimeout(() => area.classList.remove('arrastando'), 80);
+}
+area.addEventListener('dragover', (e) => { e.preventDefault(); entrarArrasto(); });
 // Só sai do modo "arrastando" quando o ponteiro deixa a área de fato. O Chrome nem sempre diz
 // para onde o ponteiro foi (relatedTarget vazio), então confere pela posição.
 area.addEventListener('dragleave', (e) => {
   if (e.relatedTarget && area.contains(e.relatedTarget)) return;
   const r = area.getBoundingClientRect();
   const dentro = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
-  if (!dentro) area.classList.remove('arrastando');
+  if (!dentro) sairArrasto();
 });
 // Arquivo solto fora da área: sem isto o navegador abriria o arquivo no lugar do site,
 // e o trabalho em andamento se perderia. Fora da área o cursor mostra que não dá para soltar.
@@ -142,14 +154,14 @@ window.addEventListener('dragover', (e) => {
   e.dataTransfer.dropEffect = 'none';
 });
 window.addEventListener('drop', (e) => {
-  area.classList.remove('arrastando');
+  sairArrasto(true);
   if (arrastandoArquivo(e) && !e.defaultPrevented) e.preventDefault();
 });
 // Arrasto cancelado (Esc)
-window.addEventListener('dragend', () => area.classList.remove('arrastando'));
+window.addEventListener('dragend', () => sairArrasto(true));
 area.addEventListener('drop', (e) => {
   e.preventDefault();
-  area.classList.remove('arrastando');
+  sairArrasto(true);
   const arquivo = e.dataTransfer.files[0];
   if (arquivo) abrirArquivo(arquivo);
 });
