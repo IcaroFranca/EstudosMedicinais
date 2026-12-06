@@ -941,7 +941,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   position: relative; aspect-ratio: 4 / 3; border: 1px solid var(--borda); border-radius: var(--raio-grande); overflow: hidden;
   background: var(--superficie);
 }
-.mol-palco { position: absolute; inset: 0; touch-action: none; }
+.mol-palco { position: absolute; inset: 0; touch-action: none; transition: opacity .18s ease-out; }
+.mol-palco.trocando { opacity: 0; transition-duration: .14s; transition-timing-function: ease-in; }
 .mol-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--texto-suave); font-size: .9rem; }
 .mol-aviso[hidden] { display: none; }
 .mol-dica { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 64px); margin: 0; padding: 2px 8px; border-radius: var(--raio); background: color-mix(in srgb, var(--cartao) 80%, transparent); font-family: var(--fonte-mono); font-size: 10.5px; color: var(--texto-suave); pointer-events: none; }

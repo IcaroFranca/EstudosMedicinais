@@ -157,60 +157,94 @@ export function criarCartao3D(config) {
     }, { passive: false, capture: true });
   }
 
-  async function mostrar(molecula, estado, manterCamera) {
+  const devagar = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Troca o modelo e os painéis no mesmo instante, só depois que o arquivo chegou. Com outra
+  // molécula (nova = true), a imagem some e volta rapidamente em vez de pular de câmera.
+  async function mostrar(molecula, estado, { nova = false, antes = null } = {}) {
     const meu = ++pedido;
-    aviso.hidden = false;
-    aviso.textContent = 'Carregando o modelo 3D…';
+    // O aviso só aparece se demorar: numa troca rápida ele piscaria por cima do modelo
+    const avisoAtrasado = setTimeout(() => {
+      if (meu !== pedido) return;
+      aviso.textContent = 'Carregando o modelo 3D…';
+      aviso.hidden = false;
+    }, 250);
     try {
       lib ??= await carregarBiblioteca();
       const texto = await lerArquivo(estado.arquivo);
       if (meu !== pedido) return;
-      if (!viewer) criarViewer();
-      const camera = manterCamera ? viewer.getView() : null;
-      viewer.removeAllModels();
-      viewer.removeAllShapes();
+      const primeira = !viewer;
+      if (primeira) criarViewer();
+      if (nova && !primeira && !devagar()) {
+        palco.classList.add('trocando');
+        await esperar(140);
+        if (meu !== pedido) return;
+      }
+      const camera = nova ? null : viewer.getView();
+      // Rótulos primeiro: removeAllLabels já redesenha, e sem o modelo sairia um quadro vazio
       viewer.removeAllLabels();
+      viewer.removeAllShapes();
+      viewer.removeAllModels();
       viewer.addModel(texto, 'pdb');
       const extra = molecula.desenhar(viewer, estado, lib);
       if (camera) viewer.setView(camera);
       else viewer.zoomTo();
       viewer.render();
+      antes?.();
       atual = { molecula, estado };
       palco.setAttribute('aria-label', `${molecula.nome}, ${estado.rotulo ?? ''}. Modelo 3D que pode ser girado com o mouse ou o dedo.`);
       textoEstado.replaceChildren(
         ...(molecula.estados.length > 1 ? [el('p', { class: 'mol-estado-titulo' }, estado.rotulo)] : []),
         ...[estado.texto, extra].filter(Boolean).map((t) => el('p', {}, t)));
       aviso.hidden = true;
+      palco.classList.remove('trocando');
+      if (primeira) baixarAsOutras();
     } catch (e) {
       if (meu !== pedido) return;
       console.error(e);
+      palco.classList.remove('trocando');
+      aviso.hidden = false;
       aviso.textContent = semWebGL()
         ? 'Este navegador não consegue mostrar modelos 3D (WebGL desligado).'
         : 'Não foi possível carregar o modelo 3D. Verifique a conexão e tente de novo.';
+    } finally {
+      clearTimeout(avisoAtrasado);
     }
   }
 
+  // Depois do primeiro modelo, baixa os outros arquivos com calma, para a troca ser imediata
+  function baixarAsOutras() {
+    const todos = config.moleculas.flatMap((m) => m.estados.map((e) => e.arquivo));
+    const baixar = () => todos.forEach((a) => lerArquivo(a).catch(() => {}));
+    if ('requestIdleCallback' in window) requestIdleCallback(baixar);
+    else setTimeout(baixar, 1500);
+  }
+
   function abrir(molecula) {
-    controles.replaceChildren(...[
-      molecula.estados.length > 1
-        ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Estado'),
-          seletor('Estado', molecula.estados, (e) => mostrar(molecula, e, true)))
-        : null,
-      molecula.vistas?.length
-        ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Vista'),
-          seletor('Vista', molecula.vistas, (v) => focar(v)))
-        : null,
-    ].filter(Boolean));
-    legenda.replaceChildren(...molecula.legenda.map((l) => el('li', {},
-      el('span', { class: 'mol-cor', style: `background:${l.cor}` }), l.texto)));
-    explicacao.replaceChildren(...molecula.texto.map((t) => el('p', {}, t)));
-    credito.textContent = molecula.credito;
-    mostrar(molecula, molecula.estados[0], false);
+    // Os painéis só mudam junto com o modelo (em mostrar), para não ficarem um tempo desencontrados
+    const paineis = () => {
+      controles.replaceChildren(...[
+        molecula.estados.length > 1
+          ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Estado'),
+            seletor('Estado', molecula.estados, (e) => mostrar(molecula, e)))
+          : null,
+        molecula.vistas?.length
+          ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Vista'),
+            seletor('Vista', molecula.vistas, (v) => focar(v)))
+          : null,
+      ].filter(Boolean));
+      legenda.replaceChildren(...molecula.legenda.map((l) => el('li', {},
+        el('span', { class: 'mol-cor', style: `background:${l.cor}` }), l.texto)));
+      explicacao.replaceChildren(...molecula.texto.map((t) => el('p', {}, t)));
+      credito.textContent = molecula.credito;
+    };
+    mostrar(molecula, molecula.estados[0], { nova: true, antes: paineis });
   }
 
   function focar(vista) {
     if (!viewer || !atual) return;
-    const lento = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700;
+    const lento = devagar() ? 0 : 700;
     viewer.zoomTo(vista.foco ?? {}, lento);
   }
 
