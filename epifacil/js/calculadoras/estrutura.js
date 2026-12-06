@@ -11,8 +11,8 @@
 //     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
 //       semValores?(contexto) → resultado (mesmo formato de calcular), mostrado quando o contexto vem sem os valores }
 //     O que não está na lista entra como texto livre: { nome, livre: true }.
-//   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, acoes?, tom? }], avisos?: [] }
-//     (acoes: [{ rotulo, valores }] viram botões que põem esses valores nos campos)
+//   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [],
+//                                  secoes?: [{ titulo, subtitulo?, passos }] }  (secoes: blocos de passos depois dos passos)
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
 //   referencias: ['texto da referência', …]
@@ -202,16 +202,21 @@ export function criarPaginaCalculadora(def) {
       el('p', { class: 'calc-conclusao' }, r.conclusao),
       r.detalhe ? el('p', { class: 'calc-detalhe' }, r.detalhe) : null,
       r.avisos?.length ? el('ul', { class: 'calc-avisos' }, r.avisos.map((a) => el('li', {}, a))) : null,
-      el('ol', { class: 'calc-passos' }, r.passos.map((p) => el('li', { class: p.tom === 'alerta' ? 'passo-alerta' : null },
-        el('strong', {}, p.titulo),
-        p.formula ? el('code', {}, p.formula) : null,
-        p.conta ? el('span', { class: 'calc-conta' }, p.conta) : null,
-        p.texto ? el('p', {}, p.texto) : null,
-        p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null,
-        p.acoes?.length ? el('div', { class: 'calc-passo-acoes' }, p.acoes.map((a) => el('button', {
-          type: 'button', class: 'botao pequeno', onclick: () => preencher(a.valores),
-        }, a.rotulo))) : null))),
+      r.passos?.length ? listaDePassos(r.passos) : null,
+      ...(r.secoes ?? []).map((sec) => el('div', { class: 'calc-secao' },
+        el('h3', {}, sec.titulo),
+        sec.subtitulo ? el('p', { class: 'calc-conta' }, sec.subtitulo) : null,
+        listaDePassos(sec.passos))),
     ].filter(Boolean));
+  }
+
+  function listaDePassos(passos) {
+    return el('ol', { class: 'calc-passos' }, passos.map((p) => el('li', { class: p.tom === 'alerta' ? 'passo-alerta' : null },
+      el('strong', {}, p.titulo),
+      p.formula ? el('code', {}, p.formula) : null,
+      p.conta ? el('span', { class: 'calc-conta' }, p.conta) : null,
+      p.texto ? el('p', {}, p.texto) : null,
+      p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null)));
   }
 
   for (const c of campos) entradas[c.id].addEventListener('input', atualizar);

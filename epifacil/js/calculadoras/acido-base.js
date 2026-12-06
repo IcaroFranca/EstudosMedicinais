@@ -20,7 +20,8 @@ const intervalo = (centro, folga) => `${n(centro - folga)} a ${n(centro + folga)
 
 /**
  * Interpreta a gasometria. Entradas em mmHg (pCO₂), mEq/L (HCO₃⁻, Na⁺, Cl⁻) e g/dL (albumina);
- * na, cl e albumina podem ser null. contexto: causas do catálogo ou { nome, livre: true }.
+ * na, cl e albumina podem ser null. contexto: causas do catálogo ou { nome, livre: true };
+ * null pula a comparação com o contexto.
  */
 export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, albumina = null }, contexto = []) {
   const passos = [];
@@ -215,7 +216,7 @@ export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, al
   else conclusao = maiuscula(juntar(lista));
   const detalhe = lista.length > 1 ? 'Distúrbio misto: mais de um processo ao mesmo tempo.' : null;
 
-  if (coerente) passos.push(...passosDoContexto(lista, contexto));
+  if (coerente && contexto) passos.push(...passosDoContexto(lista, contexto)); // contexto null: sem esse passo
 
   return { conclusao, detalhe, passos, avisos, disturbios: lista };
 }
@@ -314,20 +315,26 @@ function esperadoDoContexto(contexto) {
   const passos = doCatalogo.map((c) => ({
     titulo: c.nome,
     texto: `${c.porque}`,
-    itens: c.esperado.map((k) => `${maiuscula(NOMES_DISTURBIO[k])}: ${PADRAO[k]} Típico: ${textoTipico(TIPICOS[k])}.`),
-    acoes: c.esperado.map((k) => ({
-      rotulo: c.esperado.length > 1 ? `Passo a passo: ${NOMES_DISTURBIO[k]}` : 'Ver o passo a passo com esses valores',
-      valores: TIPICOS[k],
-    })),
+    itens: c.esperado.map((k) => `${maiuscula(NOMES_DISTURBIO[k])}: ${PADRAO[k]}`),
   }));
   const livres = contexto.filter((c) => c.livre);
   if (livres.length) passos.push({ titulo: 'Texto livre', texto: `${juntarE(livres.map((l) => `“${l.nome}”`))}: não está na lista de causas, então não dá para dizer o esperado.` });
   const chaves = [...new Set(doCatalogo.flatMap((c) => c.esperado))];
   const conclusao = chaves.length ? `Pode causar ${juntarE(chaves.map((k) => NOMES_DISTURBIO[k]))}` : 'Sem padrão conhecido para o que foi informado';
+  // Para cada distúrbio esperado, o passo a passo completo com uma gasometria típica
+  const secoes = chaves.map((k) => {
+    const r = interpretarGasometria({ na: null, cl: null, albumina: null, ...TIPICOS[k] }, null);
+    return {
+      titulo: `Passo a passo com valores típicos: ${NOMES_DISTURBIO[k]}`,
+      subtitulo: `${textoTipico(TIPICOS[k])} → ${r.conclusao.toLowerCase()}`,
+      passos: r.passos,
+    };
+  });
   return {
     conclusao,
-    detalhe: chaves.length ? 'É o que o contexto informado costuma causar. Preencha a gasometria para conferir.' : null,
+    detalhe: chaves.length ? 'É o que o contexto informado costuma causar. Abaixo, o passo a passo com valores típicos; preencha a gasometria do paciente para conferir.' : null,
     passos,
+    secoes,
   };
 }
 const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} + ${l.at(-1)}`);
