@@ -841,7 +841,10 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista="minhas"] main { display: none; }
 
 /* Minhas análises em página cheia */
-.minhas-conteudo { width: 100%; max-width: 960px; margin: 0 auto 0 0; padding: 20px 32px 32px; }
+.minhas-conteudo { width: 100%; max-width: 960px; margin: 0 auto; padding: 20px 32px 32px; }
+/* Cabeçalho, lista e rodapé na mesma coluna, centralizada */
+.vista-minhas .cabecalho-pagina,
+:root[data-vista="minhas"] .rodape { max-width: 960px; }
 .vista-minhas .conta-nuvem { margin: 0 0 12px; padding: 10px 14px; font-size: 13px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--cartao); }
 .vista-minhas .conta-nuvem svg { width: 16px; height: 16px; }
 .vista-minhas .lista-analises { gap: 0; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio-grande); box-shadow: var(--sombra); overflow: hidden; }
@@ -873,7 +876,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista-tipo="calculadora"] #status-r { display: none; }
 
 .calc-disciplina { margin: 0 0 6px !important; font-family: var(--fonte-mono); font-size: 10.5px !important; letter-spacing: .16em; text-transform: uppercase; color: var(--destaque) !important; }
-.calc-conteudo { width: 100%; max-width: 960px; margin: 0 auto 0 0; padding: 20px 32px 32px; }
+.calc-conteudo { width: 100%; max-width: 960px; margin: 0 auto; padding: 20px 32px 32px; }
+.vista-calculadora .cabecalho-pagina { max-width: 960px; }
 .calc-formulario h2, .calc-referencias h2 { margin-bottom: 14px; }
 .calc-formulario .grade-campos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .calc-grupo { margin-bottom: 4px; }
