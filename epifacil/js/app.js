@@ -1058,6 +1058,7 @@ async function analisar() {
     desenharCorrelacao(correlacao, paresCorrelacao, nomeNoTexto);
     await desenharMapa(mediasComparaveis, modoIndicador ? (semTempo ? rotuloY : `${rotuloY}, média do período`) : `Taxa média por ${T.textoMultiplicador(multiplicador, rotuloDenominador)}`, avisos);
     escreverTextos(ctx);
+    entrarEmCascata(document.querySelectorAll('#resultados > :not(.oculto)'));
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
@@ -1538,6 +1539,7 @@ async function analisarComparacao() {
     $('texto-metodos').textContent = T.textoMetodosComparacao(ctx, c);
     $('texto-resultados').textContent = T.textoResultadosComparacao(ctx, c);
     $('texto-referencias').innerHTML = '<ol><li>R Core Team. R: A language and environment for statistical computing. Vienna: R Foundation for Statistical Computing.</li></ol>';
+    entrarEmCascata(document.querySelectorAll('#resultados > :not(.oculto)'));
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
