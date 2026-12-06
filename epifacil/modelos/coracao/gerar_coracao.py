@@ -558,6 +558,11 @@ def posicionar(ob):
     # Inclinação no tórax: ápice para a esquerda, para baixo e para a frente; e cm → m
     ob.rotation_euler = Euler((math.radians(-20), math.radians(-48), math.radians(-12)), 'XYZ')
     ob.scale = (0.01, 0.01, 0.01)
+    # De onde a câmera olha no começo, já no sistema do glTF (y para cima): de frente para o corte,
+    # ou, por fora, de frente para o tórax. Vai para o userData do three.js (export_extras)
+    rot = ob.rotation_euler.to_matrix()
+    frente = rot @ (Vector([-float(x) for x in NORMAL_CORTE]) if COM_CORTE else Vector((0, -1, 0.25)))
+    ob['frente'] = [round(frente.x, 4), round(frente.z, 4), round(-frente.y, 4)]
 
 
 def acabar(ob):

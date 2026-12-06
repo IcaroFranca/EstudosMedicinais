@@ -6,6 +6,7 @@
 
 import { fmt } from './estrutura.js';
 import { criarAlcaPV, trabalhoDaAlca, temposDoCiclo, PDF_PADRAO } from './alca-pv.js';
+import { criarCartaoCoracao } from './coracao3d.js';
 
 export const DC_NORMAL = [4, 8];          // L/min, adulto em repouso
 export const RVS_NORMAL = [800, 1200];    // dyn·s·cm⁻⁵
@@ -281,6 +282,49 @@ export function calcularCardiovascular({ fc = null, vs = null, vdf = null, vsf =
   };
 }
 
+// FE que o shape key "sistole" do modelo 3D representa (peso 1): cavidade a ~40% do volume
+const FE_DO_MODELO = 60;
+const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
+
+/**
+ * Como o coração 3D (coracao3d.js) acompanha os valores: frequência, quanto o ventrículo encolhe
+ * (pela FE), dilatação (pelo VDF) e hipertrofia (pela hipertensão em repouso). null sem nada a mostrar.
+ * Devolve também o que a caixa do cartão escreve.
+ */
+export function reagirCoracao(valores) {
+  const r = calcularCardiovascular(valores);
+  const { fc = null, pas = null, pad = null } = valores;
+  const fe = r?.fe ?? null;
+  const vdf = r?.vdf ?? null;
+  const vsf = r?.vsf ?? null;
+  if (fc == null && fe == null && vdf == null && (pas == null || pad == null)) return null;
+  const emRepouso = fc == null || fc <= 100;
+  const hipertensao = pas != null && pad != null && pad < pas && emRepouso && classificarPressao(pas, pad).startsWith('hipertensão');
+  const dilatado = vdf != null ? limitar((vdf - 150) / 90, 0, 1) : 0;
+  const hipertrofia = hipertensao ? limitar((Math.max(pas - 130, (pad - 80) * 2)) / 40, 0.4, 1) : 0;
+  const frases = [];
+  if (fc != null) {
+    const t = temposDoCiclo(fc);
+    frases.push(`Bate ${n(fc)} vezes por minuto: cada ciclo dura ${fmt(t.ciclo, 2)} s, e o enchimento ${fmt(t.enchimento, 2)} s${fc > 110 ? ' (com a frequência alta, quem encurta é a diástole)' : ''}.`);
+  }
+  if (fe != null) {
+    frases.push(fe <= FE_REDUZIDA
+      ? `O ventrículo esquerdo quase não encolhe: esvazia só ${inteiro(fe)}% do que tem a cada batimento.`
+      : `O ventrículo esquerdo esvazia ${inteiro(fe)}% do que tem a cada batimento${fe > FE_ALTA ? ', mais que o normal (hiperdinâmico)' : ''}.`);
+  }
+  if (dilatado > 0) frases.push(`Ventrículo dilatado (VDF de ${n(vdf)} mL): maior, mais redondo e com a parede fina, como na insuficiência cardíaca.`);
+  if (hipertrofia > 0) frases.push('Parede do ventrículo esquerdo mais grossa e cavidade menor: é a hipertrofia concêntrica que a pressão alta causa com os anos.');
+  return {
+    fc: fc ?? 72,
+    amplitude: fe != null ? limitar(fe / FE_DO_MODELO, 0.15, 1.35) : 1,
+    dilatado, hipertrofia,
+    titulo: 'Neste coração',
+    destaque: fe != null ? { rotulo: 'Fração de ejeção', valor: `${inteiro(fe)}%` } : fc != null ? { rotulo: 'Frequência', valor: `${n(fc)} bpm` } : null,
+    conta: vdf != null && vsf != null ? `${n(vdf)} → ${n(vsf)} mL` : null,
+    frases,
+  };
+}
+
 // A alça normal, para comparar: VDF 120, VSF 50 (VS 70, FE 58%) e 120/80
 export const ALCA_NORMAL = { vdf: 120, vsf: 50, pas: 120, pad: 80 };
 
@@ -354,6 +398,14 @@ export const cardiovascular = {
   vazio: 'Preencha a frequência e o volume sistólico para o débito, os volumes do ventrículo para a fração de ejeção, ou as pressões para a PAM. Ou escolha um exemplo.',
   calcular: (valores) => calcularCardiovascular(valores),
   visual: { criar: criarAlcaPV, spec: specAlca },
+  cartao3d: {
+    criar: () => criarCartaoCoracao({
+      titulo: 'Em 3D: o coração',
+      descricao: 'Um coração batendo no ritmo dos valores: a frequência, quanto o ventrículo esvazia (a fração de ejeção) e o tamanho e a parede dele.',
+      reagir: reagirCoracao,
+      arquivos: { dentro: '/modelos/coracao/corte.glb', fora: '/modelos/coracao/fora.glb' },
+    }),
+  },
   saibaMais: {
     titulo: 'Saiba mais: o que as contas não contam',
     secoes: [

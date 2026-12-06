@@ -162,3 +162,28 @@ test('alça pressão-volume: forma, trabalho e tempos do ciclo', async () => {
   assert.match(sh.legenda, /passa correndo/);
   assert.ok(trabalhoDaAlca(sh.alca) < normal / 2);
 });
+
+test('coração 3D: frequência, amplitude pela FE, dilatação e hipertrofia', async () => {
+  const { reagirCoracao } = await import('./cardiovascular.js');
+  assert.equal(reagirCoracao({}), null);
+  const normal = reagirCoracao(completo(exemplo('Normal')));
+  assert.equal(normal.fc, 75);
+  perto(normal.amplitude, 61.5 / 60, 0.01);
+  assert.equal(normal.dilatado, 0);
+  assert.equal(normal.hipertrofia, 0);
+  assert.equal(normal.destaque.valor, '62%');
+  assert.equal(normal.conta, '130 → 50 mL');
+  const ic = reagirCoracao(completo(exemplo('Insuficiência cardíaca')));
+  perto(ic.dilatado, (220 - 150) / 90, 1e-9);
+  assert.match(ic.frases.join(' '), /dilatado/);
+  assert.match(ic.frases.join(' '), /quase não encolhe/);
+  const has = reagirCoracao(completo(exemplo('Hipertensão')));
+  assert.ok(has.hipertrofia >= 0.4);
+  assert.match(has.frases.join(' '), /hipertrofia concêntrica/);
+  // No exercício, a pressão alta é de esforço: sem hipertrofia
+  assert.equal(reagirCoracao(completo(exemplo('Exercício'))).hipertrofia, 0);
+  // Só a FC: bate, com a amplitude normal
+  const soFc = reagirCoracao(completo({ fc: 130 }));
+  assert.equal(soFc.amplitude, 1);
+  assert.match(soFc.frases[0], /diástole/);
+});

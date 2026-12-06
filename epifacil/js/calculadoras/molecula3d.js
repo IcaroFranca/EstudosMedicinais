@@ -45,7 +45,7 @@ const DESENHOS_CURSOR = {
 };
 const RESERVA_CURSOR = { girar: 'grab', girando: 'grabbing', mover: 'move' };
 const cacheCursor = new Map();
-function cursorDoSite(estado, escuro) {
+export function cursorDoSite(estado, escuro) {
   const chave = `${estado}:${escuro}`;
   if (!cacheCursor.has(chave)) {
     const cor = escuro ? '#e8eef6' : '#16305b';

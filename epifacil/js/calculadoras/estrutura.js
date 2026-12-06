@@ -29,6 +29,8 @@
 //      para outra calculadora, com levarParaCalculadora)
 //   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js);
 //     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
+//   cartao3d? (opcional): outro cartão 3D no mesmo lugar, { criar() → elemento com .reagir(valores, contexto) }
+//     (o coração da fisiologia cardiovascular, coracao3d.js, com three.js)
 //   grafico?(valores) (opcional): spec de um gráfico de linhas redesenhado a cada mudança, depois do
 //     resultado (ver grafico-linhas.js); null esconde o gráfico
 //   visual? (opcional): { criar() → { elemento, desenhar(spec | null) }, spec(valores, resultado) → spec | null }
@@ -399,7 +401,7 @@ export function criarPaginaCalculadora(def) {
     el('ol', {}, def.referencias.map((r) => el('li', {}, r))),
     el('p', { class: 'aviso-leve' }, 'Ferramenta de estudo. Não substitui a avaliação clínica nem os valores de referência do laboratório.'));
 
-  const cartao3d = def.moleculas3d ? criarCartao3D(def.moleculas3d) : null;
+  const cartao3d = def.moleculas3d ? criarCartao3D(def.moleculas3d) : def.cartao3d ? def.cartao3d.criar() : null;
   const grafico = def.grafico ? criarGraficoLinhas() : null;
   const visual = def.visual ? def.visual.criar() : null;
   // Começa recolhido (retratil.js põe a seta para abrir)
