@@ -60,6 +60,28 @@ function cursorDoSite(estado, escuro) {
 }
 
 let biblioteca = null;
+// Quadros intermediários entre dois estados da mesma proteína (ex.: hemoglobina T → R), para a
+// troca ser uma mudança de forma e não um corte. Usa só os átomos presentes nos dois arquivos
+// (mesma cadeia, resíduo e nome), na ordem do estado novo; null se forem diferentes demais.
+// As posições seguem uma curva que desacelera no fim (o último quadro é o estado novo).
+const QUADROS_MORFOSE = 14;
+function quadrosEntre(textoDe, textoPara, n = QUADROS_MORFOSE) {
+  const atomos = (t) => t.split(/\r?\n/).filter((l) => l.startsWith('ATOM') || l.startsWith('HETATM'));
+  const chave = (l) => l.slice(12, 27);
+  const xyz = (l) => [30, 38, 46].map((i) => Number(l.slice(i, i + 8)));
+  const de = new Map(atomos(textoDe).map((l) => [chave(l), xyz(l)]));
+  const para = atomos(textoPara);
+  const pares = para.filter((l) => de.has(chave(l))).map((l) => ({ l, a: de.get(chave(l)), b: xyz(l) }));
+  if (pares.length < 0.9 * Math.max(de.size, para.length)) return null;
+  const quadros = [];
+  for (let i = 0; i < n; i++) {
+    const t = 1 - (1 - i / (n - 1)) ** 3;
+    quadros.push('MODEL', ...pares.map(({ l, a, b }) =>
+      l.slice(0, 30) + a.map((v, k) => (v + (b[k] - v) * t).toFixed(3).padStart(8)).join('') + l.slice(54)), 'ENDMDL');
+  }
+  return quadros.join('\n');
+}
+
 const carregarBiblioteca = () => (biblioteca ??= import('3dmol/build/3Dmol.es6-min.js'));
 
 // Nomes em português para o rótulo que aparece ao clicar
@@ -445,6 +467,26 @@ export function criarCartao3D(config) {
       }
       if (nova) pararInercia();
       const camera = nova ? null : viewer.getView();
+      // Outro estado da mesma molécula (hemoglobina T ⇄ R): a forma muda aos poucos antes de o
+      // modelo novo entrar no lugar
+      if (!nova && !primeira && !devagar() && atual?.molecula === molecula && atual.estado.arquivo !== estado.arquivo) {
+        const quadros = quadrosEntre(await lerArquivo(atual.estado.arquivo), texto);
+        if (meu !== pedido) return;
+        if (quadros) {
+          viewer.removeAllLabels();
+          viewer.removeAllShapes();
+          viewer.removeAllModels();
+          viewer.addModelsAsFrames(quadros, 'pdb');
+          molecula.desenhar(viewer, estado, lib);
+          viewer.setView(camera);
+          for (let i = 0; i < QUADROS_MORFOSE; i++) {
+            await viewer.setFrame(i);
+            viewer.render();
+            await esperar(45);
+            if (meu !== pedido) return;
+          }
+        }
+      }
       // Rótulos primeiro: removeAllLabels já redesenha, e sem o modelo sairia um quadro vazio
       viewer.removeAllLabels();
       viewer.removeAllShapes();
