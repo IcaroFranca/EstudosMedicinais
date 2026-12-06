@@ -688,9 +688,18 @@ export function graficoCirculacao(v) {
 }
 
 // ---- Tubo animado (tubo2d.js) ----
-// No modo relativo, a animação mostra o estreitamento num trecho só, como numa artéria média com
-// Reynolds de 200 antes dele: o jato passa de 400 (turbulência na saída) com o raio pela metade.
-const RE_ARTERIA_MEDIA = 200;
+// O tubo acompanha os resultados: a largura segue o raio (escala logarítmica, do capilar à aorta), a
+// velocidade das partículas segue a velocidade do sangue (também logarítmica) e a força dos redemoinhos
+// segue o quanto o Reynolds passa do limite.
+
+/** Velocidade do sangue (m/s) → ritmo da animação: 0,2 m/s = 1; cada 10 vezes dobra ou corta pela metade. */
+export const ritmoDaVelocidade = (v) => Math.max(0.12, Math.min(2.5, 2 ** Math.log10(v / 0.2)));
+/** Reynolds acima do limite → força dos redemoinhos: 0,35 no limite, 1 com cem vezes o limite (os jatos passam de 30 vezes). */
+export const forcaDoReynolds = (re, limite) => Math.max(0.35, Math.min(1, 0.35 + 0.65 * Math.log10(re / limite) / 2));
+/** Raio (mm) → largura do tubo: 1 µm = 0,3; 20 mm = 1,45. */
+export const calibreDoRaio = (mm) => 0.3 + 1.15 * Math.max(0, Math.min(1, (Math.log10(mm) + 3) / (Math.log10(20) + 3)));
+
+const ESCALA_LOG = ' (A largura do tubo e a velocidade das partículas estão em escala logarítmica, para caber do capilar à aorta.)';
 
 /** O que o tubo animado mostra em cada modo. null esconde o tubo (no modo Laplace). */
 export function tuboCirculacao(v, r) {
@@ -698,45 +707,52 @@ export function tuboCirculacao(v, r) {
     titulo: 'O fluxo no tubo',
     descricao: 'Visto de lado. As setas mostram o perfil de velocidade: rápido no centro, quase parado junto à parede.',
   };
-  const limitar = (x) => Math.max(0.15, Math.min(1.5, x));
   if (v.modo === 'laplace') return null;
   if (v.modo === 'relativo') {
-    const f = limitar(v.raioRel / 100);
-    if (f >= 0.999 && f <= 1.001) return { ...base, estreitamento: 1, turbulencia: 'nenhuma', legenda: 'Sem estreitamento: o sangue corre em camadas, com o perfil parabólico. É o fluxo laminar.' };
-    if (f > 1) return { ...base, estreitamento: f, turbulencia: 'nenhuma', legenda: `No trecho dilatado, com o raio a ${pct(f)}, a área é maior e o sangue passa ${n(f ** 2)} vezes mais devagar.` };
-    const turbulento = RE_ARTERIA_MEDIA / f >= RE_JATO;
+    // O vaso inteiro com o raio novo e a mesma pressão: a velocidade média é Q ÷ área, e cai junto com o fluxo
+    const f = v.raioRel / 100;
+    const velocidade = r.fluxo / f ** 2;
     return {
-      ...base, estreitamento: f, turbulencia: turbulento ? 'depois' : 'nenhuma',
-      legenda: `Aqui o estreitamento aparece num trecho só, como uma estenose. Com o raio a ${pct(f)}, a área cai a ${pct(f ** 2)} e o sangue passa ${n(1 / f ** 2)} vezes mais rápido nele (continuidade). ${turbulento ? 'Logo depois, o jato se desfaz em redemoinhos: é o sopro.' : 'O fluxo continua laminar.'} (Ilustrativo: uma artéria média, com Reynolds de 200 antes do estreitamento.)`,
+      ...base, estreitamento: 1, calibre: f, ritmo: velocidade, turbulencia: 'nenhuma',
+      legenda: `O vaso inteiro com o raio a ${pct(f)} e a mesma pressão: o fluxo fica a ${pct(r.fluxo)}, e o sangue anda ${velocidade > 1 ? `${n(velocidade)} vezes mais rápido` : velocidade < 1 ? `${n(1 / velocidade)} vezes mais devagar` : 'na mesma velocidade'}. Para ver o mesmo fluxo passando por um trecho estreito, use o modo Estenose.${f < 0.3 ? ' (Na animação, o tubo não fica mais fino que 30%.)' : ''}`,
     };
   }
   if (v.modo === 'estenose') {
-    const f = limitar(v.diametroEstreito / v.diametro);
+    const f = Math.max(0.15, Math.min(1, v.diametroEstreito / v.diametro));
     const reJato = reynoldsDe(r.velocidadeEstreita, v.diametroEstreito, VISC_NORMAL);
     const turbulento = reJato >= RE_JATO;
     return {
-      ...base, estreitamento: f, turbulencia: turbulento ? 'depois' : 'nenhuma',
-      legenda: `No trecho estreito, o sangue passa de ${n(v.velocidade)} para ${n(r.velocidadeEstreita)} m/s. ${turbulento ? `O jato, com Reynolds de ${n(reJato)}, se desfaz em redemoinhos logo depois: é o sopro.` : 'O jato ainda é lento demais para virar turbulento.'}${f < 1 / 3 ? ' (Na animação, a aceleração foi limitada a 9 vezes.)' : ''}`,
+      ...base, estreitamento: f, ritmo: ritmoDaVelocidade(v.velocidade), turbulencia: turbulento ? 'depois' : 'nenhuma',
+      forca: turbulento ? forcaDoReynolds(reJato, RE_JATO) : undefined,
+      legenda: `No trecho estreito, o sangue passa de ${n(v.velocidade)} para ${n(r.velocidadeEstreita)} m/s. ${turbulento ? `O jato, com Reynolds de ${n(reJato)} (${n(reJato / RE_JATO)} vezes o limite de ${RE_JATO}), se desfaz em redemoinhos logo depois: é o sopro.` : 'O jato ainda é lento demais para virar turbulento.'}${f < 1 / 3 ? ' (Na animação, a aceleração foi limitada a 9 vezes.)' : ''}`,
     };
   }
   if (v.modo === 'reynolds') {
     const turbulento = r.regime === 'turbulento';
-    if ((v.local ?? 'reto') === 'jato') {
+    const jato = (v.local ?? 'reto') === 'jato';
+    const limite = jato ? RE_JATO : RE_RETO;
+    const comum = {
+      calibre: calibreDoRaio(v.diametroRe / 2), ritmo: ritmoDaVelocidade(v.velocidadeRe),
+      forca: turbulento ? forcaDoReynolds(r.reynolds, limite) : undefined,
+    };
+    const vezesLimite = `${n(r.reynolds / limite)} vezes o limite de ${fmt(limite, 0)}`;
+    if (jato) {
       return {
-        ...base, estreitamento: 0.5, turbulencia: turbulento ? 'depois' : 'nenhuma',
-        legenda: turbulento ? `Reynolds de ${n(r.reynolds)} na saída do estreitamento: acima de ${RE_JATO}, o jato se desfaz em redemoinhos.` : `Reynolds de ${n(r.reynolds)}: abaixo de ${RE_JATO}, mesmo na saída do estreitamento o fluxo continua laminar.`,
+        ...base, ...comum, estreitamento: 0.5, turbulencia: turbulento ? 'depois' : 'nenhuma',
+        legenda: (turbulento ? `Reynolds de ${n(r.reynolds)} na saída do estreitamento (${vezesLimite}): o jato se desfaz em redemoinhos.` : `Reynolds de ${n(r.reynolds)}: abaixo de ${RE_JATO}, mesmo na saída do estreitamento o fluxo continua laminar.`) + ESCALA_LOG,
       };
     }
     return {
-      ...base, estreitamento: 1, turbulencia: turbulento ? 'toda' : 'nenhuma',
-      legenda: turbulento ? `Reynolds de ${n(r.reynolds)}: acima de ${fmt(RE_RETO, 0)}, o fluxo fica turbulento mesmo no trecho reto, e o perfil achata.` : `Reynolds de ${n(r.reynolds)}: abaixo de ${fmt(RE_RETO, 0)}, o fluxo é laminar, em camadas.`,
+      ...base, ...comum, estreitamento: 1, turbulencia: turbulento ? 'toda' : 'nenhuma',
+      legenda: (turbulento ? `Reynolds de ${n(r.reynolds)} (${vezesLimite}): o fluxo fica turbulento mesmo no trecho reto, e o perfil achata.` : `Reynolds de ${n(r.reynolds)}: abaixo de ${fmt(RE_RETO, 0)}, o fluxo é laminar, em camadas.`) + ESCALA_LOG,
     };
   }
-  // Com números: um vaso reto
+  // Com números: um vaso reto, com a largura do raio e a velocidade calculada
   const turbulento = r.regime === 'turbulento';
   return {
-    ...base, estreitamento: 1, turbulencia: turbulento ? 'toda' : 'nenhuma',
-    legenda: turbulento ? `Reynolds de ${n(r.reynolds)}: o fluxo fica turbulento no vaso inteiro.` : `Reynolds de ${n(r.reynolds)}: fluxo laminar, com o perfil parabólico da lei de Poiseuille.`,
+    ...base, estreitamento: 1, calibre: calibreDoRaio(v.raio), ritmo: ritmoDaVelocidade(r.velocidade),
+    turbulencia: turbulento ? 'toda' : 'nenhuma', forca: turbulento ? forcaDoReynolds(r.reynolds, RE_RETO) : undefined,
+    legenda: (turbulento ? `Reynolds de ${n(r.reynolds)}: o fluxo fica turbulento no vaso inteiro.` : `Velocidade média de ${n(r.velocidade * 100)} cm/s e Reynolds de ${n(r.reynolds)}: fluxo laminar, com o perfil parabólico da lei de Poiseuille.`) + ESCALA_LOG,
   };
 }
 

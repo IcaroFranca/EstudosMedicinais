@@ -231,21 +231,34 @@ test('gráficos do Laplace', () => {
   assert.equal(vaso.x.max, 50); // 1,5 × 30 → 50
 });
 
-test('tubo animado: o que cada modo mostra', async () => {
-  const { tuboCirculacao } = await import('./circulacao.js');
+test('tubo animado: acompanha os resultados de cada modo', async () => {
+  const { tuboCirculacao, ritmoDaVelocidade, forcaDoReynolds, calibreDoRaio } = await import('./circulacao.js');
   const tubo = (nome) => { const v = { viscosidade: null, hematocrito: null, local: 'reto', ...exemplo(nome) }; return tuboCirculacao(v, calcularCirculacao(v)); };
-  // Relativo: raio pela metade → estreitamento 0,5 com turbulência depois (200 ÷ 0,5 = 400)
+  // Escalas
+  relativo(ritmoDaVelocidade(0.2), 1, 1e-9);
+  relativo(ritmoDaVelocidade(2), 2, 1e-9);
+  assert.equal(forcaDoReynolds(2000, 2000), 0.35);
+  relativo(forcaDoReynolds(20000, 2000), 0.675, 1e-9);
+  assert.equal(forcaDoReynolds(200000, 2000), 1);
+  relativo(calibreDoRaio(20), 1.45, 1e-9);
+  relativo(calibreDoRaio(0.001), 0.3, 1e-9);
+  // Relativo: o vaso inteiro estreita e o sangue fica 4 vezes mais devagar (fluxo a 6,25% ÷ área a 25%)
   const metade = tubo('Raio pela metade');
-  assert.equal(metade.estreitamento, 0.5);
-  assert.equal(metade.turbulencia, 'depois');
-  assert.equal(tubo('Vasoconstrição de 10%').turbulencia, 'nenhuma');
-  // Estenose aórtica: jato turbulento depois da valva
-  assert.equal(tubo('Estenose aórtica grave').turbulencia, 'depois');
-  // Reynolds: anemia turbulenta no trecho reto; braquial laminar; medida da pressão no jato
+  assert.equal(metade.calibre, 0.5);
+  relativo(metade.ritmo, 0.25, 1e-9);
+  assert.equal(metade.turbulencia, 'nenhuma');
+  assert.match(metade.legenda, /fluxo fica a 6,25%.*4 vezes mais devagar/);
+  assert.ok(tubo('Anemia').ritmo > 1); // sangue mais fino corre mais
+  // Com números: a aorta mais larga e mais rápida que o capilar
+  assert.ok(tubo('Carótida').calibre > tubo('Leito capilar').calibre);
+  assert.ok(tubo('Carótida').ritmo > tubo('Leito capilar').ritmo);
+  // Estenose: jato turbulento, mais forte na grave que na moderada
+  const grave = tubo('Estenose aórtica grave');
+  assert.equal(grave.turbulencia, 'depois');
+  assert.ok(grave.forca > tubo('Estenose aórtica moderada').forca);
+  // Reynolds: a anemia, mais acima do limite, tem redemoinhos mais fortes que a carótida
   assert.equal(tubo('Sopro da anemia').turbulencia, 'toda');
   assert.equal(tubo('Braquial sem manguito').turbulencia, 'nenhuma');
   assert.equal(tubo('Medida da pressão').estreitamento, 0.5);
-  // Com números: vaso reto; Laplace: sem tubo
-  assert.equal(tubo('Carótida').estreitamento, 1);
   assert.equal(tubo('Aorta normal'), null);
 });

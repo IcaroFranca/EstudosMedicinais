@@ -7,6 +7,9 @@
 //   titulo, descricao?,
 //   estreitamento: raio no trecho estreito ÷ raio do tubo (1 = sem estreitamento; até 1,5 = dilatado),
 //   turbulencia: 'nenhuma' | 'depois' (depois do trecho estreito) | 'toda' (no tubo inteiro),
+//   calibre?: largura do tubo inteiro, 1 = normal (0,3 a 1,45), para o raio que muda no vaso todo,
+//   ritmo?: velocidade do sangue antes do estreitamento, 1 = normal (0,03 a 2,5),
+//   forca?: força da turbulência, de 0,35 (logo acima do limite) a 1 (dez vezes acima),
 //   legenda: texto embaixo do tubo
 // }
 // Com "reduzir movimento" ligado no sistema, desenha um quadro parado, com as linhas de corrente.
@@ -14,7 +17,7 @@
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 
 const ALTURA = 200;
-const R0 = 62;              // raio do tubo, em px
+const R0 = 62;              // raio do tubo normal, em px (calibre 1)
 const VELOCIDADE = 70;      // px/s no centro do tubo, antes do estreitamento
 const ACELERACAO_MAX = 9;   // na animação, o trecho estreito acelera no máximo 9 vezes (raio a 1/3)
 const MAX_VORTICES = 7;     // redemoinhos ao mesmo tempo
@@ -57,20 +60,24 @@ export function criarTubo2D() {
   const xc = () => 0.38 * largura;           // centro do trecho estreito
   const meio = () => 0.09 * largura;         // metade do comprimento do trecho estreito
   const f = () => spec?.estreitamento ?? 1;
+  const raioBase = () => R0 * Math.max(0.3, Math.min(1.45, spec?.calibre ?? 1));
+  const ritmo = () => Math.max(0.03, Math.min(2.5, spec?.ritmo ?? 1));
+  const forcaTurbulencia = () => Math.max(0.35, Math.min(1, spec?.forca ?? 1));
   function raio(x) {
     const d = Math.abs(x - xc());
-    if (f() === 1 || d >= meio()) return R0;
-    return R0 * (1 - (1 - f()) * (1 + Math.cos((Math.PI * d) / meio())) / 2);
+    if (f() === 1 || d >= meio()) return raioBase();
+    return raioBase() * (1 - (1 - f()) * (1 + Math.cos((Math.PI * d) / meio())) / 2);
   }
-  // Velocidade no centro da seção: o fluxo é o mesmo, então cresce com (R0 / R)²
-  const centro = (x) => VELOCIDADE * Math.min(ACELERACAO_MAX, (R0 / raio(x)) ** 2);
+  // Velocidade no centro da seção: o fluxo é o mesmo, então cresce com (R / R estreito)²
+  const centro = (x) => VELOCIDADE * ritmo() * Math.min(ACELERACAO_MAX, (raioBase() / raio(x)) ** 2);
   const inicioTurbulencia = () => xc() + 0.6 * meio();
   function intensidade(x) {
     if (!spec || spec.turbulencia === 'nenhuma') return 0;
     if (spec.turbulencia === 'toda') return 1;
     if (x < inicioTurbulencia()) return 0;
     const d = x - inicioTurbulencia();
-    return Math.min(1, d / 25) * Math.exp(-d / (0.45 * largura));
+    // Turbulência mais forte vai mais longe antes de se desfazer
+    return Math.min(1, d / 25) * Math.exp(-d / ((0.2 + 0.4 * forcaTurbulencia()) * largura));
   }
 
   function lerCores() {
@@ -112,11 +119,11 @@ export function criarTubo2D() {
     if (spec.turbulencia !== 'nenhuma') {
       ateProximoVortice -= dt;
       if (ateProximoVortice <= 0 && vortices.length < MAX_VORTICES) {
-        ateProximoVortice = 0.35 + Math.random() * 0.3;
+        ateProximoVortice = (0.35 + Math.random() * 0.3) / (0.5 + forcaTurbulencia());
         const x = spec.turbulencia === 'toda' ? Math.random() * largura : inicioTurbulencia() + 10 + Math.random() * 40;
         vortices.push({
           x, eta: (Math.random() * 2 - 1) * 0.55, idade: 0, vida: 2 + Math.random() * 1.5,
-          giro: (Math.random() < 0.5 ? -1 : 1) * (700 + Math.random() * 500),
+          giro: (Math.random() < 0.5 ? -1 : 1) * (700 + Math.random() * 500) * forcaTurbulencia() * Math.sqrt(ritmo()),
         });
       }
     }
@@ -144,9 +151,9 @@ export function criarTubo2D() {
           dv += (forca * dx) / r2;
         }
         u += du;
-        y += dv * dt + I * 22 * Math.sqrt(dt) * (Math.random() * 2 - 1);
+        y += dv * dt + I * 26 * forcaTurbulencia() * Math.sqrt(dt * ritmo()) * (Math.random() * 2 - 1);
       }
-      p.x += Math.max(2, u) * dt;
+      p.x += Math.max(0.4, u) * dt;
       const R2 = raio(p.x);
       // Na parede, a partícula volta para dentro (reflete), em vez de ficar grudada nela
       let eta = (y - meioAltura) / R2;
@@ -191,7 +198,8 @@ export function criarTubo2D() {
     const meioAltura = ALTURA / 2;
     const R = raio(x);
     const I = intensidade(x);
-    const comprimentoMax = Math.min(0.11 * largura, 70) * escala;
+    // O comprimento das setas acompanha a velocidade do sangue (sem passar do quadro)
+    const comprimentoMax = Math.min(0.11 * largura, 70) * escala * Math.max(0.15, Math.min(1.8, ritmo()));
     ctx.strokeStyle = cores.perfil;
     ctx.fillStyle = cores.perfil;
     ctx.globalAlpha = 0.55;
