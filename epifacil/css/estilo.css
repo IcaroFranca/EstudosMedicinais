@@ -770,7 +770,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   .item-analise .acao { opacity: 1; }
   .topo { padding: 0 16px; }
   .cabecalho-pagina { padding: 20px 16px 0; }
-  .minhas-conteudo { padding: 16px 16px 24px; }
+  .vista-minhas .minhas-conteudo { padding: 16px 16px 24px; }
   main { padding: 16px 16px 24px; }
   .rodape { padding: 0 16px 24px; }
 }

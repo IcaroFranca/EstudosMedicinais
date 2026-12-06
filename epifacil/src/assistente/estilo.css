@@ -3,7 +3,9 @@
 #assistente-raiz, .janela-login, #portao {
   --erro-fundo: color-mix(in srgb, var(--erro) 12%, transparent);
 
-  .assistente { position: relative; max-width: 900px; margin: 0 auto; padding: 8px 0 0; }
+  /* Mesma largura e margens do conteúdo da Análise ecológica (main, css/estilo.css) */
+  .assistente { position: relative; max-width: 1760px; margin: 0 auto; padding: 8px 32px 0; }
+  @media (max-width: 900px) { .assistente { padding: 8px 16px 0; } }
 
   .assistente-barra { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
   .assistente-barra h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
