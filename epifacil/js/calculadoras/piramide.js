@@ -255,7 +255,7 @@ function desenhar({ atual, comparacao, emPercentual, aoPassar, largura: LARGURA 
     };
     requestAnimationFrame(quadro);
     // Garantia: com a aba em segundo plano o quadro pode não vir; termina no desenho final
-    setTimeout(() => aplicar(1), duracao + 150);
+    setTimeout(() => { aplicar(1); eixoAntigo?.remove(); }, duracao + 150);
   };
 
   // Áreas de passar o mouse: a linha inteira, maior que a barra
