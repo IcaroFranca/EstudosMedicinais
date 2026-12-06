@@ -336,6 +336,83 @@ def cores_miocardio(X, Y, Z):
     return cor
 
 
+# ---------------------------------------------------------------- partes (para o clique no site)
+# Cada vértice ganha o índice de uma parte no atributo "_parte" (o glTF exporta os atributos que
+# começam com "_"), e cada malha leva a lista de ids em ob['partes'] (vai para o userData). O site
+# (coracao3d.js) tem o nome e a frase de cada id.
+
+
+def centros_das_valvas():
+    def meio(orif):
+        a, b = np.array(orif[0]), np.array(orif[1])
+        return (a + b) / 2
+    raiz = {}
+    for nome in ('aorta', 'tronco_pulmonar'):
+        pts = next(p for n, p, *_ in VASOS if n == nome)
+        a, b = np.array(pts[0]), np.array(pts[1])
+        raiz[nome] = a + (b - a) * 0.45
+    return {'valva_mitral': meio(MITRAL), 'valva_tricuspide': meio(TRICUSPIDE),
+            'valva_aortica': raiz['aorta'], 'valva_pulmonar': raiz['tronco_pulmonar']}
+
+
+def partes_do_miocardio(X, Y, Z):
+    n = len(X)
+    dentro = {c: e.sdf(X, Y, Z) for c, e in (('ve', VE_DENTRO), ('vd', VD_DENTRO), ('ae', AE_DENTRO), ('ad', AD_DENTRO))}
+    fora = {c: e.sdf(X, Y, Z) for c, e in (('ve', VE_FORA), ('vd', VD_FORA), ('ae', AE_FORA), ('ad', AD_FORA))}
+    camaras = np.minimum.reduce(list(fora.values()))
+    aur = {'auricula_direita': AURICULAS[0].sdf(X, Y, Z), 'auricula_esquerda': AURICULAS[1].sdf(X, Y, Z)}
+    vasos = {nome: Tubo(p, rp).sdf(X, Y, Z) for nome, p, rp, _, _ in VASOS}
+    coron = {nome: t.sdf(X, Y, Z) for nome, t, _ in CORONARIAS_ASSENTADAS}
+    papilar = np.minimum(DENTRO_DAS_CAVIDADES[0].sdf(X, Y, Z), DENTRO_DAS_CAVIDADES[1].sdf(X, Y, Z))
+    banda = DENTRO_DAS_CAVIDADES[2].sdf(X, Y, Z)
+    # Distância de cada câmara à parede dela (por dentro ou por fora): a mais perto é a dona da parede
+    perto = {c: np.minimum(np.abs(dentro[c]), np.abs(fora[c])) for c in dentro}
+    rotulos = []
+    for i in range(n):
+        if banda[i] < 0.2:
+            r = 'banda_moderadora'
+        elif papilar[i] < 0.2:
+            r = 'musculo_papilar'
+        else:
+            nc, dc = min(((k, v[i]) for k, v in coron.items()), key=lambda kv: kv[1]) if coron else (None, 9)
+            nv, dv = min(((k, v[i]) for k, v in vasos.items()), key=lambda kv: kv[1])
+            na, da = min(((k, v[i]) for k, v in aur.items()), key=lambda kv: kv[1])
+            if dc < 0.15:
+                r = nc
+            elif dv < 0.3 and dv < camaras[i] - 0.15:
+                r = nv
+            elif da < 0.3 and da < camaras[i]:
+                r = na
+            elif dentro['ve'][i] < 1.6 and dentro['vd'][i] < 1.6 and Z[i] < -0.3:
+                r = 'septo_interventricular'
+            elif dentro['ae'][i] < 1.3 and dentro['ad'][i] < 1.3 and Z[i] > -0.6:
+                r = 'septo_interatrial'
+            else:
+                c = min(perto, key=lambda k: perto[k][i])
+                r = 'apice' if c == 've' and Z[i] < -7.8 else f'parede_{c}'
+        rotulos.append(r)
+    return rotulos
+
+
+def partes_das_valvas(X, Y, Z):
+    centros = centros_das_valvas()
+    P = np.stack([X, Y, Z], axis=1)
+    nomes = list(centros)
+    d = np.stack([np.linalg.norm(P - centros[k], axis=1) for k in nomes], axis=1)
+    return [nomes[j] for j in d.argmin(axis=1)]
+
+
+def rotular(ob, rotulos_de):
+    """Grava o índice da parte de cada vértice em '_parte' e a lista de ids em ob['partes']."""
+    me = ob.data
+    co = np.array([v.co for v in me.vertices], dtype=np.float32)
+    rotulos = rotulos_de(co[:, 0], co[:, 1], co[:, 2])
+    ids = sorted(set(rotulos))
+    attr = me.attributes.new('_parte', 'FLOAT', 'POINT')
+    attr.data.foreach_set('value', np.array([ids.index(r) for r in rotulos], dtype=np.float32))
+    ob['partes'] = ids
+
+
 # ---------------------------------------------------------------- movimento (shape keys)
 
 EIXO_VE = (np.array((1.4, 0.6, 0.0)), np.array((1.4, 0.6, -8.6)))
@@ -538,8 +615,10 @@ def montar():
     for ob in sangues.values():
         decimar(ob, 1800)
     decimar(ob_valvas, 3000)
-    for ob in [ob_mio, ob_valvas, *sangues.values()]:
+    for ob in [ob_mio, ob_valvas]:
         cortar(ob)
+    for ob in sangues.values():
+        cortar(ob, recuo=0.05)
 
     # Cores, materiais, movimento
     acabar(ob_mio)
@@ -547,6 +626,9 @@ def montar():
     for nome, ob in sangues.items():
         ob.data.materials.append(material(f'Sangue_{nome[-2:]}', cores_sangue[nome], alpha=0.5, rough=0.7))
     ob_valvas.data.materials.append(material('Valvas', '#e8dcc4', rough=0.6))
+    rotular(ob_valvas, partes_das_valvas)
+    for nome, ob in sangues.items():
+        rotular(ob, lambda X, Y, Z, c=nome[-2:].lower(): [f'sangue_{c}'] * len(X))
     for ob in [ob_valvas, *sangues.values()]:
         suavizar(ob)
         shape_keys(ob)
@@ -568,13 +650,14 @@ def posicionar(ob):
 def acabar(ob):
     """Miocárdio: cor por vértice (a tampa do corte com a cor dela), material, sombra, movimento."""
     pintar(ob, cores_miocardio)
+    rotular(ob, partes_do_miocardio)
     ob.data.materials.append(material('Coracao', por_vertice=True, rough=0.5))
     suavizar(ob)
     shape_keys(ob)
     posicionar(ob)
 
 
-def cortar(ob):
+def cortar(ob, recuo=0.0):
     """
     Corte de quatro câmaras na malha pronta: tira a metade da frente e tampa com faces planas. A tampa
     fica solta das paredes (vértices próprios), para ter cor própria e borda reta. Marca as faces da
@@ -584,7 +667,10 @@ def cortar(ob):
     bm.from_mesh(ob.data)
     camada = bm.faces.layers.int.new('tampa')   # antes de criar faces: criar camada depois invalida as referências
     n = Vector([float(x) for x in NORMAL_CORTE])
-    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector([float(x) for x in PONTO_CORTE]), plane_no=n, clear_inner=True)
+    # recuo (cm): o plano vai um pouco para trás (o sangue), para a tampa não ficar no mesmo plano
+    # que a das paredes e das valvas (faces no mesmo plano piscam, uma tampando a outra a cada quadro)
+    ponto = Vector([float(x) for x in PONTO_CORTE]) + n * recuo
+    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=ponto, plane_no=n, clear_inner=True)
     borda = [g for g in r['geom_cut'] if isinstance(g, bmesh.types.BMEdge)]
     f = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=borda, normal=-n)
     tampa = [g for g in f['geom'] if isinstance(g, bmesh.types.BMFace) and g.is_valid]
@@ -605,7 +691,7 @@ def exportar(caminho):
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=caminho, export_format='GLB', export_apply=False, export_yup=True,
-        export_extras=True, export_cameras=False, export_lights=False,
+        export_extras=True, export_cameras=False, export_lights=False, export_attributes=True,
         export_morph=True, export_morph_normal=False, export_animations=False,
         export_draco_mesh_compression_enable=False,
     )

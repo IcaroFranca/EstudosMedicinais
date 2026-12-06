@@ -187,3 +187,16 @@ test('coração 3D: frequência, amplitude pela FE, dilatação e hipertrofia', 
   assert.equal(soFc.amplitude, 1);
   assert.match(soFc.frases[0], /diástole/);
 });
+
+test('coração 3D: toda parte gravada nos modelos tem nome e frase', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { PARTES } = await import('./coracao3d.js');
+  for (const arquivo of ['corte', 'fora']) {
+    const glb = readFileSync(new URL(`../../public/modelos/coracao/${arquivo}.glb`, import.meta.url));
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
+    const ids = json.nodes.flatMap((n) => n.extras?.partes ?? []);
+    assert.ok(ids.length > 10, arquivo);
+    for (const id of ids) assert.ok(PARTES[id]?.titulo && PARTES[id]?.nota, `${arquivo}: ${id}`);
+    for (const m of json.meshes) assert.ok('_PARTE' in m.primitives[0].attributes, `${arquivo}: ${m.name}`);
+  }
+});

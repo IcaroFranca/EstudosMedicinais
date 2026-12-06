@@ -38,6 +38,42 @@ const carregarBibliotecas = () => (bibliotecas ??= Promise.all([
   import('three/addons/controls/OrbitControls.js'),
 ]).then(([THREE, { GLTFLoader }, { OrbitControls }]) => ({ THREE, GLTFLoader, OrbitControls })));
 
+// Nome e frase de cada parte (os ids vêm do modelo: atributo _parte e userData.partes, gravados
+// por gerar_coracao.py)
+const veiaPulmonar = { titulo: 'Veia pulmonar', nota: 'Traz dos pulmões ao átrio esquerdo o sangue já oxigenado. São quatro, duas de cada pulmão.' };
+export const PARTES = {
+  parede_ve: { titulo: 'Parede do ventrículo esquerdo', nota: 'A mais grossa do coração (cerca de 1 cm): bombeia o sangue para o corpo todo, contra a pressão da aorta.' },
+  parede_vd: { titulo: 'Parede do ventrículo direito', nota: 'Mais fina (3 a 5 mm): só manda o sangue aos pulmões, onde a pressão é baixa.' },
+  parede_ae: { titulo: 'Parede do átrio esquerdo', nota: 'Recebe o sangue oxigenado das quatro veias pulmonares.' },
+  parede_ad: { titulo: 'Parede do átrio direito', nota: 'Recebe o sangue venoso das cavas e do seio coronário. Nela fica o nó sinusal, o marca-passo do coração.' },
+  apice: { titulo: 'Ápice', nota: 'A ponta do ventrículo esquerdo: é o ictus que se palpa no 5º espaço intercostal.' },
+  septo_interventricular: { titulo: 'Septo interventricular', nota: 'Separa os dois ventrículos. Por ele desce o feixe de His, que leva o impulso elétrico aos ventrículos.' },
+  septo_interatrial: { titulo: 'Septo interatrial', nota: 'Separa os dois átrios. Nele fica a fossa oval, o que sobra do forame oval do feto.' },
+  musculo_papilar: { titulo: 'Músculo papilar', nota: 'Segura as cordas tendíneas dos folhetos e se contrai na sístole, para a valva não virar para dentro do átrio.' },
+  banda_moderadora: { titulo: 'Banda moderadora', nota: 'Trave de músculo do ventrículo direito, que leva um ramo do feixe de His do septo até a parede da frente.' },
+  aorta: { titulo: 'Aorta', nota: 'Sai do ventrículo esquerdo e leva o sangue arterial ao corpo: sobe, faz o arco e desce atrás do coração.' },
+  tronco_pulmonar: { titulo: 'Tronco pulmonar', nota: 'Sai do ventrículo direito e leva o sangue aos pulmões. É uma artéria, mas o sangue dela é venoso.' },
+  pulmonar_direita: { titulo: 'Artéria pulmonar direita', nota: 'Ramo do tronco pulmonar para o pulmão direito. Passa por trás da aorta ascendente.' },
+  pulmonar_esquerda: { titulo: 'Artéria pulmonar esquerda', nota: 'Ramo do tronco pulmonar para o pulmão esquerdo.' },
+  cava_superior: { titulo: 'Veia cava superior', nota: 'Traz ao átrio direito o sangue da cabeça, do pescoço e dos braços.' },
+  cava_inferior: { titulo: 'Veia cava inferior', nota: 'Traz ao átrio direito o sangue do abdome e das pernas.' },
+  veia_pulmonar_1: veiaPulmonar, veia_pulmonar_2: veiaPulmonar, veia_pulmonar_3: veiaPulmonar, veia_pulmonar_4: veiaPulmonar,
+  descendente_anterior: { titulo: 'Artéria descendente anterior', nota: 'Ramo da coronária esquerda, no sulco entre os ventrículos. Irriga a parede da frente e o septo: a obstrução dela dá o infarto anterior.' },
+  circunflexa: { titulo: 'Artéria circunflexa', nota: 'Ramo da coronária esquerda, no sulco entre o átrio e o ventrículo esquerdos. Irriga a parede lateral do ventrículo esquerdo.' },
+  coronaria_direita: { titulo: 'Artéria coronária direita', nota: 'Corre no sulco entre o átrio e o ventrículo direitos. Irriga o ventrículo direito e, na maioria das pessoas, a parede de baixo e o nó sinusal.' },
+  seio_coronario: { titulo: 'Seio coronário', nota: 'Junta o sangue venoso do próprio músculo do coração e o devolve ao átrio direito.' },
+  auricula_direita: { titulo: 'Aurícula direita', nota: 'Bolsa do átrio direito, que abraça a raiz da aorta.' },
+  auricula_esquerda: { titulo: 'Aurícula esquerda', nota: 'Bolsa do átrio esquerdo. Na fibrilação atrial o sangue fica parado nela e pode formar coágulos (a causa de AVC).' },
+  valva_mitral: { titulo: 'Valva mitral', nota: 'Dois folhetos entre o átrio e o ventrículo esquerdos. Fecha no começo da sístole: é a 1ª bulha.' },
+  valva_tricuspide: { titulo: 'Valva tricúspide', nota: 'Três folhetos entre o átrio e o ventrículo direitos. Fecha junto com a mitral, na 1ª bulha.' },
+  valva_aortica: { titulo: 'Valva aórtica', nota: 'Na saída do ventrículo esquerdo. Fecha no fim da sístole: é a 2ª bulha.' },
+  valva_pulmonar: { titulo: 'Valva pulmonar', nota: 'Na saída do ventrículo direito. Fecha junto com a aórtica, na 2ª bulha.' },
+  sangue_ve: { titulo: 'Ventrículo esquerdo', detalhe: 'Sangue arterial', nota: 'Recebe o sangue do átrio esquerdo pela valva mitral e o ejeta na aorta.' },
+  sangue_vd: { titulo: 'Ventrículo direito', detalhe: 'Sangue venoso', nota: 'Recebe o sangue do átrio direito pela tricúspide e o ejeta no tronco pulmonar.' },
+  sangue_ae: { titulo: 'Átrio esquerdo', detalhe: 'Sangue arterial', nota: 'Recebe o sangue oxigenado dos pulmões e o passa ao ventrículo esquerdo.' },
+  sangue_ad: { titulo: 'Átrio direito', detalhe: 'Sangue venoso', nota: 'Recebe o sangue venoso do corpo e o passa ao ventrículo direito.' },
+};
+
 const LEGENDA = {
   dentro: [
     { cor: '#8a3a37', texto: 'Músculo (miocárdio)' },
@@ -77,8 +113,10 @@ export function criarCartaoCoracao(config) {
   botaoReorientar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
   const botaoPausa = el('button', { type: 'button', class: 'mol-tela-cheia coracao-pausa', onclick: () => alternarPausa() });
   const moldura = el('div', { class: 'mol-moldura' }, palco, aviso,
-    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · botão direito move · role para aproximar'),
+    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · botão direito move · clique para ver o nome'),
     botaoPausa, botaoReorientar, botaoTelaCheia);
+  const etiqueta = el('div', { class: 'mol-etiqueta', hidden: true, role: 'status' });
+  moldura.append(etiqueta);
 
   // Tela cheia (como no cartão das moléculas): a API do navegador ou, sem ela, a moldura cobre a janela
   const nativa = !!(moldura.requestFullscreen && document.fullscreenEnabled);
@@ -245,6 +283,11 @@ export function criarCartaoCoracao(config) {
           // O sangue é translúcido: sem escrever profundidade, para não esconder a parede de trás
           if (o.material.transparent) {
             o.material.depthWrite = false;
+            // Um pouco para trás na profundidade: sem isso, onde o sangue encosta na parede ou na
+            // valva, as duas faces disputam o mesmo lugar e piscam
+            o.material.polygonOffset = true;
+            o.material.polygonOffsetFactor = 2;
+            o.material.polygonOffsetUnits = 2;
             o.renderOrder = 1;
           }
         });
@@ -278,6 +321,7 @@ export function criarCartaoCoracao(config) {
       const grupo = await carregarModelo(qual);
       if (qual !== vista) return;
       if (atual) cena.remove(atual);
+      esconderEtiqueta();
       atual = grupo;
       cena.add(grupo);
       malhas = [];
@@ -371,6 +415,70 @@ export function criarCartaoCoracao(config) {
     return { sistole: sistole * p.amplitude, atrio, dilatado: p.dilatado, hipertrofia: p.hipertrofia };
   }
 
+  // ---- clique: o nome da parte, numa etiqueta que acompanha o ponto clicado
+  let alvo = null;   // { malha, local (ponto nas coordenadas da malha), id }
+  function parteEm(x, y) {
+    const { THREE } = lib;
+    const caixa = renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((x - caixa.left) / caixa.width) * 2 - 1, -((y - caixa.top) / caixa.height) * 2 + 1);
+    const raio = new THREE.Raycaster();
+    raio.setFromCamera(ndc, camera);
+    const [hit] = raio.intersectObjects(malhas, false);
+    if (!hit?.face) return null;
+    const geo = hit.object.geometry;
+    const attr = geo.getAttribute('_parte') ?? geo.getAttribute('_PARTE');
+    const ids = hit.object.userData?.partes;
+    if (!attr || !ids) return null;
+    const id = ids[Math.round(attr.getX(hit.face.a))];
+    return id && PARTES[id] ? { malha: hit.object, local: hit.object.worldToLocal(hit.point.clone()), id } : null;
+  }
+  function mostrarEtiqueta(achado) {
+    const p = PARTES[achado.id];
+    etiqueta.replaceChildren(...[
+      el('strong', {}, p.titulo),
+      p.detalhe ? el('span', { class: 'mol-etiqueta-detalhe' }, p.detalhe) : null,
+      el('span', { class: 'mol-etiqueta-nota' }, p.nota),
+    ].filter(Boolean));
+    alvo = achado;
+    etiqueta.hidden = false;
+    etiqueta.classList.remove('nova');
+    void etiqueta.offsetWidth;
+    etiqueta.classList.add('nova');
+    posicionarEtiqueta();
+  }
+  function esconderEtiqueta() {
+    alvo = null;
+    etiqueta.hidden = true;
+  }
+  function posicionarEtiqueta() {
+    if (!alvo || !camera) return;
+    const p = alvo.malha.localToWorld(alvo.local.clone()).project(camera);
+    const x = (p.x + 1) / 2 * palco.clientWidth;
+    const y = (1 - p.y) / 2 * palco.clientHeight;
+    const fora = p.z > 1 || x < 0 || y < 0 || x > palco.clientWidth || y > palco.clientHeight;
+    etiqueta.style.visibility = fora ? 'hidden' : '';
+    etiqueta.classList.toggle('embaixo', y < etiqueta.offsetHeight + 16);
+    const meia = etiqueta.offsetWidth / 2;
+    const xx = Math.max(meia + 6, Math.min(palco.clientWidth - meia - 6, x));
+    etiqueta.style.setProperty('--x', `${xx}px`);
+    etiqueta.style.setProperty('--y', `${y}px`);
+    etiqueta.style.setProperty('--seta', `${x - xx}px`);
+  }
+  // Clique sem arrastar: esquerdo mostra (ou, na mesma parte, fecha); direito ou no vazio fecha
+  let apertou = null;
+  palco.addEventListener('pointerdown', (e) => { apertou = { x: e.clientX, y: e.clientY, botao: e.button }; });
+  palco.addEventListener('pointerup', (e) => {
+    if (!apertou || !renderer || Math.hypot(e.clientX - apertou.x, e.clientY - apertou.y) > 4) { apertou = null; return; }
+    const botao = apertou.botao;
+    apertou = null;
+    if (botao === 2) return esconderEtiqueta();
+    if (botao !== 0) return;
+    const achado = parteEm(e.clientX, e.clientY);
+    if (!achado || achado.id === alvo?.id) return esconderEtiqueta();
+    mostrarEtiqueta(achado);
+  });
+  palco.addEventListener('contextmenu', (e) => e.preventDefault());
+
   function aplicarFormas(t) {
     const w = pesos(t);
     for (const m of malhas) {
@@ -386,14 +494,17 @@ export function criarCartaoCoracao(config) {
     if (quadroAnim || pedido || !renderer) return;
     pedido = requestAnimationFrame(() => {
       pedido = 0;
-      controles.update();
+      const deslizando = controles.update();   // a inércia do giro continua com o coração parado
       renderer.render(cena, camera);
+      posicionarEtiqueta();
+      if (deslizando) pedirQuadro();
     });
   }
   function animar(agora) {
     aplicarFormas((agora - inicioRelogio) / 1000);
     controles.update();
     renderer.render(cena, camera);
+    posicionarEtiqueta();
     quadroAnim = requestAnimationFrame(animar);
   }
   function talvezAnimar() {
