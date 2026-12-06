@@ -1093,8 +1093,38 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 
 /* Controle deslizante ligado ao campo (estrutura.js, campos com deslizante) */
 .calc-entrada-deslizante { display: flex; flex-direction: column; gap: 6px; }
-.calc-deslizante { width: 100%; margin: 0; accent-color: var(--destaque); cursor: pointer; height: 18px; }
-.calc-deslizante:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; border-radius: 4px; }
+.calc-deslizante {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 18px; margin: 0; padding: 0;
+  background: transparent; cursor: pointer; --progresso: 50%;
+}
+.calc-deslizante:focus { outline: none; }
+/* Trilho: fino e arredondado, preenchido na cor de destaque até o marcador */
+.calc-deslizante::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 999px;
+  background: linear-gradient(to right, var(--destaque) var(--progresso), var(--borda-forte) var(--progresso));
+}
+.calc-deslizante::-moz-range-track { height: 4px; border-radius: 999px; background: var(--borda-forte); }
+.calc-deslizante::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--destaque); }
+/* Marcador: redondo, com a cor do cartão por dentro e a borda de destaque */
+.calc-deslizante::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+  background: var(--cartao); border: 2px solid var(--destaque); box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.calc-deslizante::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--cartao); border: 2px solid var(--destaque);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .12s ease, box-shadow .12s ease;
+}
+.calc-deslizante:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.calc-deslizante:hover::-moz-range-thumb { transform: scale(1.12); }
+.calc-deslizante:active::-webkit-slider-thumb { background: var(--destaque); }
+.calc-deslizante:active::-moz-range-thumb { background: var(--destaque); }
+/* Foco pelo teclado: o mesmo anel dos campos */
+.calc-deslizante:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--anel); }
+.calc-deslizante:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--anel); }
+@media (prefers-reduced-motion: reduce) {
+  .calc-deslizante::-webkit-slider-thumb, .calc-deslizante::-moz-range-thumb { transition: none; }
+}
 
 /* Gráfico de linhas ao vivo (grafico-linhas.js). Cor principal validada nos dois temas */
 .calc-grafico { --cor-serie: #3d6db0; }

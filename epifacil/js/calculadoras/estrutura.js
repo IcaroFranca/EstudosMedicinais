@@ -155,12 +155,22 @@ export function criarPaginaCalculadora(def) {
       type: 'range', class: 'calc-deslizante', min: posicao(c.min), max: posicao(c.max), step: 'any',
       'aria-label': `${c.rotulo}${c.unidade ? ` (${c.unidade})` : ''}`,
     });
+    // Parte preenchida do trilho (o CSS pinta até --progresso)
+    const pintar = () => {
+      const p = (Number(faixa.value) - Number(faixa.min)) / (Number(faixa.max) - Number(faixa.min));
+      faixa.style.setProperty('--progresso', `${Math.min(100, Math.max(0, p * 100))}%`);
+    };
     faixa.addEventListener('input', () => {
+      pintar();
       const x = tresAlgarismos(valor(Number(faixa.value)));
       entrada.value = fmt(x, casasDe(x));
       atualizar();
     });
-    deslizantes[c.id] = (x) => { if (x != null && x >= c.min && x <= c.max) faixa.value = posicao(x); };
+    deslizantes[c.id] = (x) => {
+      if (x != null && x >= c.min && x <= c.max) faixa.value = posicao(x);
+      pintar();
+    };
+    pintar();
     return faixa;
   }
 
