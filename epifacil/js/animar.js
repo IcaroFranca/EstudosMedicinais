@@ -42,6 +42,19 @@ function abrir(el) {
   anim.oncancel = soltar;
 }
 
+/** Fecha o elemento (encolhe e some). Resolve quando acabar, para então tirá-lo da página. */
+export function sairAnimando(el) {
+  if (reduzir.matches || !visivel(el)) return Promise.resolve();
+  const altura = el.getBoundingClientRect().height;
+  el.style.overflow = 'hidden';
+  const anim = el.animate(
+    [{ height: `${altura}px`, opacity: 1, transform: 'none' }, { height: '0px', opacity: 0, transform: 'translateX(-12px)' }],
+    { duration: 260, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' },
+  );
+  // Garantia: se o navegador atrasar o fim (aba em segundo plano), segue mesmo assim
+  return Promise.race([anim.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, 400))]);
+}
+
 // O que entra em cascata em cada aba (em ordem de documento)
 function partesDaVista(vista) {
   if (vista === 'analise') return '.coluna-principal > .cabecalho-pagina, main > :not(#resultados):not(.oculto), #resultados:not(.oculto) > :not(.oculto)';

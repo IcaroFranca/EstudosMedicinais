@@ -8,7 +8,7 @@ import * as T from './textos.js';
 import { iniciarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { iniciarCalculadoras } from './calculadoras/index.js';
-import { iniciarAnimacoes, entrarEmCascata } from './animar.js';
+import { iniciarAnimacoes, entrarEmCascata, sairAnimando } from './animar.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise, vaiParaNuvem } from './historico.js';
 import { nuvemLigada, situacaoNuvem, sair as sairDaConta } from './nuvem.js';
 import { confirmar, pedirTexto, avisar, notificar } from './dialogo.js';
@@ -2083,6 +2083,9 @@ const ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const logado = () => !!situacaoNuvem().email;
 
 const TIPO_ANALISE = { contagens: 'Casos', indicador: 'Indicador', comparacao: 'Comparação de grupos' };
+// Ids já mostrados na lista: só os novos entram animados (na primeira vez, nenhum)
+let idsNaLista = null;
+
 function desenharListaAnalises() {
   const el = $('lista-analises');
   const lista = listarAnalises();
@@ -2094,6 +2097,7 @@ function desenharListaAnalises() {
     el.innerHTML = estado.falhaAoSalvar
       ? '<p class="vazio">Este navegador não deixou salvar as análises.</p>'
       : `<p class="vazio">Nenhuma análise ainda. Elas aparecem aqui depois de clicar em Analisar, na <a href="#analise">Análise ecológica</a>.${nuvemLigada ? '' : ' Ficam salvas só neste navegador.'}</p>`;
+    idsNaLista = new Set();
     return;
   }
   el.innerHTML = lista.map((a) => {
@@ -2105,6 +2109,9 @@ function desenharListaAnalises() {
       <button type="button" class="acao excluir" aria-label="Excluir ${escapar(a.nome)}" title="Excluir">${ICONE_LIXEIRA}</button>
     </div>`;
   }).join('');
+  const antes = idsNaLista;
+  idsNaLista = new Set(lista.map((a) => a.id));
+  if (antes) entrarEmCascata([...el.querySelectorAll('.item-analise')].filter((item) => !antes.has(item.dataset.id)));
 }
 
 $('lista-analises').addEventListener('click', async (e) => {
@@ -2123,6 +2130,7 @@ $('lista-analises').addEventListener('click', async (e) => {
       perigo: true,
     });
     if (ok) {
+      await sairAnimando(item);
       excluirAnalise(analise.id);
       if (estado.analiseAtualId === analise.id) estado.analiseAtualId = null;
       desenharListaAnalises();
