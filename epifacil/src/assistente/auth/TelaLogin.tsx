@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase, provedoresAtivos, type Provedores } from './supabase.ts';
 
-// Entrar sem senha: com a conta Google ou com um código de 6 dígitos enviado por e-mail
+// Entrar sem senha: com a conta Google ou com um código enviado por e-mail
+// (o Supabase manda de 6 a 10 dígitos, conforme o painel: Authentication > Sign In / Providers > Email)
 // Usada no Assistente (tela cheia) e na janela de login de Minhas análises
 export function TelaLogin({
   titulo = 'Entrar no assistente',
@@ -60,7 +61,7 @@ export function TelaLogin({
     e.preventDefault();
     const token = codigo.replace(/\D/g, '');
     if (token.length < 6) {
-      setMensagem({ tipo: 'erro', texto: 'O código tem 6 dígitos.' });
+      setMensagem({ tipo: 'erro', texto: 'Digite o código inteiro, como veio no e-mail.' });
       return;
     }
     setOcupado(true);
@@ -103,10 +104,10 @@ export function TelaLogin({
           </form>
         ) : (
           <form onSubmit={confirmarCodigo} className="login-form">
-            <label className="rotulo-mono" htmlFor="codigo">Código de 6 dígitos</label>
+            <label className="rotulo-mono" htmlFor="codigo">Código do e-mail</label>
             <input
-              id="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus
-              value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="000000" className="campo-codigo"
+              id="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={10} autoFocus
+              value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="00000000" className="campo-codigo"
             />
             <button type="submit" className="botao-principal" disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Entrar'}</button>
             <button type="button" className="link-chat" onClick={() => { setEtapa('email'); setCodigo(''); setMensagem(null); }}>Usar outro e-mail</button>

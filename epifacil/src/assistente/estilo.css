@@ -156,7 +156,7 @@
   .login-form input:focus { outline: 2px solid var(--anel); border-color: var(--destaque); }
   .login-form .botao-principal { margin-top: 4px; padding: 10px 16px; }
   .login-form .link-chat { align-self: center; margin-top: 6px; }
-  .campo-codigo { font: 500 22px var(--fonte-mono) !important; letter-spacing: .4em; text-align: center; }
+  .campo-codigo { font: 500 22px var(--fonte-mono) !important; letter-spacing: .3em; text-align: center; }
   .login-erro, .login-info { margin: 16px 0 0; font-size: 13px; padding: 8px 10px; border-radius: var(--raio); text-align: left; }
   .login-erro { color: var(--erro); background: var(--erro-fundo); }
   .login-info { color: var(--texto); background: var(--primaria-clara); }

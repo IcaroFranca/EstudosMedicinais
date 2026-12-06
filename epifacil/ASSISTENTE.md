@@ -16,7 +16,7 @@ A tela mostra as tabelas e o gráfico de tendência gerados pelas ferramentas. O
 - **React + TypeScript**, montado dentro da página do EpiFácil (`src/assistente/montar.tsx`, na seção `#assistente-raiz`). O estilo fica todo dentro de `#assistente-raiz` e usa as cores do tema do EpiFácil. O R é o mesmo que o EpiFácil já carrega.
 - **`api/chat.ts`**: função que guarda a chave da API e conversa com o Claude (padrão `claude-sonnet-5-5`; troque com a variável `ASSISTENTE_MODELO`), devolvendo a resposta aos poucos (NDJSON). Se a resposta for recusada pelos filtros de segurança, a API tenta outro modelo automaticamente (`fallbacks: "default"`). Só responde a quem está logado e tem um limite simples de mensagens por pessoa.
 - **As ferramentas rodam no navegador** (`src/assistente/ferramentas/`): quando o Claude pede uma busca ou análise, a página executa e devolve o resultado. Reaproveitam os módulos do EpiFácil: `js/tabnet.js`, `js/oms.js`, `js/dados.js`, `js/referencias.js` e `r/analises.R`.
-- **Login (`src/auth/`, `api/_auth.ts`)**: Supabase Auth, no mesmo padrão do Portal de Chamados. O navegador entra pelo Supabase e manda o token em cada chamada ao `/api/chat` (`Authorization: Bearer …`), que confere o token com `supabase.auth.getUser`. Sem senha: **Entrar com Google** ou **código de 6 dígitos por e-mail**.
+- **Login (`src/auth/`, `api/_auth.ts`)**: Supabase Auth, no mesmo padrão do Portal de Chamados. O navegador entra pelo Supabase e manda o token em cada chamada ao `/api/chat` (`Authorization: Bearer …`), que confere o token com `supabase.auth.getUser`. Sem senha: **Entrar com Google** ou **código por e-mail**.
 
 ## Rodar no computador
 
