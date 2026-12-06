@@ -1,8 +1,10 @@
 // Interpretação da gasometria arterial (Biofísica e Fisiologia, 1º ano).
 // Passo a passo: coerência pela equação de Henderson-Hasselbalch, pH, distúrbio primário,
 // compensação esperada e, com sódio e cloro, ânion gap (corrigido pela albumina) e delta/delta.
+// Por fim, compara o resultado com o contexto clínico informado (js/calculadoras/acido-base-causas.js).
 
 import { fmt } from './estrutura.js';
+import { CAUSAS, NOMES_DISTURBIO, buscarCausas, causaExata } from './acido-base-causas.js';
 
 // Valores de referência da gasometria arterial
 const PH = [7.35, 7.45];
@@ -18,9 +20,9 @@ const intervalo = (centro, folga) => `${n(centro - folga)} a ${n(centro + folga)
 
 /**
  * Interpreta a gasometria. Entradas em mmHg (pCO₂), mEq/L (HCO₃⁻, Na⁺, Cl⁻) e g/dL (albumina);
- * na, cl e albumina podem ser null.
+ * na, cl e albumina podem ser null. contexto: causas do catálogo ou { nome, livre: true }.
  */
-export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, albumina = null }) {
+export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, albumina = null }, contexto = []) {
   const passos = [];
   const avisos = [];
   const disturbios = []; // em ordem: o primário primeiro, depois os associados
@@ -213,7 +215,75 @@ export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, al
   else conclusao = maiuscula(juntar(lista));
   const detalhe = lista.length > 1 ? 'Distúrbio misto: mais de um processo ao mesmo tempo.' : null;
 
+  if (coerente) passos.push(...passosDoContexto(lista, contexto));
+
   return { conclusao, detalhe, passos, avisos, disturbios: lista };
+}
+
+/** Chave do catálogo de causas para cada distúrbio da conclusão ('acMet' = acidose metabólica sem o tipo). */
+function chaveDoDisturbio(d) {
+  if (d.includes('ânion gap elevado')) return 'acMetAG';
+  if (d.includes('hiperclorêmica')) return 'acMetHiper';
+  if (d === 'acidose metabólica') return 'acMet';
+  if (d.startsWith('alcalose metabólica')) return 'alcMet';
+  if (d.startsWith('acidose respiratória')) return 'acResp';
+  if (d.startsWith('alcalose respiratória')) return 'alcResp';
+  return null;
+}
+
+const nomeDaChave = (k) => (k === 'acMet' ? 'acidose metabólica' : NOMES_DISTURBIO[k]);
+const causasDe = (k) => CAUSAS.filter((c) => c.esperado.some((e) => e === k || (k === 'acMet' && e.startsWith('acMet'))));
+// Minúscula só na primeira letra, e só se não for sigla (DPOC fica DPOC)
+const minuscula = (s) => (/^[A-ZÀ-Ý]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+const listaDeNomes = (causas, max = 6) => {
+  const nomes = causas.slice(0, max).map((c) => minuscula(c.nome));
+  return causas.length > max ? `${nomes.join(', ')} e outras` : juntarE(nomes);
+};
+const juntarE = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);
+
+/** Compara o contexto clínico com os distúrbios achados; sem contexto, lista as causas possíveis. */
+function passosDoContexto(disturbios, contexto) {
+  const chaves = [...new Set(disturbios.map(chaveDoDisturbio).filter(Boolean))];
+  const doCatalogo = contexto.filter((c) => !c.livre);
+  const livres = contexto.filter((c) => c.livre);
+
+  if (!contexto.length) {
+    if (!chaves.length) return [];
+    return [{
+      titulo: 'Quais causas pensar?',
+      texto: 'Informe o contexto clínico acima para comparar com a gasometria. Causas comuns de cada distúrbio:',
+      itens: chaves.map((k) => `${maiuscula(nomeDaChave(k))}: ${listaDeNomes(causasDe(k))}.`),
+    }];
+  }
+
+  const itens = [];
+  let algumNaoBate = false;
+  const explicadas = new Set();
+  for (const c of doCatalogo) {
+    const exatas = c.esperado.filter((e) => chaves.includes(e));
+    const pelaAcidoseSemTipo = !exatas.length && chaves.includes('acMet') && c.esperado.some((e) => e.startsWith('acMet'));
+    const esperado = juntarE(c.esperado.map((e) => NOMES_DISTURBIO[e]));
+    if (exatas.length) {
+      exatas.forEach((e) => explicadas.add(e));
+      itens.push(`✓ ${c.nome}: bate. Costuma causar ${esperado}. ${c.porque}`);
+    } else if (pelaAcidoseSemTipo) {
+      explicadas.add('acMet');
+      itens.push(`✓ ${c.nome}: bate com a acidose metabólica. Informe sódio e cloro para confirmar o tipo (o esperado é ${esperado}). ${c.porque}`);
+    } else {
+      algumNaoBate = true;
+      itens.push(`✗ ${c.nome}: não bate. Costuma causar ${esperado}, que não aparece nesta gasometria. ${c.porque} Pense em outra causa, em um quadro que já mudou ou em um distúrbio que mascara o outro.`);
+    }
+  }
+  for (const l of livres) itens.push(`• “${l.nome}”: não está na lista de causas, então não dá para comparar automaticamente.`);
+
+  const semExplicacao = chaves.filter((k) => !explicadas.has(k));
+  if (doCatalogo.length && semExplicacao.length) {
+    algumNaoBate = true;
+    for (const k of semExplicacao) itens.push(`? A ${nomeDaChave(k)} não é explicada pelo contexto informado. Causas comuns: ${listaDeNomes(causasDe(k))}.`);
+  }
+  if (!chaves.length && doCatalogo.length) itens.push('A gasometria não mostra distúrbio, então nenhuma das causas informadas está alterando o equilíbrio ácido-base agora.');
+
+  return [{ titulo: 'O contexto clínico bate com a gasometria?', itens, tom: algumNaoBate ? 'alerta' : null }];
 }
 
 const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -242,14 +312,22 @@ export const acidoBase = {
       ],
     },
   ],
+  contexto: {
+    titulo: 'Contexto clínico',
+    ajuda: 'Digite as doenças, causas ou o quadro do paciente (por exemplo: vômitos, DPOC, sepse, uso de furosemida). A interpretação diz se a gasometria bate com o que você informou.',
+    dica: 'Ex.: diabetes descompensado, diarreia, opioides…',
+    buscar: buscarCausas,
+    exato: causaExata,
+    porId: (id) => CAUSAS.find((c) => c.id === id) ?? null,
+  },
   // Casos didáticos com valores coerentes pela equação de Henderson-Hasselbalch
   exemplos: [
-    { nome: 'Cetoacidose diabética', valores: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 } },
-    { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 } },
-    { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 } },
-    { nome: 'DPOC crônica', valores: { ph: 7.34, pco2: 60, hco3: 31 } },
-    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21 } },
-    { nome: 'Choque séptico', valores: { ph: 7.1, pco2: 50, hco3: 15, na: 140, cl: 100, albumina: 2.5 } },
+    { nome: 'Cetoacidose diabética', valores: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 }, contexto: ['cad'] },
+    { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, contexto: ['diarreia'] },
+    { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 }, contexto: ['vomitos'] },
+    { nome: 'DPOC crônica', valores: { ph: 7.34, pco2: 60, hco3: 31 }, contexto: ['dpoc'] },
+    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21 }, contexto: ['ansiedade'] },
+    { nome: 'Choque séptico', valores: { ph: 7.1, pco2: 50, hco3: 15, na: 140, cl: 100, albumina: 2.5 }, contexto: ['sepse'] },
   ],
   calcular: interpretarGasometria,
   referencias: [

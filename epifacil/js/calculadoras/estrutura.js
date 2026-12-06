@@ -6,10 +6,16 @@
 // Definição:
 //   id, titulo, disciplina ('Biofísica · 1º ano'), descricao, icone (o miolo de um <svg> 24×24)
 //   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, dica? }] }]
-//   exemplos: [{ nome, valores: { idCampo: número } }]
-//   calcular(valores) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto, tom? }], avisos?: [] }
-//     (valores ausentes de campos opcionais chegam como null; tom: 'alerta' destaca o passo)
+//   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
+//   contexto? (opcional): campo de texto com sugestões para a pessoa dizer o quadro clínico
+//     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item }
+//     O que não está na lista entra como texto livre: { nome, livre: true }.
+//   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [] }
+//     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
+//      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
 //   referencias: ['texto da referência', …]
+
+import { criarCombo } from '../combo.js';
 
 const NUMERO = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 
@@ -72,20 +78,68 @@ export function criarPaginaCalculadora(def) {
       el('span', { class: 'calc-exemplos-titulo' }, 'Exemplos'),
       def.exemplos.map((ex) => el('button', {
         type: 'button', class: 'botao pequeno',
-        onclick: () => { for (const c of campos) entradas[c.id].value = ex.valores[c.id] != null ? fmt(ex.valores[c.id], casasDe(ex.valores[c.id])) : ''; atualizar(); },
+        onclick: () => {
+          for (const c of campos) entradas[c.id].value = ex.valores[c.id] != null ? fmt(ex.valores[c.id], casasDe(ex.valores[c.id])) : '';
+          if (def.contexto) { escolhidos.splice(0, escolhidos.length, ...(ex.contexto ?? []).map(def.contexto.porId).filter(Boolean)); desenharEscolhidos(); }
+          atualizar();
+        },
       }, ex.nome)))
     : null;
 
   const botaoLimpar = el('button', {
     type: 'button', class: 'botao fantasma pequeno',
-    onclick: () => { for (const c of campos) entradas[c.id].value = ''; atualizar(); entradas[campos[0].id].focus(); },
+    onclick: () => {
+      for (const c of campos) entradas[c.id].value = '';
+      escolhidos.length = 0;
+      desenharEscolhidos();
+      atualizar();
+      entradas[campos[0].id].focus();
+    },
   }, 'Limpar');
+
+  // Contexto clínico: itens escolhidos numa caixa com sugestões, mostrados como etiquetas
+  const escolhidos = [];
+  const listaEscolhidos = el('div', { class: 'chips-escolhidos calc-contexto-escolhidos', 'aria-live': 'polite' });
+  function desenharEscolhidos() {
+    listaEscolhidos.replaceChildren(...escolhidos.map((item, i) => el('span', { class: `chip-escolhido${item.livre ? ' livre' : ''}`, title: item.livre ? 'Texto livre (não está na lista)' : null },
+      item.nome,
+      el('button', { type: 'button', 'aria-label': `Tirar ${item.nome}`, onclick: () => { escolhidos.splice(i, 1); desenharEscolhidos(); atualizar(); } }, '×'))));
+  }
+  let blocoContexto = null;
+  if (def.contexto) {
+    const idHtml = `calc-${def.id}-contexto`;
+    const entrada = el('input', { type: 'text', id: idHtml, autocomplete: 'off', placeholder: def.contexto.dica ?? '' });
+    const adicionar = (item) => {
+      if (!escolhidos.some((e) => e.nome === item.nome)) escolhidos.push(item);
+      entrada.value = '';
+      desenharEscolhidos();
+      atualizar();
+    };
+    blocoContexto = el('fieldset', { class: 'grupo calc-grupo calc-contexto' },
+      el('legend', {}, def.contexto.titulo),
+      el('p', { class: 'ajuda' }, def.contexto.ajuda),
+      el('label', { for: idHtml, class: 'visualmente-oculto' }, def.contexto.titulo),
+      entrada,
+      listaEscolhidos);
+    criarCombo({
+      input: entrada,
+      buscar: async (termo) => {
+        const achados = def.contexto.buscar(termo).map((c) => ({ ...c, rotulo: c.nome }));
+        const t = termo.trim();
+        if (t && !def.contexto.exato(t)) achados.push({ nome: t, livre: true, rotulo: `Usar “${t}”`, detalhe: 'texto livre: não está na lista, então não dá para comparar' });
+        return achados;
+      },
+      aoEscolher: (item) => adicionar(item.livre ? { nome: item.nome, livre: true } : def.contexto.porId(item.id)),
+      vazio: 'Digite a causa ou o quadro.',
+    });
+  }
 
   const formulario = el('section', { class: 'cartao calc-formulario' },
     el('h2', {}, 'Valores'),
     def.grupos.map((g) => g.titulo
       ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(campo)))
       : el('div', { class: 'grade-campos' }, g.campos.map(campo))),
+    blocoContexto,
     el('div', { class: 'calc-acoes' }, exemplos, botaoLimpar));
 
   const resultado = el('section', { class: 'cartao calc-resultado', 'aria-live': 'polite' });
@@ -125,17 +179,18 @@ export function criarPaginaCalculadora(def) {
         invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo, ou escolha um exemplo.`));
       return;
     }
-    const r = def.calcular(valores);
+    const r = def.calcular(valores, [...escolhidos]);
     resultado.append(...[
       el('p', { class: 'calc-rotulo' }, 'Interpretação'),
       el('p', { class: 'calc-conclusao' }, r.conclusao),
       r.detalhe ? el('p', { class: 'calc-detalhe' }, r.detalhe) : null,
       r.avisos?.length ? el('ul', { class: 'calc-avisos' }, r.avisos.map((a) => el('li', {}, a))) : null,
-      el('ol', { class: 'calc-passos' }, r.passos.map((p) => el('li', { class: p.tom === 'alerta' ? 'alerta' : null },
+      el('ol', { class: 'calc-passos' }, r.passos.map((p) => el('li', { class: p.tom === 'alerta' ? 'passo-alerta' : null },
         el('strong', {}, p.titulo),
         p.formula ? el('code', {}, p.formula) : null,
         p.conta ? el('span', { class: 'calc-conta' }, p.conta) : null,
-        el('p', {}, p.texto)))),
+        p.texto ? el('p', {}, p.texto) : null,
+        p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null))),
     ].filter(Boolean));
   }
 

@@ -887,19 +887,25 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-detalhe { margin: 4px 0 0; color: var(--texto-suave); font-size: .9rem; }
 .calc-avisos { margin: 12px 0 0; padding: 10px 14px 10px 30px; border: 1px solid var(--alerta-borda); background: var(--alerta-fundo); border-radius: var(--raio); font-size: .86rem; }
 .calc-passos { list-style: none; counter-reset: passo; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-.calc-passos li { counter-increment: passo; position: relative; padding: 14px 0 14px 38px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
-.calc-passos li::before {
+.calc-passos > li { counter-increment: passo; position: relative; padding: 14px 0 14px 38px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
+.calc-passos > li::before {
   content: counter(passo); position: absolute; left: 0; top: 14px;
   display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--raio);
   background: var(--primaria-clara); color: var(--destaque); font-family: var(--fonte-mono); font-size: 11.5px; font-weight: 500;
 }
-.calc-passos li.alerta::before { background: var(--alerta-fundo); color: #b7791f; box-shadow: inset 0 0 0 1px var(--alerta-borda); }
-.calc-passos strong { font-size: .93rem; font-weight: 600; }
+.calc-passos > li.passo-alerta::before { background: var(--alerta-fundo); color: #b7791f; box-shadow: inset 0 0 0 1px var(--alerta-borda); }
+.calc-passos > li > strong { font-size: .93rem; font-weight: 600; }
 .calc-passos code { align-self: flex-start; font-family: var(--fonte-mono); font-size: .8rem; padding: 3px 8px; border-radius: var(--raio); background: var(--superficie); border: 1px solid var(--borda); }
 .calc-conta { font-family: var(--fonte-mono); font-size: .8rem; color: var(--texto-suave); }
-.calc-passos p { margin: 0; font-size: .9rem; line-height: 1.55; }
+.calc-passos > li > p { margin: 0; font-size: .9rem; line-height: 1.55; }
 .calc-referencias ol { margin: 0 0 12px; padding-left: 20px; font-size: .84rem; color: var(--texto-suave); display: flex; flex-direction: column; gap: 6px; }
 
 @media (max-width: 900px) {
   .calc-conteudo { padding: 16px; }
 }
+
+/* Contexto clínico da calculadora */
+.calc-contexto { margin-top: 14px; }
+.calc-contexto .ajuda { margin: 0; }
+.calc-contexto .chip-escolhido.livre { border-style: dashed; color: var(--texto-suave); }
+.calc-itens { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: .9rem; line-height: 1.55; }
