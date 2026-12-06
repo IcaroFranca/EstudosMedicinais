@@ -79,3 +79,45 @@ export function sumir(elemento, depois) {
   elemento.addEventListener('animationend', fim, { once: true });
   setTimeout(fim, 260); // garantia, se o navegador não avisar o fim (aba em segundo plano)
 }
+
+/**
+ * Abre e fecha um <details> deslizando a altura, em vez de pular. Escuta no próprio <details>,
+ * então continua valendo quando o conteúdo (e o <summary>) é recriado. Com "reduzir movimento",
+ * fica o comportamento normal do navegador.
+ */
+export function animarDetalhes(detalhes, duracao = 300) {
+  // flow-root: a margem do conteúdo fica dentro do bloco, aberto ou animando (senão a altura
+  // final da animação passaria da de repouso e o bloco "assentaria" no fim)
+  detalhes.classList.add('detalhes-animados');
+  let animacao = null;
+  detalhes.addEventListener('click', (e) => {
+    const resumo = e.target.closest('summary');
+    if (!resumo || resumo.parentElement !== detalhes || reduzir.matches) return;
+    e.preventDefault();
+    const de = detalhes.getBoundingClientRect().height;
+    animacao?.cancel();
+    const abrir = !detalhes.open || detalhes.classList.contains('fechando');
+    detalhes.classList.remove('fechando');
+    detalhes.open = true;
+    const para = abrir ? detalhes.getBoundingClientRect().height : resumo.getBoundingClientRect().height;
+    if (!abrir) detalhes.classList.add('fechando');
+    detalhes.style.overflow = 'hidden';
+    animacao = detalhes.animate({ height: [`${de}px`, `${para}px`] }, { duration: duracao, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    const esta = animacao;
+    const fim = () => {
+      if (animacao !== esta) return; // outra animação começou no meio
+      clearTimeout(garantia);
+      esta.cancel();
+      detalhes.style.overflow = '';
+      if (detalhes.classList.contains('fechando')) {
+        detalhes.classList.remove('fechando');
+        detalhes.open = false;
+      }
+      animacao = null;
+    };
+    esta.onfinish = fim;
+    esta.oncancel = () => { if (animacao !== esta) return; detalhes.style.overflow = ''; };
+    // Garantia: com a aba em segundo plano o navegador pode congelar a animação e o fim não chegar
+    const garantia = setTimeout(fim, duracao + 150);
+  });
+}

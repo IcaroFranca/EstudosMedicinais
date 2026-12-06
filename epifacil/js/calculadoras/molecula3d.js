@@ -18,6 +18,8 @@
 //       credito: fonte da estrutura
 //   }] }
 
+import { animarDetalhes } from './animacao.js';
+
 const el = (tag, props = {}, ...filhos) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -141,6 +143,7 @@ export function criarCartao3D(config) {
   const explicacao = el('div', { class: 'mol-texto' });
   // No celular, a explicação fica num "Saiba mais" fechado; no computador, sempre aberta
   const saibaMais = el('details', { class: 'mol-saiba-mais' }, el('summary', {}, 'Saiba mais'), explicacao);
+  animarDetalhes(saibaMais);
   const celular = matchMedia('(max-width: 760px)');
   const ajustarSaibaMais = () => { saibaMais.open = !celular.matches; };
   ajustarSaibaMais();

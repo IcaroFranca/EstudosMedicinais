@@ -6,6 +6,7 @@
 import { carregarFormulario, tabular } from '../tabnet.js';
 import { criarCombo } from '../combo.js';
 import { fmt } from './estrutura.js';
+import { animarDetalhes } from './animacao.js';
 import { lerTabulacao, indicadoresDemograficos, descreverFormato } from './piramide-calculo.js';
 
 const DEF = 'ibge/cnv/popsvs2024br.def';
@@ -255,6 +256,7 @@ function criarPagina(def) {
   const legendaComparacao = el('p', { class: 'piramide-legenda', hidden: true },
     el('span', { class: 'piramide-amostra-contorno', 'aria-hidden': 'true' }), textoComparacao, botaoAlternar);
   const tabela = el('details', { class: 'piramide-tabela' });
+  animarDetalhes(tabela);
   const fonte = el('p', { class: 'mol-credito' }, 'Fonte: Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).');
   const resultado = el('section', { class: 'cartao calc-resultado piramide-resultado' },
     estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
