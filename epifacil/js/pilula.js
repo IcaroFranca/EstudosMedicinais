@@ -4,7 +4,7 @@
 // Com "reduzir movimento" ligado no sistema, pula direto.
 import { reduzir } from './animar.js';
 
-const DURACAO = 480;
+const DURACAO = 340;
 const MOLA = 'cubic-bezier(.34, 1.56, .64, 1)';
 
 export function iniciarPilula() {
@@ -70,7 +70,7 @@ export function iniciarPilula() {
       { transform: 'scale(1.22) rotate(-8deg)', offset: 0.4 },
       { transform: 'scale(.95) rotate(3deg)', offset: 0.7 },
       { transform: 'scale(1) rotate(0deg)' },
-    ], { duration: 480, delay: DURACAO * 0.45, easing: MOLA });
+    ], { duration: 380, delay: DURACAO * 0.4, easing: MOLA });
   };
 
   // A aba aberta muda quando js/vistas.js troca o aria-current
