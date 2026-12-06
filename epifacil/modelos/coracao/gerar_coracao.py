@@ -264,9 +264,8 @@ def suavizar(ob):
     marca = ob.data.attributes['tampa'].data if 'tampa' in ob.data.attributes else None
     for p in ob.data.polygons:
         p.use_smooth = not (marca and marca[p.index].value)   # a tampa do corte fica plana
-    # Arestas vivas onde o ângulo é grande (a borda do corte): sem isso, as faces planas do corte
-    # ficam com estrias de sombra em leque
-    ob.data.set_sharp_from_angle(angle=math.radians(40))
+    # A borda do corte já fica viva porque a tampa é solta das paredes (cortar): arestas vivas pelo
+    # ângulo quebrariam o sombreado nas dobras de fora
 
 
 # ---------------------------------------------------------------- cores por vértice
@@ -307,30 +306,34 @@ def pintar(ob, cor_de):
     me.color_attributes.active_color = attr
 
 
-def cores_miocardio(X, Y, Z, rotulo=False, no_corte=None):
-    n = len(X)
-    if no_corte is None:
-        no_corte = np.zeros(n, dtype=bool)   # a tampa do corte é pintada à parte (pintar)
-    sdf_vasos = {nome: Tubo(p, rp).sdf(X, Y, Z) for nome, p, rp, rl, tipo in VASOS}
-    sdf_vasos.update({nome: tubo.sdf(X, Y, Z) - 0.05 for nome, tubo, tipo in CORONARIAS_ASSENTADAS})
-    camaras = np.minimum.reduce([e.sdf(X, Y, Z) for e in (VE_FORA, VD_FORA, AE_FORA, AD_FORA)])
+def suave(a, b, x):
+    """smoothstep: 0 em a, 1 em b (a > b também vale, para descer)."""
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def cores_miocardio(X, Y, Z):
+    """
+    Cor de cada vértice, com transições suaves (numa faixa de uns 5 mm) entre o músculo, o endocárdio
+    e os vasos: uma troca seca de cor, vértice a vértice, fica serrilhada.
+    """
+    base = {k: np.array(linear(srgb(v)), dtype=np.float32) for k, v in CORES.items()}
+    camaras = np.minimum.reduce([e.sdf(X, Y, Z) for e in (VE_FORA, VD_FORA, AE_FORA, AD_FORA, *AURICULAS)])
     cav = np.minimum.reduce([e.sdf(X, Y, Z) for e in (VE_DENTRO, VD_DENTRO, AE_DENTRO, AD_DENTRO)])
-    saida = []
-    base = {k: np.array(linear(srgb(v))) for k, v in CORES.items()}
-    tipo_de = {nome: tipo for nome, p, rp, rl, tipo in VASOS}
-    tipo_de.update({nome: tipo for nome, tubo, tipo in CORONARIAS_ASSENTADAS})
-    for i in range(n):
-        vaso, dv = min(((k, v[i]) for k, v in sdf_vasos.items()), key=lambda kv: kv[1])
-        if no_corte[i]:
-            c = 'corte'
-        elif dv < camaras[i] - 0.25 and dv < 0.3:
-            c = tipo_de[vaso]
-        elif cav[i] < 0.15:
-            c = 'endocardio'
-        else:
-            c = 'musculo'
-        saida.append(c if rotulo else base[c])
-    return saida
+    tubos = [(Tubo(p, rp), tipo) for _, p, rp, _, tipo in VASOS] + [(t, tipo) for _, t, tipo in CORONARIAS_ASSENTADAS]
+    peso = {'arterial': np.zeros(len(X), dtype=np.float32), 'venoso': np.zeros(len(X), dtype=np.float32)}
+    for tubo, tipo in tubos:
+        dv = tubo.sdf(X, Y, Z)
+        # É vaso onde a superfície está bem mais perto do tubo que das câmaras, e junto do tubo
+        w = suave(0.05, 0.5, camaras - dv) * suave(0.6, 0.2, dv)
+        peso[tipo] = np.maximum(peso[tipo], w)
+    cor = np.tile(base['musculo'], (len(X), 1))
+    we = suave(0.4, 0.05, cav)[:, None]
+    cor = cor * (1 - we) + base['endocardio'] * we
+    for tipo in ('arterial', 'venoso'):
+        w = peso[tipo][:, None]
+        cor = cor * (1 - w) + base[tipo] * w
+    return cor
 
 
 # ---------------------------------------------------------------- movimento (shape keys)
@@ -480,7 +483,7 @@ def montar():
     for nome, pts, rp, rl, tipo in VASOS:
         fora = smin(fora, Tubo(pts, rp).sdf(X, Y, Z), 0.45)
     for nome, tubo, tipo in CORONARIAS_ASSENTADAS:
-        fora = smin(fora, tubo.sdf(X, Y, Z), 0.08)
+        fora = smin(fora, tubo.sdf(X, Y, Z), 0.18)   # junção suave: rasa demais, a malha faz dentinhos
     dentro = uniao([VE_DENTRO, VD_DENTRO, AE_DENTRO, AD_DENTRO] + ORIFICIOS, (X, Y, Z), 0.5)
     for nome, pts, rp, rl, tipo in VASOS:
         # A luz passa um pouco da ponta do vaso, para ele ficar aberto
@@ -627,6 +630,9 @@ def renders(pasta):
     for nome, rot, energia in (('chave', (50, 0, -30), 3.5), ('preench', (60, 0, 140), 1.5), ('contra', (120, 0, 30), 2.0)):
         luz = bpy.data.objects.new(nome, bpy.data.lights.new(nome, 'SUN'))
         luz.data.energy = energia
+        # Sol de sombra suave: o de sombra dura serrilha nas dobras entre os vasos e os átrios
+        luz.data.angle = math.radians(12)
+        luz.data.use_shadow = arg('--sombras', 'suaves') != 'nao'
         luz.rotation_euler = Euler([math.radians(a) for a in rot])
         sc.collection.objects.link(luz)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
