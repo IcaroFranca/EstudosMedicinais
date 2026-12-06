@@ -16,8 +16,9 @@ export const NOMES_DISTURBIO = {
   alcResp: 'alcalose respiratória',
 };
 
-// esperado: distúrbios que a causa costuma provocar (basta um deles aparecer para "bater")
-export const CAUSAS = [
+// esperado: distúrbios que a causa costuma provocar (basta um deles aparecer para "bater").
+// Aqui ficam agrupadas por distúrbio; a lista exportada sai em ordem alfabética.
+const LISTA = [
   // Acidose metabólica com ânion gap elevado
   { id: 'cad', nome: 'Cetoacidose diabética', sinonimos: ['CAD', 'diabetes descompensado', 'hiperglicemia', 'cetose'], esperado: ['acMetAG'], porque: 'Sem insulina, o fígado produz corpos cetônicos (ácidos) que consomem o bicarbonato.' },
   { id: 'cetoacidose-alcoolica', nome: 'Cetoacidose alcoólica', sinonimos: ['alcoolismo', 'etilismo'], esperado: ['acMetAG'], porque: 'Jejum com álcool aumenta a produção de corpos cetônicos.' },
@@ -65,23 +66,15 @@ export const CAUSAS = [
   { id: 'ventilacao-mecanica', nome: 'Ventilação mecânica excessiva', sinonimos: ['ventilador', 'intubado', 'VM'], esperado: ['alcResp', 'acResp'], porque: 'O ventilador ajustado com volume ou frequência altos demais elimina CO₂ (ou retém, se ajustado baixo).' },
 ];
 
+export const CAUSAS = [...LISTA].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** Causas cujo nome ou sinônimo contém todas as palavras digitadas. Sem termo, devolve todas. */
+/** Causas cujo nome ou sinônimo contém todas as palavras digitadas, em ordem alfabética. Sem termo, devolve todas. */
 export function buscarCausas(termo) {
   const palavras = semAcento(termo).split(/\s+/).filter(Boolean);
   if (!palavras.length) return CAUSAS;
-  return CAUSAS
-    .map((c) => {
-      const nome = semAcento(c.nome);
-      const sinonimos = c.sinonimos.map(semAcento);
-      const bateNome = palavras.every((p) => nome.includes(p));
-      const sinonimo = sinonimos.find((s) => palavras.every((p) => s.includes(p)));
-      return { c, nota: bateNome ? (nome.startsWith(palavras[0]) ? 0 : 1) : sinonimo != null ? 2 : -1, sinonimo };
-    })
-    .filter((x) => x.nota >= 0)
-    .sort((a, b) => a.nota - b.nota)
-    .map((x) => x.c);
+  return CAUSAS.filter((c) => [c.nome, ...c.sinonimos].map(semAcento).some((t) => palavras.every((p) => t.includes(p))));
 }
 
 /** Causa do catálogo cujo nome ou sinônimo é exatamente o texto (sem acento nem maiúsculas). */
