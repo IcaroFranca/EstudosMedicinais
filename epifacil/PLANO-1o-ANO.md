@@ -56,9 +56,59 @@ Só o 1º ano, que corresponde aos semestres 1 e 2. Organizado por disciplina, d
 
 Dá para contornar com bancos abertos (Wikimedia, Open Anatomy), mas é preciso conferir a licença de cada imagem.
 
+## Modelos 3D e tabela periódica
+
+A regra geral: cada modelo 3D entra **ligado a uma ferramenta que já existe**, nunca solto.
+
+### 🟢 Moléculas e proteínas em 3D
+
+Bibliotecas prontas para o navegador (3Dmol.js, NGL, Mol*) e dados abertos: PubChem para moléculas pequenas e PDB para proteínas (domínio público, CC0). Não precisa modelar nada.
+
+- **Biofísica, ácido-base (já pronta):** hemoglobina e o efeito Bohr, ou a anidrase carbônica (CO₂ + H₂O ⇌ HCO₃⁻). É a porta de entrada para testar a biblioteca.
+- **Biofísica, potencial de membrana:** o canal de K⁺, para explicar a equação de Nernst.
+- **Biofísica, osmolaridade:** a aquaporina.
+- **Bioquímica, cinética enzimática:** a enzima com o sítio ativo e o inibidor competitivo ocupando o lugar do substrato.
+- **Bioquímica, vias metabólicas:** a molécula intermediária de cada passo da glicólise (glicose, frutose-1,6-bisfosfato, piruvato, ATP).
+
+### 🟢 Tabela periódica (apoio, não ferramenta própria)
+
+Dados de elementos também são abertos (o PubChem tem a tabela em JSON).
+
+- Na calculadora de Nernst, clicar em K⁺, Na⁺, Ca²⁺ ou Cl⁻ abre o elemento na tabela.
+- Destaque dos elementos do corpo humano (C, H, O, N, Ca, P, Fe, I…) com o papel biológico de cada um.
+
+### 🟡 Átomos e prótons animados
+
+O encaixe natural é **Imagenologia I**:
+
+- **Ressonância magnética:** os prótons de hidrogênio girando num campo magnético.
+- **Raio-X e TC:** a interação da radiação com os átomos, ou seja, por que o osso aparece branco e o ar aparece preto.
+
+Também serve para mostrar o H⁺ na escala de pH, na Biofísica. Fora isso, não vale investir em modelo atômico detalhado: o retorno para o aluno de medicina é pequeno.
+
+### 🟡 Coração em 3D
+
+Um único órgão para começar, ligado à **Fisiologia I** (débito cardíaco, fração de ejeção), sem abrir a frente inteira de Anatomia.
+
+### 🔴 Atlas de órgãos
+
+Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **BodyParts3D**, de onde o Z-Anatomy saiu (CC BY-SA).
+
+- **Otimizar** cada órgão para a web (GLB leve), senão trava no celular.
+- **Nomear e tornar clicáveis** as estruturas, que é o que transforma o modelo num quiz.
+- **Licença:** a CC BY-SA exige dar o crédito e manter a mesma licença nos modelos modificados. Não impede o site, mas precisa constar.
+
+| Item | Onde entra | Dificuldade |
+|---|---|---|
+| Molécula ou proteína 3D | Bioquímica (cinética, vias) e Biofísica | 🟢 baixa |
+| Tabela periódica | Apoio à Biofísica e à Bioquímica | 🟢 baixa |
+| Próton e átomo animados | Imagenologia I (RM, raio-X) | 🟡 média |
+| Coração 3D | Fisiologia I | 🟡 média |
+| Atlas de órgãos | Anatomia | 🔴 alta |
+
 ## Ordem sugerida
 
-1. **Biofísica: ácido-base.** É curta, útil e serve para montar a estrutura de calculadora do site.
+1. **Biofísica: ácido-base.** ✅ Pronta. Próximo passo nela: hemoglobina ou anidrase carbônica em 3D, para testar a biblioteca de moléculas.
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet.
 3. **Fisiologia I:** usa a mesma estrutura de calculadora.
 4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
