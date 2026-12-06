@@ -252,9 +252,13 @@ function criarPagina(def) {
     el('div', { class: 'grade-campos piramide-campos' },
       el('label', { for: 'piramide-local' }, el('span', { class: 'calc-rotulo-campo' }, 'Local'), entradaLocal),
       el('label', { for: 'piramide-ano' }, el('span', { class: 'calc-rotulo-campo' }, 'Ano'), selAno),
-      el('label', { for: 'piramide-comparar' }, el('span', { class: 'calc-rotulo-campo' }, 'Comparar com'), selComparar)),
-    el('div', { class: 'calc-acoes' },
-      el('div', { class: 'calc-exemplos', role: 'group', 'aria-label': 'Escala' }, el('span', { class: 'calc-exemplos-titulo' }, 'Escala'), el('div', { class: 'seletor-segmentado' }, chips))));
+      el('label', { for: 'piramide-comparar' }, el('span', { class: 'calc-rotulo-campo' }, 'Comparar com'), selComparar)));
+  // Escala: barra fixa no topo do cartão da pirâmide, antes do aviso de carregamento e do cabeçalho,
+  // que aparecem e somem (mesmo padrão da barra de modo das calculadoras)
+  const barraEscala = el('div', { class: 'calc-barra-modo' },
+    el('div', { class: 'calc-escolha' },
+      el('span', { class: 'calc-rotulo-campo', id: 'piramide-escala-rotulo' }, 'Escala'),
+      el('div', { class: 'calc-escolha-opcoes seletor-segmentado', role: 'group', 'aria-labelledby': 'piramide-escala-rotulo' }, chips)));
 
   const estado = el('p', { class: 'calc-vazio', 'aria-live': 'polite' }, 'Carregando a tabela de população do TabNet…');
   const cabecalho = el('div', { class: 'piramide-cabecalho' });
@@ -268,7 +272,7 @@ function criarPagina(def) {
   animarDetalhes(tabela);
   const fonte = el('p', { class: 'mol-credito' }, 'Fonte: Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).');
   const resultado = el('section', { class: 'cartao calc-resultado piramide-resultado' },
-    estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
+    barraEscala, estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
   const indicadores = el('section', { class: 'cartao calc-resultado', hidden: true });
 
   const referencias = el('section', { class: 'cartao calc-referencias' },

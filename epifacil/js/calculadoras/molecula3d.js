@@ -193,8 +193,9 @@ export function criarCartao3D(config) {
   const cartao = el('section', { class: 'cartao calc-3d' },
     el('h2', {}, config.titulo),
     config.descricao ? el('p', { class: 'mol-descricao' }, config.descricao) : null,
-    caixaReacao,
+    // As abas vêm antes da caixa da reação, que aparece e some: assim não mudam de lugar
     abas,
+    caixaReacao,
     el('div', { class: 'mol-corpo' },
       moldura,
       el('div', { class: 'mol-lado' }, controles, legenda, textoEstado)),
