@@ -122,7 +122,42 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 
 1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. O 3D reage ao resultado: estado T na acidemia, R na alcalemia, anidrase com acetazolamida.
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet. Indicadores ✅ prontos (`js/calculadoras/indicadores.js`), com IC 95% e as classificações da RIPSA. Pirâmide etária ✅ pronta (`js/calculadoras/piramide.js`): Brasil, UF ou município, de 2000 a 2025, com comparação entre anos e os indicadores demográficos da RIPSA.
-3. **Fisiologia I:** usa a mesma estrutura de calculadora.
-4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
-5. **Flashcards,** que servem para Histologia, Embriologia e Anatomia sem depender de imagens nossas.
-6. **Biofísica: potencial de membrana e osmolaridade,** com o canal de K⁺ e a aquaporina em 3D. Só depois delas a galeria de moléculas tem o que reunir.
+3. **Biofísica: o resto da disciplina.** Vem antes da Fisiologia I porque a Biofísica é do 1º semestre e a Fisiologia I do 2º, e porque prepara o terreno para ela.
+   - **Potencial de membrana primeiro:** Nernst para cada íon e Goldman para a membrana, com o canal de K⁺ em 3D. É aqui que nasce o **controle deslizante** e o **gráfico que se redesenha ao vivo**, dois componentes que a cinética enzimática e a lei de Poiseuille vão reaproveitar. Os íons (K⁺, Na⁺, Ca²⁺, Cl⁻) já abrem a tabela periódica.
+   - **Osmolaridade:** osmolaridade calculada e gap osmolar, com a aquaporina em 3D.
+   - **Física da circulação:** Poiseuille (o raio cai pela metade, o fluxo cai 16 vezes) e Reynolds. Usa o controle deslizante e prepara a resistência vascular da Fisiologia I.
+4. **Fisiologia I,** em três calculadoras, na ordem do semestre:
+   - **Cardiovascular:** débito cardíaco, PAM, resistência vascular e fração de ejeção. A resistência aponta para a lei de Poiseuille.
+   - **Respiratório:** equação do gás alveolar, gradiente alvéolo-arterial e PaO₂/FiO₂. Usa a mesma gasometria do ácido-base: um botão "levar esta gasometria" passa pH e pCO₂ de uma calculadora para a outra.
+   - **Renal:** clearance, fração de filtração e TFG estimada pela CKD-EPI 2021 (a versão sem raça). Aponta para a osmolaridade.
+   - **Coração em 3D,** depois das três calculadoras, ligado ao débito cardíaco e à fração de ejeção. É o primeiro teste com modelo de órgão (GLB), separado do 3Dmol.js.
+5. **Bioquímica:**
+   - **Cinética enzimática,** com o controle deslizante e o gráfico do potencial de membrana, e a enzima em 3D com o inibidor competitivo no sítio ativo. O 3D reage ao botão do inibidor, do mesmo jeito que a hemoglobina reage ao pH.
+   - **Calculadora de soluções** junto, porque é curta: molaridade, diluição e conversão entre mg/dL e mmol/L.
+6. **Flashcards com repetição espaçada.** Precisa de tabela nova no Supabase (lembrar do GRANT para `authenticated` e das regras de acesso por usuário). Começar com o algoritmo SM-2, que é simples e bem conhecido. Além dos baralhos da pessoa, vêm baralhos prontos tirados do que o site já tem: glossário do SUS, definições dos indicadores, distúrbios ácido-base.
+7. **Galeria de moléculas e tabela periódica.** A essa altura já existem hemoglobina, anidrase, canal de K⁺, aquaporina e a enzima da cinética, então a galeria tem o que reunir. A tabela periódica entra junto, com os elementos do corpo humano em destaque.
+8. **Conteúdo 🟡:** vias metabólicas (começando pela glicólise, com a molécula de cada passo em 3D), linha do tempo do embrião e folhetos embrionários. O quiz dos folhetos vira baralho de flashcards.
+9. **Casos integradores com IA,** por último, porque ficam melhores com as calculadoras prontas: o caso pode ter um botão que abre a calculadora já preenchida com a gasometria ou a TFG do paciente. Cada caso conta no limite do chat, como o resto da IA.
+
+**Entre um item e outro,** quando sobrar uma tarde: o **glossário do SUS**, que é só texto e ainda alimenta os flashcards.
+
+## Ligações entre as ferramentas
+
+Cada ferramenta nova deve apontar para as que já existem. É o que transforma o site num lugar de estudo, e não numa lista de calculadoras soltas.
+
+| De | Para | Como |
+|---|---|---|
+| Pirâmide etária | Indicadores de saúde | Botão "usar esta população": leva a população do município e do ano para o campo de população dos indicadores. |
+| Ácido-base | Respiratório | A mesma gasometria: pH e pCO₂ passam de uma para a outra. |
+| Potencial de membrana | Tabela periódica | Clicar num íon abre o elemento. |
+| Física da circulação | Cardiovascular | A resistência vascular explicada pela lei de Poiseuille. |
+| Osmolaridade | Renal | O rim como quem controla a osmolaridade. |
+| Qualquer calculadora | Flashcards | "Criar card disto" a partir de uma definição ou de um resultado. |
+| Casos com IA | Qualquer calculadora | Abre a calculadora já preenchida com os valores do caso. |
+
+A primeira linha é a mais barata e já dá para fazer: as duas ferramentas estão prontas.
+
+## Pendências pequenas
+
+- **Pirâmide etária:** o leitor de faixas reconhece "menos de 1", mas não "Menor 1 ano". Se o TabNet devolver essa faixa separada, ela some sem aviso. Com as faixas de 5 em 5 anos de hoje não acontece, mas vale aceitar as duas grafias e avisar quando uma linha não for reconhecida.
+- **Ácido-base com acetazolamida:** hoje o cartão 3D mostra só a anidrase e some a frase da hemoglobina. Com acidemia, manter também a frase do efeito Bohr na caixa.
