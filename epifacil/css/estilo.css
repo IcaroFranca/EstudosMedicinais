@@ -655,7 +655,17 @@ select {
 }
 .seletor-segmentado .chip-estilo:hover { color: var(--texto); }
 .seletor-segmentado .chip-estilo[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--texto) 14%, var(--superficie)); color: var(--texto); font-weight: 600;
+  background: color-mix(in srgb, var(--texto) 14%, var(--superficie)); color: var(--texto);
+}
+/* Com a pílula (js/pilula.js), o fundo da opção marcada fica por conta dela, que desliza entre as opções.
+   O peso da fonte não muda ao marcar, para as opções não se mexerem durante a troca */
+.seletor-segmentado.com-pilula { position: relative; }
+.seletor-segmentado.com-pilula .chip-estilo { position: relative; z-index: 1; }
+.seletor-segmentado.com-pilula .chip-estilo[aria-pressed="true"] { background: transparent; }
+.pilula-seg {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: var(--raio);
+  background: color-mix(in srgb, var(--texto) 14%, var(--superficie));
+  transform-origin: 0 0; will-change: transform;
 }
 .seletor-segmentado .chip-estilo.so-icone { display: inline-flex; align-items: center; justify-content: center; padding: 6px 11px; }
 .seletor-segmentado .chip-estilo.so-icone svg { width: 16px; height: 16px; }
