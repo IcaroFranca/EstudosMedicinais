@@ -64,7 +64,7 @@ A regra geral: cada modelo 3D entra **ligado a uma ferramenta que já existe**, 
 
 - **Na mesma tela da calculadora:** o 3D explica o resultado, e numa aba separada quase ninguém faria essa ligação. O 3Dmol.js e os `.pdb` só carregam quando o cartão aparece na tela, então quem só quer o cálculo não paga por eles.
 - **Coadjuvante:** o cartão "Em 3D" fica depois do resultado e da interpretação, nunca entre o formulário e a resposta. No celular, o modelo e o resumo do estado ficam sempre à mostra, e os parágrafos de explicação ficam num "Saiba mais" fechado.
-- **Reage ao resultado (próximo passo no ácido-base):** hoje o cartão é fixo. É isso que justifica o 3D estar nessa tela.
+- **Reage ao resultado:** ✅ feito no ácido-base (`reagirAGasometria` em `js/calculadoras/acido-base-3d.js`). É isso que justifica o 3D estar nessa tela.
   - **Quem decide é o pH, não o tipo de distúrbio:** com acidemia (pH < 7,35), abre no estado T; com alcalemia (pH > 7,45), no estado R; com pH normal, mesmo num distúrbio compensado, o cartão fica como está e sem frase.
   - **O T é o estado favorecido nos tecidos, não o do paciente:** mesmo com pH 7,21 o sangue arterial continua quase todo oxigenado (estado R). O rótulo diz "estado favorecido pela acidemia nos tecidos", e a frase segue a linha "com pH 7,21 a hemoglobina solta O₂ mais fácil nos tecidos".
   - **O CO₂ também entra:** o efeito Bohr vem do H⁺ e do CO₂. Com a pCO₂ alta (acidose respiratória), a frase cita os dois.
@@ -120,7 +120,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 
 ## Ordem sugerida
 
-1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. Falta o 3D reagir ao resultado (estado T na acidemia, R na alcalemia, anidrase com acetazolamida).
+1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. O 3D reage ao resultado: estado T na acidemia, R na alcalemia, anidrase com acetazolamida.
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet.
 3. **Fisiologia I:** usa a mesma estrutura de calculadora.
 4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
