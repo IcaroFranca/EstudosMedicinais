@@ -114,6 +114,39 @@ export function criarCartao3D(config) {
   let atual = null; // { molecula, estado }
   let pedido = 0;
 
+  function criarViewer() {
+    viewer = lib.createViewer(palco, {
+      backgroundColor: 'white', backgroundAlpha: 0, antialias: true,
+      lowerZoomLimit: 8, upperZoomLimit: 400,
+      id: `mol-${Math.random().toString(36).slice(2)}`,
+    });
+    new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe(palco);
+    ligarZoomPelaRoda();
+  }
+
+  // Zoom pela roda do mouse: o do 3Dmol aproxima ao rolar para baixo. Aqui rolar para cima aproxima
+  // (como nos mapas), e o zoom desliza em vez de pular. A pinça do trackpad chega como roda com Ctrl
+  // e segue o mesmo sentido (abrir os dedos aproxima).
+  function ligarZoomPelaRoda() {
+    let falta = 0; // quanto ainda falta aplicar, em log do fator de zoom
+    let quadro = 0;
+    const passo = () => {
+      const agora = falta * 0.3;
+      falta -= agora;
+      viewer.zoom(Math.exp(agora));
+      quadro = Math.abs(falta) > 0.0005 ? requestAnimationFrame(passo) : 0;
+    };
+    // Na captura, antes de chegar ao canvas, onde o 3Dmol escuta
+    palco.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const linhas = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? palco.clientHeight : 1;
+      const delta = Math.max(-200, Math.min(200, e.deltaY * linhas));
+      falta -= delta * (e.ctrlKey ? 0.01 : 0.0018);
+      quadro ||= requestAnimationFrame(passo);
+    }, { passive: false, capture: true });
+  }
+
   async function mostrar(molecula, estado, manterCamera) {
     const meu = ++pedido;
     aviso.hidden = false;
@@ -122,10 +155,7 @@ export function criarCartao3D(config) {
       lib ??= await carregarBiblioteca();
       const texto = await lerArquivo(estado.arquivo);
       if (meu !== pedido) return;
-      if (!viewer) {
-        viewer = lib.createViewer(palco, { backgroundColor: 'white', backgroundAlpha: 0, antialias: true, id: `mol-${Math.random().toString(36).slice(2)}` });
-        new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe(palco);
-      }
+      if (!viewer) criarViewer();
       const camera = manterCamera ? viewer.getView() : null;
       viewer.removeAllModels();
       viewer.removeAllShapes();
