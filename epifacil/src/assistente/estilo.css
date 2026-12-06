@@ -170,6 +170,24 @@
     .balao-usuario { max-width: 92%; }
   }
 
+  /* Animações: cada mensagem entra ao ser criada (o React mantém as antigas, então só a nova anima);
+     a do usuário vem da direita, a do assistente e as ferramentas sobem com um pequeno quique */
+  .mensagens > .balao-usuario { animation: assistente-entra-direita .5s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: right bottom; }
+  .mensagens > :not(.balao-usuario) { animation: assistente-entra .55s cubic-bezier(.34, 1.56, .64, 1) both; }
+  .boas-vindas > *, .sugestoes > .sugestao { animation: assistente-entra .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+  .boas-vindas > :nth-child(2) { animation-delay: 70ms; }
+  .boas-vindas > :nth-child(3) { animation-delay: 140ms; }
+  .boas-vindas > :nth-child(4) { animation-delay: 420ms; }
+  .sugestoes > .sugestao:nth-child(1) { animation-delay: 180ms; }
+  .sugestoes > .sugestao:nth-child(2) { animation-delay: 230ms; }
+  .sugestoes > .sugestao:nth-child(3) { animation-delay: 280ms; }
+  .sugestoes > .sugestao:nth-child(4) { animation-delay: 330ms; }
+  .sugestoes > .sugestao:nth-child(n+5) { animation-delay: 380ms; }
+  .anexos > .anexo { animation: assistente-pop .4s cubic-bezier(.34, 1.56, .64, 1) both; }
+  @media (prefers-reduced-motion: reduce) {
+    .mensagens > *, .boas-vindas > *, .sugestoes > .sugestao, .anexos > .anexo { animation: none; }
+  }
+
   /* Na janela de login de Minhas análises, o popup já é o cartão */
   &.janela-login .login { padding: 0; }
   &.janela-login .login-cartao { width: 100%; border: 0; box-shadow: none; background: none; }
@@ -178,3 +196,12 @@
 @keyframes assistente-girar { to { transform: rotate(360deg); } }
 @keyframes assistente-pulsar { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 @keyframes assistente-piscar { to { visibility: hidden; } }
+@keyframes assistente-entra {
+  from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes assistente-entra-direita {
+  from { opacity: 0; transform: translateX(18px) scale(.94); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes assistente-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
