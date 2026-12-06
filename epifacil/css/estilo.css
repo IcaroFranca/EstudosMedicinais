@@ -1049,3 +1049,37 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   .calc-entra, .calc-contexto .chip-escolhido.novo, .calc-contexto .chip-escolhido.saindo,
   .calc-passos > li.passo-alerta.calc-entra::before { animation: none !important; }
 }
+
+/* Pirâmide etária (js/calculadoras/piramide.js). Cores validadas (contraste, daltonismo) nos dois temas */
+.vista-piramide { --cor-homens: #3d6db0; --cor-mulheres: #c8574b; }
+:root[data-tema-efetivo="dark"] .vista-piramide { --cor-homens: #6f9ad6; --cor-mulheres: #e07a6e; }
+.piramide-campos { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+@media (max-width: 760px) { .piramide-campos { grid-template-columns: 1fr; } }
+.piramide-resultado.carregando .piramide-palco, .piramide-resultado.carregando .piramide-cabecalho { opacity: .45; transition: opacity .2s; }
+.piramide-cabecalho:empty { display: none; }
+.piramide-palco { position: relative; margin-top: 14px; }
+.piramide-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--fonte); }
+.piramide-homens { fill: var(--cor-homens); }
+.piramide-mulheres { fill: var(--cor-mulheres); }
+.piramide-grade { stroke: var(--borda); stroke-width: 1; }
+.piramide-eixo { fill: var(--texto-suave); font-family: var(--fonte-mono); font-size: 10.5px; }
+.piramide-idade { fill: var(--texto-suave); font-family: var(--fonte-mono); font-size: 11px; }
+.piramide-lado { fill: var(--texto); font-size: 12.5px; font-weight: 600; }
+.piramide-contorno { fill: none; stroke: var(--texto); stroke-width: 1.5; stroke-linejoin: round; opacity: .85; }
+.piramide-alvo { fill: transparent; cursor: default; }
+.piramide-alvo:hover { fill: color-mix(in srgb, var(--texto) 5%, transparent); }
+.piramide-dica {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; width: max-content; max-width: min(420px, 96%);
+  padding: 7px 11px; border-radius: var(--raio); background: var(--cartao); border: 1px solid var(--borda-forte);
+  box-shadow: var(--sombra-flutuante); font-size: .8rem; line-height: 1.4;
+}
+.piramide-dica[hidden] { display: none; }
+.piramide-dica strong { font-size: .86rem; }
+.piramide-legenda { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: .84rem; color: var(--texto-suave); }
+.piramide-legenda[hidden] { display: none; }
+.piramide-amostra-contorno { flex: none; width: 18px; height: 10px; border: 1.5px solid var(--texto); border-left: 0; opacity: .85; }
+.piramide-tabela { margin-top: 12px; }
+.piramide-tabela > summary { cursor: pointer; width: fit-content; font-size: .88rem; font-weight: 600; color: var(--destaque); }
+.piramide-tabela td:not(:first-child), .piramide-tabela th:not(:first-child) { text-align: right; }
+.piramide-formato { margin: 12px 0 4px; }

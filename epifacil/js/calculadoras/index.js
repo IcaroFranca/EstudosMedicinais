@@ -4,8 +4,9 @@
 import { criarLinkSidebar, criarPaginaCalculadora } from './estrutura.js';
 import { acidoBase } from './acido-base.js';
 import { indicadores } from './indicadores.js';
+import { piramide } from './piramide.js';
 
-export const CALCULADORAS = [acidoBase, indicadores];
+export const CALCULADORAS = [acidoBase, indicadores, piramide];
 
 export function iniciarCalculadoras() {
   const nav = document.querySelector('#sidebar nav');
@@ -15,5 +16,6 @@ export function iniciarCalculadoras() {
   titulo.className = 'sidebar-titulo';
   titulo.textContent = 'Calculadoras';
   nav.append(titulo, ...CALCULADORAS.map(criarLinkSidebar));
-  ondeFicam.append(...CALCULADORAS.map(criarPaginaCalculadora));
+  // Uma calculadora com tela própria (como a pirâmide) traz criarPagina; as outras usam a estrutura comum
+  ondeFicam.append(...CALCULADORAS.map((def) => (def.criarPagina ? def.criarPagina(def) : criarPaginaCalculadora(def))));
 }

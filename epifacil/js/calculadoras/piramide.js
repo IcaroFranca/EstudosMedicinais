@@ -1,0 +1,457 @@
+// Pirâmide etária (Introdução à Saúde Coletiva, 1º ano): a pessoa escolhe o Brasil, uma UF ou um
+// município e o ano; a população por faixa etária e sexo vem do TabNet (estimativas do Ministério
+// da Saúde) e vira a pirâmide em SVG, com os indicadores demográficos da RIPSA.
+// Os cálculos ficam em piramide-calculo.js; aqui só a busca e a tela.
+
+import { carregarFormulario, tabular } from '../tabnet.js';
+import { criarCombo } from '../combo.js';
+import { fmt } from './estrutura.js';
+import { lerTabulacao, indicadoresDemograficos, descreverFormato } from './piramide-calculo.js';
+
+const DEF = 'ibge/cnv/popsvs2024br.def';
+const SVG = 'http://www.w3.org/2000/svg';
+
+const el = (tag, props = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f);
+  return e;
+};
+const svg = (tag, attrs = {}) => {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
+
+const int = (x) => fmt(x, 0);
+const pct = (x) => fmt(x, x < 10 ? 1 : 0);
+const semAcento = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const tituloProprio = (t) => t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+  .replace(/\b(D[aeo]s?|E)\b/g, (m) => m.toLowerCase());
+
+// Nomes com acento dos municípios (o TabNet manda "GOIANIA"): gerado da API de localidades do IBGE
+let nomesIBGE = null;
+const carregarNomes = () => (nomesIBGE ??= fetch('/dados/municipios-ibge.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+
+/** Lê o formulário do TabNet e monta a lista de locais (Brasil, UFs e municípios). */
+async function prepararLocais() {
+  const [form, nomes] = await Promise.all([carregarFormulario(DEF), carregarNomes()]);
+  const selecao = (nome) => form.selecoes.find((s) => s.nome === nome);
+  const filtroUF = selecao('SUnidade_da_Federação');
+  const filtroMun = selecao('SMunicípio');
+  if (!filtroUF || !filtroMun) throw new Error('A tabela de população do TabNet mudou de formato.');
+  const locais = [{ tipo: 'brasil', nome: 'Brasil', rotulo: 'Brasil', detalhe: 'país' }];
+  for (const o of filtroUF.opcoes) locais.push({ tipo: 'uf', filtro: filtroUF.nome, valor: o.valor, nome: o.rotulo, rotulo: o.rotulo, detalhe: 'unidade da federação' });
+  for (const o of filtroMun.opcoes) {
+    const m = o.rotulo.match(/^(\d{6})\s+(.+)$/);
+    if (!m) continue; // "MUNICIPIO IGNORADO - RO"
+    const [nome, uf] = nomes[m[1]] ?? [tituloProprio(m[2]), ''];
+    locais.push({ tipo: 'mun', filtro: filtroMun.nome, valor: o.valor, nome: uf ? `${nome} (${uf})` : nome, rotulo: uf ? `${nome} · ${uf}` : nome, detalhe: 'município' });
+  }
+  for (const l of locais) l.busca = semAcento(l.rotulo);
+  const opcao = (lista, rotulo) => lista.find((o) => semAcento(o.rotulo) === semAcento(rotulo))?.valor;
+  const campos = {
+    linha: opcao(form.linha, 'Faixa Etária 2'),
+    coluna: opcao(form.coluna, 'Sexo'),
+    incremento: form.incremento[0]?.valor,
+  };
+  if (!campos.linha || !campos.coluna || !campos.incremento) throw new Error('A tabela de população do TabNet mudou de formato.');
+  // Anos: "pop25.dbf" → 2025, do mais novo para o mais antigo
+  const anos = form.arquivos.map((a) => ({ arquivo: a.valor, ano: Number(a.rotulo) }))
+    .filter((a) => Number.isFinite(a.ano)).sort((a, b) => b.ano - a.ano);
+  return { form, locais, campos, anos };
+}
+
+function buscarLocais(locais, termo) {
+  const palavras = semAcento(termo).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return locais.filter((l) => l.tipo !== 'mun');
+  const achados = locais.filter((l) => palavras.every((p) => l.busca.includes(p)));
+  const inicio = palavras.join(' ');
+  achados.sort((a, b) => (b.busca.startsWith(inicio) - a.busca.startsWith(inicio))
+    || (a.tipo === 'mun') - (b.tipo === 'mun') || a.busca.localeCompare(b.busca));
+  return achados.slice(0, 40);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Desenho da pirâmide em SVG
+
+const MEIO = 56;      // coluna das idades, no centro
+const MARGEM = 14;
+const LINHA = 22;     // altura de cada faixa (barra de 20 px + 2 px de espaço)
+const BARRA = 20;
+const TOPO = 34;      // espaço para "Homens" e "Mulheres"
+const BASE = 30;      // eixo de baixo
+
+// Passo "redondo" para o eixo: 1, 2 ou 5 vezes uma potência de 10
+function passoRedondo(maximo, divisoes = 4) {
+  const bruto = maximo / divisoes;
+  const pot = 10 ** Math.floor(Math.log10(bruto));
+  return [1, 2, 5, 10].map((m) => m * pot).find((p) => p >= bruto) ?? 10 * pot;
+}
+
+// Barra com a ponta de fora arredondada (4 px) e a base reta, encostada no centro
+function barra(x0, y, w, lado) {
+  if (w <= 0) return '';
+  const r = Math.min(4, w / 2, BARRA / 2);
+  if (lado < 0) { // homens: cresce para a esquerda a partir de x0
+    const x = x0 - w;
+    return `M${x0},${y}H${x + r}A${r},${r} 0 0 0 ${x},${y + r}V${y + BARRA - r}A${r},${r} 0 0 0 ${x + r},${y + BARRA}H${x0}Z`;
+  }
+  const x = x0 + w;
+  return `M${x0},${y}H${x - r}A${r},${r} 0 0 1 ${x},${y + r}V${y + BARRA - r}A${r},${r} 0 0 1 ${x - r},${y + BARRA}H${x0}Z`;
+}
+
+// Contorno em degraus de uma pirâmide (para comparar com outro ano ou lugar)
+function contorno(valores, escala, x0, lado) {
+  let d = '';
+  valores.forEach((v, i) => {
+    const x = x0 + lado * v * escala;
+    const y = TOPO + i * LINHA;
+    d += `${i ? 'L' : 'M'}${x},${y}V${y + LINHA}`;
+  });
+  return d;
+}
+
+// Desenha na largura real do quadro (e não numa largura fixa encolhida), para os textos
+// manterem o tamanho no celular
+function desenhar({ atual, comparacao, emPercentual, aoPassar, largura: LARGURA }) {
+  // Linhas de cima para baixo: dos mais velhos para os mais novos
+  const grupos = [...atual.piramide.grupos].reverse();
+  const valor = (p, g, sexo) => {
+    const x = p.grupos.find((h) => h.inicio === g.inicio)?.[sexo] ?? 0;
+    return emPercentual ? (x / p.total) * 100 : x;
+  };
+  const series = [atual, comparacao].filter(Boolean).map((s) => ({
+    homens: grupos.map((g) => valor(s.piramide, g, 'homens')),
+    mulheres: grupos.map((g) => valor(s.piramide, g, 'mulheres')),
+  }));
+  const maximo = Math.max(...series.flatMap((s) => [...s.homens, ...s.mulheres]), 1e-9);
+  const passo = passoRedondo(maximo);
+  const limite = Math.ceil(maximo / passo) * passo;
+  const meiaLargura = (LARGURA - MEIO) / 2 - MARGEM;
+  const escala = meiaLargura / limite;
+  const xEsq = (LARGURA - MEIO) / 2;
+  const xDir = (LARGURA + MEIO) / 2;
+  const altura = TOPO + grupos.length * LINHA + BASE;
+
+  const raiz = svg('svg', { viewBox: `0 0 ${LARGURA} ${altura}`, class: 'piramide-svg', role: 'img' });
+  raiz.setAttribute('aria-label', `Pirâmide etária de ${atual.local.nome} em ${atual.ano}. A tabela com os números está logo abaixo do gráfico.`);
+
+  // Grade e eixo (recessivos)
+  const formatarEixo = (v) => (emPercentual ? `${fmt(v, passo < 1 ? 1 : 0)}%` : int(v));
+  for (let v = 0; v <= limite + 1e-9; v += passo) {
+    for (const lado of v === 0 ? [] : [-1, 1]) {
+      const x = lado < 0 ? xEsq - v * escala : xDir + v * escala;
+      raiz.append(svg('line', { x1: x, x2: x, y1: TOPO - 4, y2: TOPO + grupos.length * LINHA, class: 'piramide-grade' }));
+    }
+    for (const x of v === 0 ? [xEsq, xDir] : [xEsq - v * escala, xDir + v * escala]) {
+      const t = svg('text', { x, y: altura - 10, class: 'piramide-eixo', 'text-anchor': 'middle' });
+      t.textContent = formatarEixo(v);
+      raiz.append(t);
+    }
+  }
+
+  // Rótulos diretos dos lados
+  const lado = (texto, x, ancora, classe) => {
+    const g = svg('g');
+    const t = svg('text', { x, y: 16, class: 'piramide-lado', 'text-anchor': ancora });
+    t.textContent = texto;
+    const quadrado = svg('rect', { x: ancora === 'end' ? x - 0 : x, y: 7, width: 10, height: 10, rx: 2, class: classe });
+    if (ancora === 'end') { t.setAttribute('x', x - 16); quadrado.setAttribute('x', x - 10); } else { t.setAttribute('x', x + 16); }
+    g.append(quadrado, t);
+    raiz.append(g);
+  };
+  lado('Homens', xEsq, 'end', 'piramide-homens');
+  lado('Mulheres', xDir, 'start', 'piramide-mulheres');
+
+  // Barras
+  const [s] = series;
+  grupos.forEach((g, i) => {
+    const y = TOPO + i * LINHA + (LINHA - BARRA) / 2;
+    raiz.append(svg('path', { d: barra(xEsq, y, s.homens[i] * escala, -1), class: 'piramide-homens' }));
+    raiz.append(svg('path', { d: barra(xDir, y, s.mulheres[i] * escala, 1), class: 'piramide-mulheres' }));
+    const t = svg('text', { x: LARGURA / 2, y: y + BARRA / 2 + 4, class: 'piramide-idade', 'text-anchor': 'middle' });
+    t.textContent = g.rotulo;
+    raiz.append(t);
+  });
+
+  // Comparação: contorno em degraus, por cima das barras
+  if (series[1]) {
+    raiz.append(svg('path', { d: contorno(series[1].homens, escala, xEsq, -1), class: 'piramide-contorno' }));
+    raiz.append(svg('path', { d: contorno(series[1].mulheres, escala, xDir, 1), class: 'piramide-contorno' }));
+  }
+
+  // Áreas de passar o mouse: a linha inteira, maior que a barra
+  grupos.forEach((g, i) => {
+    const alvo = svg('rect', { x: 0, y: TOPO + i * LINHA, width: LARGURA, height: LINHA, class: 'piramide-alvo' });
+    alvo.addEventListener('pointerenter', () => aoPassar(g, i, alvo));
+    alvo.addEventListener('pointerleave', () => aoPassar(null));
+    raiz.append(alvo);
+  });
+  return raiz;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Página
+
+function criarPagina(def) {
+  const entradaLocal = el('input', { type: 'text', id: 'piramide-local', autocomplete: 'off', placeholder: 'Brasil, uma UF ou um município', value: 'Brasil' });
+  const selAno = el('select', { id: 'piramide-ano', disabled: true }, el('option', {}, 'Carregando…'));
+  const selComparar = el('select', { id: 'piramide-comparar', disabled: true }, el('option', { value: '' }, 'Nada'));
+  const chips = ['%', 'Pessoas'].map((r, i) => el('button', { type: 'button', class: 'chip-estilo', 'aria-pressed': String(i === 0) }, r === '%' ? '% da população' : 'Número de pessoas'));
+  let emPercentual = true;
+  chips.forEach((c, i) => c.addEventListener('click', () => {
+    emPercentual = i === 0;
+    chips.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+    redesenhar();
+  }));
+
+  const formulario = el('section', { class: 'cartao calc-formulario' },
+    el('h2', {}, 'Local e ano'),
+    el('div', { class: 'grade-campos piramide-campos' },
+      el('label', { for: 'piramide-local' }, el('span', { class: 'calc-rotulo-campo' }, 'Local'), entradaLocal),
+      el('label', { for: 'piramide-ano' }, el('span', { class: 'calc-rotulo-campo' }, 'Ano'), selAno),
+      el('label', { for: 'piramide-comparar' }, el('span', { class: 'calc-rotulo-campo' }, 'Comparar com'), selComparar)),
+    el('div', { class: 'calc-acoes' },
+      el('div', { class: 'calc-exemplos', role: 'group', 'aria-label': 'Escala' }, el('span', { class: 'calc-exemplos-titulo' }, 'Escala'), chips)));
+
+  const estado = el('p', { class: 'calc-vazio', 'aria-live': 'polite' }, 'Carregando a tabela de população do TabNet…');
+  const cabecalho = el('div', { class: 'piramide-cabecalho' });
+  const grafico = el('div', { class: 'piramide-grafico' });
+  const dica = el('div', { class: 'piramide-dica', hidden: true, role: 'status' });
+  const legendaComparacao = el('p', { class: 'piramide-legenda', hidden: true });
+  const tabela = el('details', { class: 'piramide-tabela' });
+  const fonte = el('p', { class: 'mol-credito' }, 'Fonte: Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).');
+  const resultado = el('section', { class: 'cartao calc-resultado piramide-resultado' },
+    estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
+  const indicadores = el('section', { class: 'cartao calc-resultado', hidden: true });
+
+  const referencias = el('section', { class: 'cartao calc-referencias' },
+    el('h2', {}, 'Referências'),
+    el('ol', {}, def.referencias.map((r) => el('li', {}, r))));
+
+  const pagina = el('section', { class: 'vista-calculadora vista-piramide', 'data-pagina': def.id, 'aria-labelledby': `calc-${def.id}-titulo` },
+    el('div', { class: 'cabecalho-pagina' },
+      el('div', {},
+        el('p', { class: 'calc-disciplina' }, def.disciplina),
+        el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
+        el('p', {}, def.descricao))),
+    el('div', { class: 'calc-conteudo' }, formulario, resultado, indicadores, referencias));
+
+  let base = null;          // { locais, campos, anos, form }
+  let local = null;         // item da lista de locais
+  const cache = new Map();  // "valor|arquivo" → Promise da pirâmide
+  let atual = null;
+  let comparacao = null;
+  let pedido = 0;
+  let larguraDesenhada = 0;
+
+  async function piramideDe(lugar, ano) {
+    const chave = `${lugar.tipo}:${lugar.valor ?? ''}|${ano.arquivo}`;
+    if (!cache.has(chave)) {
+      const filtros = lugar.tipo === 'brasil' ? {} : { [lugar.filtro]: [lugar.valor] };
+      const promessa = tabular(base.form, { ...base.campos, arquivos: [ano.arquivo], filtros }).then(lerTabulacao);
+      promessa.catch(() => cache.delete(chave));
+      cache.set(chave, promessa);
+    }
+    return { local: lugar, ano: ano.ano, piramide: await cache.get(chave) };
+  }
+
+  function preencherComparacao() {
+    const anterior = selComparar.value;
+    const ano = Number(selAno.value);
+    const opcoes = [el('option', { value: '' }, 'Nada')];
+    if (local?.tipo !== 'brasil') opcoes.push(el('option', { value: 'brasil' }, `Brasil em ${ano}`));
+    for (const a of base.anos) if (a.ano !== ano) opcoes.push(el('option', { value: String(a.ano) }, `${local?.nome ?? ''} em ${a.ano}`));
+    selComparar.replaceChildren(...opcoes);
+    selComparar.value = [...selComparar.options].some((o) => o.value === anterior) ? anterior : '';
+  }
+
+  async function atualizar() {
+    if (!base || !local) return;
+    const meu = ++pedido;
+    const ano = base.anos.find((a) => a.ano === Number(selAno.value));
+    const outro = selComparar.value;
+    estado.hidden = false;
+    estado.textContent = 'Buscando a população no TabNet…';
+    resultado.classList.add('carregando');
+    try {
+      const [a, c] = await Promise.all([
+        piramideDe(local, ano),
+        outro === 'brasil' ? piramideDe(base.locais[0], ano)
+          : outro ? piramideDe(local, base.anos.find((x) => x.ano === Number(outro))) : null,
+      ]);
+      if (meu !== pedido) return;
+      atual = a;
+      comparacao = c;
+      estado.hidden = true;
+      redesenhar();
+      mostrarIndicadores();
+    } catch (e) {
+      if (meu !== pedido) return;
+      estado.textContent = e.message || 'Não foi possível buscar a população no TabNet.';
+    } finally {
+      if (meu === pedido) resultado.classList.remove('carregando');
+    }
+  }
+
+  function redesenhar() {
+    if (!atual) return;
+    const { piramide } = atual;
+    cabecalho.replaceChildren(
+      el('p', { class: 'calc-rotulo' }, `População em ${atual.ano}`),
+      el('p', { class: 'calc-conclusao' }, `${atual.local.nome}: ${int(piramide.total)} habitantes`),
+      el('p', { class: 'calc-detalhe' }, `${int(piramide.homens)} homens e ${int(piramide.mulheres)} mulheres.`));
+    larguraDesenhada = Math.max(300, Math.round(grafico.clientWidth || 680));
+    grafico.replaceChildren(desenhar({ atual, comparacao, emPercentual, aoPassar: mostrarDica, largura: larguraDesenhada }));
+    legendaComparacao.hidden = !comparacao;
+    if (comparacao) {
+      legendaComparacao.replaceChildren(el('span', { class: 'piramide-amostra-contorno', 'aria-hidden': 'true' }),
+        `Contorno: ${comparacao.local.nome} em ${comparacao.ano}${emPercentual ? '' : ' (em número de pessoas; para comparar o formato, use a escala em %)'}.`);
+    }
+    desenharTabela();
+  }
+
+  function mostrarDica(g, i, alvo) {
+    if (!g) { dica.hidden = true; return; }
+    const linha = (p, rotulo) => {
+      const h = p.piramide.grupos.find((x) => x.inicio === g.inicio);
+      if (!h) return null;
+      return el('span', {}, `${rotulo}: ${int(h.homens)} homens (${pct((h.homens / p.piramide.total) * 100)}%) e ${int(h.mulheres)} mulheres (${pct((h.mulheres / p.piramide.total) * 100)}%)`);
+    };
+    dica.replaceChildren(
+      el('strong', {}, g.fim == null ? `${g.inicio} anos ou mais` : `${g.inicio} a ${g.fim} anos`),
+      linha(atual, String(atual.ano)),
+      comparacao ? linha(comparacao, comparacao.local === atual.local ? String(comparacao.ano) : `${comparacao.local.nome}, ${comparacao.ano}`) : null);
+    dica.hidden = false;
+    // Acima da faixa (ou abaixo, perto do topo), sem sair da caixa
+    const caixa = grafico.getBoundingClientRect();
+    const r = alvo.getBoundingClientRect();
+    const y = r.top - caixa.top;
+    dica.style.top = `${y < dica.offsetHeight + 8 ? y + r.height + 6 : y - dica.offsetHeight - 6}px`;
+  }
+
+  function desenharTabela() {
+    const p = atual.piramide;
+    const linhas = [...p.grupos].reverse().map((g) => el('tr', {},
+      el('td', {}, g.fim == null ? `${g.inicio}+` : `${g.inicio} a ${g.fim}`),
+      el('td', {}, int(g.homens)), el('td', {}, int(g.mulheres)), el('td', {}, int(g.homens + g.mulheres)),
+      el('td', {}, `${pct(((g.homens + g.mulheres) / p.total) * 100)}%`)));
+    tabela.replaceChildren(el('summary', {}, 'Ver os números'),
+      el('div', { class: 'tabela-rolavel' }, el('table', {},
+        el('thead', {}, el('tr', {}, ['Idade (anos)', 'Homens', 'Mulheres', 'Total', '% do total'].map((t) => el('th', {}, t)))),
+        el('tbody', {}, linhas),
+        el('tfoot', {}, el('tr', {}, el('td', {}, 'Total'), el('td', {}, int(p.homens)), el('td', {}, int(p.mulheres)), el('td', {}, int(p.total)), el('td', {}, '100%'))))));
+  }
+
+  function mostrarIndicadores() {
+    const ind = indicadoresDemograficos(atual.piramide);
+    const n1 = (x) => (x == null ? '–' : fmt(x, 1));
+    const passos = [
+      {
+        titulo: `Menores de 15 anos: ${n1(ind.pctJovens)}%`,
+        formula: 'população de 0 a 14 anos ÷ população total × 100',
+        conta: `${int(ind.jovens)} ÷ ${int(ind.total)} × 100 = ${n1(ind.pctJovens)}%`,
+      },
+      {
+        titulo: `Idosos (60 anos ou mais): ${n1(ind.pctIdosos)}%`,
+        formula: 'população de 60 anos ou mais ÷ população total × 100',
+        conta: `${int(ind.idosos)} ÷ ${int(ind.total)} × 100 = ${n1(ind.pctIdosos)}%`,
+      },
+      {
+        titulo: `Razão de dependência: ${n1(ind.razaoDependencia)}`,
+        formula: '(0 a 14 anos + 60 anos ou mais) ÷ 15 a 59 anos × 100',
+        conta: `(${int(ind.jovens)} + ${int(ind.idosos)}) ÷ ${int(ind.ativos)} × 100 = ${n1(ind.razaoDependencia)}`,
+        texto: `Para cada 100 pessoas em idade ativa, há ${Math.round(ind.razaoDependencia)} que, em geral, dependem delas (crianças, adolescentes e idosos).`,
+      },
+      {
+        titulo: `Índice de envelhecimento: ${n1(ind.indiceEnvelhecimento)}`,
+        formula: '60 anos ou mais ÷ menores de 15 anos × 100',
+        conta: `${int(ind.idosos)} ÷ ${int(ind.jovens)} × 100 = ${n1(ind.indiceEnvelhecimento)}`,
+        texto: `Há ${Math.round(ind.indiceEnvelhecimento)} idosos para cada 100 menores de 15 anos.${ind.indiceEnvelhecimento >= 100 ? ' Acima de 100: já há mais idosos que crianças e adolescentes.' : ''}`,
+      },
+      {
+        titulo: `Razão de sexos: ${n1(ind.razaoSexos)}`,
+        formula: 'homens ÷ mulheres × 100',
+        conta: `${int(atual.piramide.homens)} ÷ ${int(atual.piramide.mulheres)} × 100 = ${n1(ind.razaoSexos)}`,
+        texto: `${Math.round(ind.razaoSexos)} homens para cada 100 mulheres.`,
+      },
+    ];
+    const formato = descreverFormato(atual.piramide, ind);
+    indicadores.hidden = false;
+    indicadores.replaceChildren(
+      el('p', { class: 'calc-rotulo' }, 'Indicadores demográficos'),
+      el('p', { class: 'calc-conclusao' }, 'O que a pirâmide mostra'),
+      formato.length ? el('ul', { class: 'calc-itens piramide-formato' }, formato.map((f) => el('li', {}, f))) : null,
+      el('ol', { class: 'calc-passos' }, passos.map((p) => el('li', {},
+        el('strong', {}, p.titulo), el('code', {}, p.formula), el('span', { class: 'calc-conta' }, p.conta),
+        p.texto ? el('p', {}, p.texto) : null))),
+      el('p', { class: 'aviso-leve' }, 'Definições da RIPSA: idosos são os de 60 anos ou mais, e a idade ativa vai de 15 a 59 anos. O IBGE às vezes usa 65 anos, então os valores podem diferir de outras fontes.'));
+  }
+
+  // Só busca no TabNet quando a página aparece (ela é montada com o site, escondida)
+  let iniciado = false;
+  const observador = new IntersectionObserver(async (entradas) => {
+    if (iniciado || !entradas.some((e) => e.isIntersecting)) return;
+    iniciado = true;
+    observador.disconnect();
+    try {
+      base = await prepararLocais();
+      local = base.locais[0];
+      selAno.replaceChildren(...base.anos.map((a) => el('option', { value: String(a.ano) }, String(a.ano))));
+      selAno.disabled = false;
+      selComparar.disabled = false;
+      preencherComparacao();
+      atualizar();
+    } catch (e) {
+      iniciado = false;
+      estado.textContent = e.message || 'Não foi possível abrir a tabela de população do TabNet.';
+    }
+  });
+  observador.observe(pagina);
+
+  // Quadro mudou de largura (girar o celular, abrir a sidebar): redesenha
+  let quadro = 0;
+  new ResizeObserver(() => {
+    cancelAnimationFrame(quadro);
+    quadro = requestAnimationFrame(() => {
+      if (atual && Math.abs(Math.round(grafico.clientWidth) - larguraDesenhada) > 4) redesenhar();
+    });
+  }).observe(grafico);
+
+  criarCombo({
+    input: entradaLocal,
+    buscar: async (termo) => (base ? buscarLocais(base.locais, termo === local?.rotulo ? '' : termo) : []),
+    aoEscolher: (item) => {
+      local = item;
+      entradaLocal.value = item.rotulo;
+      preencherComparacao();
+      atualizar();
+    },
+    vazio: 'Nenhum local com esse nome.',
+  });
+  entradaLocal.addEventListener('focus', () => entradaLocal.select());
+  entradaLocal.addEventListener('blur', () => { if (local) setTimeout(() => { entradaLocal.value = local.rotulo; }, 150); });
+  selAno.addEventListener('change', () => { preencherComparacao(); atualizar(); });
+  selComparar.addEventListener('change', atualizar);
+
+  return pagina;
+}
+
+export const piramide = {
+  id: 'piramide',
+  titulo: 'Pirâmide etária',
+  disciplina: 'Saúde Coletiva · 1º ano',
+  descricao: 'Escolha o Brasil, uma UF ou um município e o ano: a população por idade e sexo vem do TabNet e vira a pirâmide, com os indicadores demográficos.',
+  icone: '<path d="M12 3v18"/><path d="M12 5H8M12 9H6M12 13H5M12 17H4M12 5h3M12 9h5M12 13h6M12 17h7"/>',
+  criarPagina,
+  referencias: [
+    'Brasil. Ministério da Saúde. DATASUS. População residente: estudo de estimativas populacionais por município, idade e sexo, 2000-2025. TabNet. Disponível em: tabnet.datasus.gov.br.',
+    'Rede Interagencial de Informações para a Saúde (RIPSA). Indicadores básicos para a saúde no Brasil: conceitos e aplicações. 2. ed. Brasília: Organização Pan-Americana da Saúde; 2008.',
+    'Vasconcelos AMN, Gomes MMF. Transição demográfica: a experiência brasileira. Epidemiol Serv Saúde. 2012;21(4):539-48.',
+  ],
+};
