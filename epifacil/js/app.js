@@ -8,6 +8,7 @@ import * as T from './textos.js';
 import { iniciarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { iniciarPilula } from './pilula.js';
+import { iniciarRetrateis } from './retratil.js';
 import { iniciarCalculadoras } from './calculadoras/index.js';
 import { iniciarAnimacoes, entrarEmCascata, sairAnimando } from './animar.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise, vaiParaNuvem } from './historico.js';
@@ -25,6 +26,7 @@ iniciarAnimacoes();
 iniciarCalculadoras(); // antes das vistas: cria os itens da sidebar que elas reconhecem
 iniciarVistas();
 iniciarPilula();
+iniciarRetrateis();
 iniciarReescrita();
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';

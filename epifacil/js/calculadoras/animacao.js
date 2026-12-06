@@ -9,8 +9,9 @@
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Peças que entram uma a uma: o que está solto na caixa, cada passo e o cabeçalho de cada seção
+// (o botão de recolher, js/retratil.js, não é peça do resultado)
 const SELETOR = [
-  ':scope > :not(ol):not(.calc-secao)',
+  ':scope > :not(ol):not(.calc-secao):not(.botao-retratil)',
   ':scope > ol > li',
   ':scope > .calc-secao > :not(ol)',
   ':scope > .calc-secao > ol > li',
