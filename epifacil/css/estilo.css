@@ -280,19 +280,18 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 /* Botão de tema: o ícone do tema para o qual vai mudar (sol no escuro, lua no claro) */
 .botao-tema {
   width: 32px; height: 32px; display: grid; place-items: center; padding: 0;
-  border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--cartao);
+  border: 0; border-radius: var(--raio-grande); background: var(--cartao);
   color: var(--texto-suave); cursor: pointer;
 }
 .botao-tema svg { width: 18px; height: 18px; grid-area: 1 / 1; }
 .botao-tema .icone-sol { display: none; }
 :root[data-tema-efetivo="dark"] .botao-tema .icone-sol { display: block; }
 :root[data-tema-efetivo="dark"] .botao-tema .icone-lua { display: none; }
-.botao-tema:focus-visible { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px var(--anel); }
+.botao-tema:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel); }
 /* Sol amarelo e lua roxa ao passar o mouse */
 .botao-tema:hover .icone-sol { color: #f5b301; }
 .botao-tema:hover .icone-lua { color: #7c3aed; }
-:root[data-tema-efetivo="dark"] .botao-tema:hover { background: rgba(245, 179, 1, .12); border-color: rgba(245, 179, 1, .45); }
-:root[data-tema-efetivo="light"] .botao-tema:hover { background: rgba(124, 58, 237, .08); border-color: rgba(124, 58, 237, .35); }
+
 
 .botao-menu { display: none; width: 36px; height: 36px; flex: none; place-items: center; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--cartao); color: var(--texto); cursor: pointer; }
 .botao-menu svg { width: 18px; height: 18px; }
