@@ -5,18 +5,20 @@
 //
 // Definição:
 //   id, titulo, disciplina ('Biofísica · 1º ano'), descricao, icone (o miolo de um <svg> 24×24)
-//   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, dica? }] }]
+//   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, inteiro?, dica? }] }]
+//     (inteiro: contagens como população e óbitos; aceita ponto de milhar, "250.000")
 //   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
 //   contexto? (opcional): campo de texto com sugestões para a pessoa dizer o quadro clínico
 //     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
 //       semValores?(contexto) → resultado (mesmo formato de calcular), mostrado quando o contexto vem sem os valores }
 //     O que não está na lista entra como texto livre: { nome, livre: true }.
-//   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [],
+//   calcular(valores, contexto) → null (nada a mostrar: aparece def.vazio) ou { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [],
 //                                  secoes?: [{ titulo, subtitulo?, passos }] }  (secoes: blocos de passos depois dos passos)
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
 //   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js);
 //     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
+//   vazio? (opcional): texto quando calcular devolve null (calculadoras sem campo obrigatório)
 //   referencias: ['texto da referência', …]
 
 import { criarCombo } from '../combo.js';
@@ -30,6 +32,15 @@ export function lerNumero(texto) {
   const t = String(texto ?? '').trim();
   if (!t) return null;
   return NUMERO.test(t) ? Number(t.replace(',', '.')) : NaN;
+}
+
+const INTEIRO = /^(\d+|\d{1,3}([. ]\d{3})+)$/;
+
+/** Lê contagens: "250000", "250.000" ou "250 000". null para vazio, NaN para o resto (inclusive "2,5"). */
+export function lerInteiro(texto) {
+  const t = String(texto ?? '').trim();
+  if (!t) return null;
+  return INTEIRO.test(t) ? Number(t.replace(/[. ]/g, '')) : NaN;
 }
 
 /** Número em português, com a quantidade de casas pedida (7.4 → "7,40"). */
@@ -68,7 +79,7 @@ export function criarPaginaCalculadora(def) {
   const campo = (c) => {
     const idHtml = `calc-${def.id}-${c.id}`;
     const entrada = el('input', {
-      type: 'text', id: idHtml, inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false',
+      type: 'text', id: idHtml, inputmode: c.inteiro ? 'numeric' : 'decimal', autocomplete: 'off', spellcheck: 'false',
       placeholder: c.dica ?? '', 'aria-describedby': `${idHtml}-erro`,
     });
     entradas[c.id] = entrada;
@@ -183,9 +194,9 @@ export function criarPaginaCalculadora(def) {
     let faltando = false;
     let invalido = false;
     for (const c of campos) {
-      const x = lerNumero(entradas[c.id].value);
+      const x = (c.inteiro ? lerInteiro : lerNumero)(entradas[c.id].value);
       let msg = '';
-      if (Number.isNaN(x)) msg = 'Digite só o número.';
+      if (Number.isNaN(x)) msg = c.inteiro ? 'Digite um número inteiro (pode usar ponto de milhar).' : 'Digite só o número.';
       else if (x != null && (x < c.min || x > c.max)) msg = `Fora da faixa possível (${fmt(c.min, casasDe(c.min))} a ${fmt(c.max, casasDe(c.max))}).`;
       erros[c.id].textContent = msg;
       entradas[c.id].toggleAttribute('aria-invalid', !!msg);
@@ -206,12 +217,20 @@ export function criarPaginaCalculadora(def) {
       } else trocarConteudo(resultado, [aviso]);
       return;
     }
-    trocarConteudo(resultado, pecasDoResultado(def.calcular(valores, [...escolhidos]), 'Interpretação'));
+    const r = def.calcular(valores, [...escolhidos]);
+    if (!r) {
+      trocarConteudo(resultado, [el('p', { class: 'calc-vazio' }, def.vazio ?? 'Preencha os valores para ver o resultado.')]);
+      return;
+    }
+    trocarConteudo(resultado, pecasDoResultado(r, 'Interpretação'));
   }
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula
   function preencher(valores, recalcular = true) {
-    for (const c of campos) entradas[c.id].value = valores[c.id] != null ? fmt(valores[c.id], casasDe(valores[c.id])) : '';
+    for (const c of campos) {
+      const x = valores[c.id];
+      entradas[c.id].value = x == null ? '' : fmt(x, c.inteiro ? 0 : casasDe(x));
+    }
     if (recalcular) atualizar();
   }
 
