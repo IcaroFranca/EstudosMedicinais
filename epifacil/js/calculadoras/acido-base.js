@@ -217,6 +217,20 @@ export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, al
         tom: tomDelta,
       });
     }
+
+    // 7. Ligação com a osmolaridade: ânion gap alto com gap osmolar alto aponta para álcool tóxico
+    if (elevado) {
+      passos.push({
+        titulo: 'Vale olhar o gap osmolar',
+        texto: 'Com o ânion gap alto, o gap osmolar ajuda a separar as causas. Se ele também estiver alto (acima de 10, e sobretudo acima de 20), a suspeita de metanol ou etilenoglicol fica forte. Na cetoacidose e na acidose lática ele sobe pouco. Leve o sódio e complete a glicose, a ureia e a osmolalidade medida.',
+        acao: {
+          rotulo: 'Calcular o gap osmolar',
+          para: 'osmolaridade',
+          valores: { na },
+          origem: `Sódio de ${n(na)} mEq/L, trazido da gasometria (ânion gap de ${n(agUsado)}). Complete a glicose, a ureia e a osmolalidade medida.`,
+        },
+      });
+    }
   } else if (temAcidoseMetabolica) {
     avisos.push('Informe sódio e cloro para calcular o ânion gap e saber o tipo da acidose metabólica.');
   }
@@ -378,6 +392,7 @@ export const acidoBase = {
   // Valores coerentes pela equação de Henderson-Hasselbalch; o resultado de cada um é conferido em acido-base.test.js
   exemplos: [
     { nome: 'Cetoacidose diabética', valores: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 }, contexto: ['cad'] },
+    { nome: 'Metanol', valores: { ph: 7.15, pco2: 18, hco3: 6, na: 140, cl: 102 }, contexto: ['metanol'] },
     { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, contexto: ['diarreia'] },
     { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 }, contexto: ['vomitos'] },
     { nome: 'DPOC crônico', valores: { ph: 7.36, pco2: 60, hco3: 33 }, contexto: ['dpoc'] },

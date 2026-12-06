@@ -925,6 +925,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-contexto .ajuda { margin: 0; }
 .calc-contexto .chip-escolhido.livre { border-style: dashed; color: var(--texto-suave); }
 .calc-itens { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: .9rem; line-height: 1.55; }
+.calc-passos .calc-passo-acao { align-self: flex-start; width: auto; margin-top: 2px; }
 .calc-vazio-rodape { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--borda); }
 .calc-secao { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--borda-forte); }
 .calc-secao h3 { margin: 0 0 4px; font-size: 1rem; }

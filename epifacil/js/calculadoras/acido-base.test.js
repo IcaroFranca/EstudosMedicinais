@@ -62,6 +62,7 @@ test('albumina baixa corrige o ânion gap', () => {
 test('exemplos da página', async (t) => {
   const esperados = {
     'Cetoacidose diabética': 'Acidose metabólica com ânion gap elevado',
+    Metanol: 'Acidose metabólica com ânion gap elevado',
     Diarreia: 'Acidose metabólica com ânion gap normal (hiperclorêmica)',
     'Vômitos': 'Alcalose metabólica',
     'DPOC crônico': 'Acidose respiratória crônica',
@@ -110,4 +111,16 @@ test('catálogo: termos genéricos não viram uma causa só', () => {
   for (const termo of ['intoxicação', 'diurético', 'hiperglicemia', 'obesidade']) {
     assert.equal(causaExata(termo), null, termo);
   }
+});
+
+test('ânion gap alto: passo que leva o sódio para o gap osmolar', () => {
+  const r = interpretarGasometria({ ph: 7.15, pco2: 18, hco3: 6, na: 140, cl: 102 }, null);
+  assert.match(r.conclusao, /ânion gap elevado/);
+  const passo = r.passos.find((p) => p.acao);
+  assert.equal(passo.acao.para, 'osmolaridade');
+  assert.deepEqual(passo.acao.valores, { na: 140 });
+  assert.match(passo.acao.origem, /ânion gap de 32/);
+  // Ânion gap normal: sem o passo
+  const diarreia = interpretarGasometria({ ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, null);
+  assert.ok(!diarreia.passos.some((p) => p.acao));
 });

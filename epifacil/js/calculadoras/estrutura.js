@@ -20,7 +20,9 @@
 //   calcular(valores, contexto) → null (nada a mostrar: aparece def.vazio) ou { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [],
 //                                  secoes?: [{ titulo, subtitulo?, passos }] }  (secoes: blocos de passos depois dos passos)
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
-//      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
+//      itens são linhas extras do passo; tom: 'alerta' destaca o passo;
+//      acao?: { rotulo, para: 'id da calculadora', valores, origem } põe um botão que leva os valores
+//      para outra calculadora, com levarParaCalculadora)
 //   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js);
 //     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
 //   grafico?(valores) (opcional): spec de um gráfico de linhas redesenhado a cada mudança, depois do
@@ -413,7 +415,11 @@ export function criarPaginaCalculadora(def) {
       p.formula ? el('code', {}, p.formula) : null,
       p.conta ? el('span', { class: 'calc-conta' }, p.conta) : null,
       p.texto ? el('p', {}, p.texto) : null,
-      p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null)));
+      p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null,
+      p.acao ? el('button', {
+        type: 'button', class: 'botao fantasma pequeno calc-passo-acao',
+        onclick: () => levarParaCalculadora(p.acao.para, p.acao.valores, p.acao.origem),
+      }, `${p.acao.rotulo} →`) : null)));
   }
 
   for (const c of campos) {
