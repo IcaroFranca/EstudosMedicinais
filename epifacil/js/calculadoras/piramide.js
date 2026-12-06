@@ -230,7 +230,16 @@ function criarPagina(def) {
   const entradaLocal = el('input', { type: 'text', id: 'piramide-local', autocomplete: 'off', placeholder: 'Brasil, uma UF ou um município', value: 'Brasil' });
   const selAno = el('select', { id: 'piramide-ano', disabled: true }, el('option', {}, 'Carregando…'));
   const selComparar = el('select', { id: 'piramide-comparar', disabled: true }, el('option', { value: '' }, 'Nada'));
-  const chips = ['%', 'Pessoas'].map((r, i) => el('button', { type: 'button', class: 'chip-estilo', 'aria-pressed': String(i === 0) }, r === '%' ? '% da população' : 'Número de pessoas'));
+  // Só o ícone; o nome da escala fica no aria-label e na dica (title)
+  const ICONES_ESCALA = [
+    ['% da população', '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'],
+    ['Número de pessoas', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'],
+  ];
+  const chips = ICONES_ESCALA.map(([rotulo, desenho], i) => {
+    const b = el('button', { type: 'button', class: 'chip-estilo so-icone', 'aria-pressed': String(i === 0), 'aria-label': rotulo, title: rotulo });
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${desenho}</svg>`;
+    return b;
+  });
   let emPercentual = true;
   chips.forEach((c, i) => c.addEventListener('click', () => {
     emPercentual = i === 0;

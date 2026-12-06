@@ -644,20 +644,21 @@ select {
 }
 .chip-estilo:hover { border-color: var(--foco); }
 .chip-estilo[aria-pressed="true"] { border-color: var(--destaque); background: var(--primaria-clara); color: var(--destaque); font-weight: 600; }
-/* Seletor de modo/aba (uma opção só): trilho único, a opção marcada vira um cartão em relevo */
+/* Seletor de modo/aba (uma opção só): trilho único sem contorno; a opção marcada ganha um fundo mais claro */
 .seletor-segmentado {
   display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 3px;
-  border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--superficie);
+  border-radius: var(--raio-grande); background: var(--superficie);
 }
 .seletor-segmentado .chip-estilo {
-  padding: 5px 12px; border: 1px solid transparent; border-radius: var(--raio); background: none;
-  color: var(--texto-suave); font-weight: 500; transition: color .15s, background-color .15s, border-color .15s;
+  padding: 6px 13px; border: 0; border-radius: var(--raio); background: none;
+  color: var(--texto-suave); font-weight: 500; transition: color .15s, background-color .15s;
 }
-.seletor-segmentado .chip-estilo:hover { border-color: transparent; color: var(--texto); }
+.seletor-segmentado .chip-estilo:hover { color: var(--texto); }
 .seletor-segmentado .chip-estilo[aria-pressed="true"] {
-  border-color: var(--borda-forte); background: var(--cartao); color: var(--texto); font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+  background: color-mix(in srgb, var(--texto) 14%, var(--superficie)); color: var(--texto); font-weight: 600;
 }
+.seletor-segmentado .chip-estilo.so-icone { display: inline-flex; align-items: center; justify-content: center; padding: 6px 11px; }
+.seletor-segmentado .chip-estilo.so-icone svg { width: 16px; height: 16px; }
 .seletor-segmentado .chip-estilo:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
 .reescrita-campo { display: flex; flex-direction: column; gap: 4px; }
 .reescrita-instrucao {
