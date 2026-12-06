@@ -49,6 +49,17 @@ export function artigo(nome) {
 }
 const comArtigo = (nome) => `${artigo(nome)} ${nome}`;
 
+// Contrações do português quando um nome com artigo entra depois de preposição:
+// "casos de o agravo estudado" → "casos do agravo estudado", "óbitos por a dengue" → "óbitos pela dengue".
+// Vale também para o que o aluno digita em "O que foi estudado" (ex.: "a sífilis congênita").
+const CONTRACOES = { de: ['do', 'da', 'dos', 'das'], em: ['no', 'na', 'nos', 'nas'], por: ['pelo', 'pela', 'pelos', 'pelas'] };
+export function contrair(texto) {
+  return String(texto).replace(/\b(de|em|por) (o|a|os|as) /gi, (trecho, prep, art) => {
+    const forma = CONTRACOES[prep.toLowerCase()][['o', 'a', 'os', 'as'].indexOf(art.toLowerCase())];
+    return `${prep[0] === prep[0].toUpperCase() ? forma[0].toUpperCase() + forma.slice(1) : forma} `;
+  });
+}
+
 // "do Sistema…", "da NCD Risk Factor Collaboration…"
 function deFonte(fonte) {
   if (/^(sistema|global|vigitel|ministério|ministerio|instituto|painel|inquérito|inquerito)/i.test(fonte)) return `do ${fonte}`;
@@ -280,7 +291,7 @@ function textoResultadosIndicador(ctx) {
   return partes.join(' ');
 }
 
-export function textoMetodos(ctx) {
+function textoMetodosBruto(ctx) {
   if (ctx.modo === 'indicador') return textoMetodosIndicador(ctx);
   const partes = [];
   partes.push(
@@ -332,7 +343,7 @@ function emLocais(itens, ctx, rotulo = () => '') {
   return listaNatural(itens.map((x) => `${emSerie(achar(x))}${rotulo(x)}`));
 }
 
-export function textoResultados(ctx) {
+function textoResultadosBruto(ctx) {
   if (ctx.modo === 'indicador') return textoResultadosIndicador(ctx);
   const partes = [];
   const mult = textoMultiplicador(ctx.multiplicador, ctx.rotuloDenominador);
@@ -428,7 +439,7 @@ export function interpretarComparacao(c, ctx) {
   return texto;
 }
 
-export function textoMetodosComparacao(ctx, c) {
+function textoMetodosComparacaoBruto(ctx, c) {
   const partes = [];
   const fonte = ctx.fonte ? `, com dados ${deFonte(ctx.fonte)}` : '';
   partes.push(`Trata-se de um estudo transversal com ${fmtInt(c.n)} registros${ctx.agravo ? ` sobre ${ctx.agravo}` : ''}${fonte}. A variável ${ctx.desfecho} foi comparada entre os grupos de ${ctx.grupo}.`);
@@ -444,7 +455,7 @@ export function textoMetodosComparacao(ctx, c) {
   return partes.join(' ');
 }
 
-export function textoResultadosComparacao(ctx, c) {
+function textoResultadosComparacaoBruto(ctx, c) {
   if (c.erro) return c.erro;
   const partes = [];
   if (c.tipo === 'categorico') {
@@ -479,3 +490,9 @@ export function referencias(ctx) {
   refs.push('R Core Team. R: A language and environment for statistical computing. Vienna: R Foundation for Statistical Computing.');
   return refs;
 }
+
+// Textos para o artigo, já com as contrações ("do agravo", "pela dengue")
+export const textoMetodos = (...a) => contrair(textoMetodosBruto(...a));
+export const textoResultados = (...a) => contrair(textoResultadosBruto(...a));
+export const textoMetodosComparacao = (...a) => contrair(textoMetodosComparacaoBruto(...a));
+export const textoResultadosComparacao = (...a) => contrair(textoResultadosComparacaoBruto(...a));
