@@ -3,11 +3,12 @@
 // laboratórios brasileiros informam, ou o BUN (nitrogênio ureico), que é o que os livros usam.
 
 import { fmt } from './estrutura.js';
+import { moleculasOsmolaridade } from './osmolaridade-3d.js';
+import { DIVISOR, OSM_NORMAL, osmEfetiva, classificarTonicidade } from './osmolaridade-calculo.js';
 
-// Divisores que transformam mg/dL em mmol/L (massa molar ÷ 10)
-export const DIVISOR = { glicose: 18, ureia: 6, bun: 2.8, etanol: 4.6 };
+// As contas que o 3D também usa ficam em osmolaridade-calculo.js; daqui também saem
+export { DIVISOR, osmEfetiva, classificarTonicidade };
 
-const OSM_NORMAL = [275, 295];     // mOsm/kg
 const GAP_NORMAL = 10;             // até 10 mOsm/kg
 const GAP_FORTE = 20;              // acima disso, álcool tóxico entra forte na lista
 const NA_NORMAL = [135, 145];      // mEq/L
@@ -31,7 +32,7 @@ export function calcularOsmolaridade({ na, glicose, ureia = null, bun = null, et
   const secoes = [];
 
   const termoGlicose = glicose / DIVISOR.glicose;
-  const efetiva = 2 * na + termoGlicose;
+  const efetiva = osmEfetiva(na, glicose);
 
   // Ureia ou BUN: o termo do nitrogênio ureico
   let nitrogenio = null;
@@ -54,12 +55,12 @@ export function calcularOsmolaridade({ na, glicose, ureia = null, bun = null, et
   }
 
   // 2. Osmolaridade efetiva (tonicidade): a ureia atravessa a membrana e não puxa água
-  const tom = efetiva < OSM_NORMAL[0] - 5 ? 'hipotonica' : efetiva > OSM_NORMAL[1] ? 'hipertonica' : 'normal';
+  const tom = classificarTonicidade(efetiva);
   passos.push({
     titulo: `Osmolaridade efetiva (tonicidade): ${osm(efetiva)}`,
     formula: 'Osm efetiva = 2 × Na⁺ + glicose ÷ 18',
     conta: `2 × ${n(na)} + ${n(glicose)} ÷ 18 = ${osm(efetiva)}`,
-    texto: `A ureia fica de fora porque atravessa a membrana das células (inclusive por aquaporinas): ela aumenta a osmolaridade, mas não puxa água de um lado para o outro. ${tom === 'hipertonica'
+    texto: `A ureia fica de fora porque atravessa a membrana das células (por transportadores próprios, como o UT-B das hemácias) e logo se equilibra dos dois lados: ela aumenta a osmolaridade, mas não puxa água de um lado para o outro. ${tom === 'hipertonica'
       ? 'Plasma hipertônico: a água sai das células, que murcham. No cérebro, isso dá confusão, convulsão e, se a correção for rápida demais, edema cerebral.'
       : tom === 'hipotonica'
         ? 'Plasma hipotônico: a água entra nas células, que incham. No cérebro, isso dá dor de cabeça, náusea, confusão e convulsão (edema cerebral).'
@@ -201,6 +202,7 @@ export const osmolaridade = {
     { nome: 'Etanol', valores: { na: 140, glicose: 100, ureia: 30, etanol: 230, medida: 345 } },
   ],
   calcular: (valores) => calcularOsmolaridade(valores),
+  moleculas3d: moleculasOsmolaridade,
   referencias: [
     'Rasouli M. Basic concepts and practical equations on osmolality: biochemical approach. Clin Biochem. 2016;49(12):936-41.',
     'Kraut JA, Kurtz I. Toxic alcohol ingestions: clinical features, diagnosis, and management. Clin J Am Soc Nephrol. 2008;3(1):208-25.',

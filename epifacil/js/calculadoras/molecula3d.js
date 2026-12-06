@@ -4,7 +4,8 @@
 // Definição (def.moleculas3d na calculadora):
 //   { titulo, descricao,
 //     reagir?(valores, contexto) → null | { molecula, estado?, rotulo?, titulo?, frases: [],
-//       selo?: { texto, tom }, destaque?: { rotulo, valor }, conta? }  (selo: etiqueta no canto; destaque: número grande)
+//       selo?: { texto, tom }, destaque?: { rotulo, valor }, conta?, cor? }  (selo: etiqueta no canto; destaque: número grande;
+//       cor: a do ponto do selo)
 //       (o que o resultado da calculadora diz: abre essa molécula nesse estado e mostra as frases)
 //     moleculas: [{
 //       id, nome,
@@ -517,7 +518,8 @@ export function criarCartao3D(config) {
   // a escolha de quem está explorando.
   // Caixa da reação: montada uma vez e depois só os textos que mudaram são trocados. Recriar tudo a
   // cada tecla (ou a cada passo do controle deslizante) fazia a caixa piscar.
-  // reacao: { titulo, frases, selo?: { texto, tom }, destaque?: { rotulo, valor }, conta? }
+  // reacao: { titulo, frases, selo?: { texto, tom }, destaque?: { rotulo, valor }, conta?, cor? }
+  // (cor: a do ponto do selo, a mesma do que se move no 3D; sem ela, o roxo dos íons)
   const pecas = {};
   const escreverSe = (e, texto) => { if (e.textContent !== texto) e.textContent = texto; };
   function desenharReacao(r) {
@@ -535,6 +537,7 @@ export function criarCartao3D(config) {
       caixaReacao.replaceChildren(el('div', { class: 'mol-reacao-topo' }, pecas.titulo, pecas.selo), pecas.destaque, pecas.textos);
     }
     escreverSe(pecas.titulo, r.titulo ?? 'Nesta gasometria');
+    if (r.cor) caixaReacao.style.setProperty('--cor-ion', r.cor); else caixaReacao.style.removeProperty('--cor-ion');
     pecas.selo.hidden = !r.selo;
     if (r.selo) {
       escreverSe(pecas.selo, r.selo.texto);

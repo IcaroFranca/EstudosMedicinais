@@ -90,3 +90,18 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
     assert.ok(calcularOsmolaridade(valores).conclusao, ex.nome);
   }
 });
+
+test('3D: a água entra, sai ou fica, pela mesma tonicidade da calculadora', async () => {
+  const { reagirAOsmolaridade } = await import('./osmolaridade-3d.js');
+  assert.equal(reagirAOsmolaridade({ na: null, glicose: 90 }), null);
+  const hipo = reagirAOsmolaridade(exemplo('Hiponatremia'));
+  assert.equal(hipo.selo.tom, 'entra');
+  assert.equal(hipo.tonicidade, calcularOsmolaridade(exemplo('Hiponatremia')).tonicidade);
+  const hiper = reagirAOsmolaridade(exemplo('Hiperosmolar'));
+  assert.equal(hiper.selo.tom, 'sai');
+  assert.match(hiper.frases.join(' '), /glicose/);
+  const uremia = reagirAOsmolaridade(exemplo('Uremia'));
+  assert.equal(uremia.selo.tom, 'equilibrio');
+  assert.match(uremia.frases.join(' '), /ureia alta não muda/);
+  assert.equal(reagirAOsmolaridade(exemplo('Normal')).frases.length, 1);
+});
