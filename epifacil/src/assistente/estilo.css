@@ -28,7 +28,7 @@
   .boas-vindas > p { color: var(--texto-suave); max-width: 640px; margin: 0 0 24px; }
   .sugestoes { display: grid; gap: 10px; }
   .sugestao {
-    text-align: left; padding: 12px 14px; cursor: pointer; font: inherit; color: var(--texto);
+    text-align: left; padding: 12px 14px; cursor: var(--cursor-mao); font: inherit; color: var(--texto);
     background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio-grande); box-shadow: var(--sombra);
   }
   .sugestao:hover { border-color: var(--destaque); }
@@ -64,7 +64,7 @@
   }
   .cartao-ferramenta h3 { margin: 0 0 4px; font-size: 15px; }
   .nota { color: var(--texto-suave); font-size: 13px; margin: 0 0 10px; }
-  .link-chat { background: none; border: 0; padding: 0; color: var(--destaque); cursor: pointer; font: inherit; font-size: 13px; }
+  .link-chat { background: none; border: 0; padding: 0; color: var(--destaque); cursor: var(--cursor-mao); font: inherit; font-size: 13px; }
   .rolagem { overflow-x: auto; margin-top: 8px; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
   th, td { padding: 6px 10px; border-bottom: 1px solid var(--borda); text-align: left; white-space: nowrap; }
@@ -109,17 +109,17 @@
     padding: 8px 4px; max-height: 160px; field-sizing: content;
   }
   .botao-anexar {
-    display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; cursor: pointer;
+    display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; cursor: var(--cursor-mao);
     color: var(--texto-suave); background: none; border: 1px solid transparent; border-radius: var(--raio);
   }
   .botao-anexar:hover:not(:disabled) { color: var(--destaque); border-color: var(--borda-forte); }
-  .botao-anexar:disabled { opacity: .45; cursor: default; }
+  .botao-anexar:disabled { opacity: .45; cursor: var(--cursor-bloqueado); }
   .anexos { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 0; }
   .anexo {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; font-size: 13px;
     background: var(--superficie); border: 1px solid var(--borda); border-radius: 999px;
   }
-  .anexo button { border: 0; background: none; color: var(--texto-suave); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; }
+  .anexo button { border: 0; background: none; color: var(--texto-suave); cursor: var(--cursor-mao); font-size: 16px; line-height: 1; padding: 0 4px; }
   .anexo-erro { color: var(--erro); background: var(--erro-fundo); border-color: transparent; padding-right: 10px; }
   .solte-aqui {
     position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
@@ -127,10 +127,10 @@
     border: 2px dashed var(--destaque); border-radius: var(--raio-grande);
   }
 
-  .botao-principal, .botao-secundario { padding: 8px 16px; border-radius: var(--raio); cursor: pointer; font: inherit; font-weight: 500; }
+  .botao-principal, .botao-secundario { padding: 8px 16px; border-radius: var(--raio); cursor: var(--cursor-mao); font: inherit; font-weight: 500; }
   .botao-principal { background: var(--primaria); color: #fff; border: 0; }
   .botao-principal:hover:not(:disabled) { background: var(--primaria-escura); }
-  .botao-principal:disabled { opacity: .45; cursor: default; }
+  .botao-principal:disabled { opacity: .45; cursor: var(--cursor-bloqueado); }
   .botao-secundario { color: var(--texto); background: var(--cartao); border: 1px solid var(--borda-forte); }
   .botao-secundario:hover { border-color: var(--destaque); }
 
@@ -144,11 +144,11 @@
   .login-cartao .nota { margin-bottom: 22px; }
   .botao-google {
     width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
-    padding: 10px 16px; border-radius: var(--raio); cursor: pointer; font: inherit; font-weight: 500; color: var(--texto);
+    padding: 10px 16px; border-radius: var(--raio); cursor: var(--cursor-mao); font: inherit; font-weight: 500; color: var(--texto);
     background: var(--cartao); border: 1px solid var(--borda-forte);
   }
   .botao-google:hover:not(:disabled) { border-color: var(--destaque); }
-  .botao-google:disabled, .login-form button:disabled { opacity: .55; cursor: default; }
+  .botao-google:disabled, .login-form button:disabled { opacity: .55; cursor: var(--cursor-bloqueado); }
   .separador { display: flex; align-items: center; gap: 10px; margin: 18px 0; color: var(--texto-suave); font-size: 12px; }
   .separador::before, .separador::after { content: ""; flex: 1; border-top: 1px solid var(--borda); }
   .login-form { display: flex; flex-direction: column; gap: 8px; text-align: left; }
