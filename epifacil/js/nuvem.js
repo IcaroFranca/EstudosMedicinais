@@ -9,11 +9,24 @@ import {
 
 export const nuvemLigada = !!supabase;
 
-let usuario = null;               // { id, email }
+let usuario = null;               // { id, email, nome, foto }
 let situacao = nuvemLigada ? 'conferindo' : 'desligada';
 // situações: desligada | conferindo | fora | sincronizando | ok | offline | sem-tabela | erro
 
-export const situacaoNuvem = () => ({ situacao, email: usuario?.email || '' });
+export const situacaoNuvem = () => ({
+  situacao, email: usuario?.email || '', nome: usuario?.nome || '', foto: usuario?.foto || '',
+});
+
+// Nome e foto vêm do perfil do login (o Google manda os dois; e-mail e senha, só o e-mail)
+function deSessao(user) {
+  const m = user.user_metadata || {};
+  const email = user.email || '';
+  return {
+    id: user.id, email,
+    nome: (m.full_name || m.name || '').trim() || email.split('@')[0],
+    foto: m.avatar_url || m.picture || '',
+  };
+}
 
 function mudar(nova) {
   situacao = nova;
@@ -179,9 +192,9 @@ async function sincronizarUmaVez(uid) {
 // Login e saída
 // ---------------------------------------------------------------------------
 function aoTrocarSessao(sessao) {
-  const novo = sessao?.user ? { id: sessao.user.id, email: sessao.user.email || '' } : null;
+  const novo = sessao?.user ? deSessao(sessao.user) : null;
   if (novo?.id === usuario?.id) {
-    if (novo) usuario = novo;
+    if (novo) { usuario = novo; mudar(situacao); }
     else if (situacao === 'conferindo') mudar('fora');
     return;
   }

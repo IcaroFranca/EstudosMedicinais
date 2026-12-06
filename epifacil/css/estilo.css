@@ -227,8 +227,6 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .conta-nuvem svg { width: 14px; height: 14px; flex: none; }
 .conta-nuvem .nuvem-alerta { color: var(--texto); align-items: flex-start; }
 .conta-nuvem .nuvem-alerta svg { color: var(--alerta-borda); margin-top: 2px; }
-.conta-nuvem .conta-linha { justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
-.conta-nuvem .conta-linha span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--fonte-mono); font-size: 11px; }
 .janela-login { width: min(420px, calc(100vw - 32px)); padding: 0; }
 .fechar-login { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--texto-suave); cursor: pointer; }
 .fechar-login:hover { color: var(--texto); background: var(--ativo-fundo); }
@@ -257,6 +255,23 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .botao-recolher:hover { background: var(--ativo-fundo); color: var(--texto); }
 .botao-recolher svg { width: 16px; height: 16px; flex: none; transition: transform .2s; }
 
+/* Pessoa logada (igual ao portal de chamados) */
+.perfil-conta { display: flex; align-items: center; gap: 4px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--borda); }
+.perfil-pessoa { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
+.perfil-avatar {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--destaque) 15%, transparent); color: var(--destaque);
+  font-size: 11px; font-weight: 600; letter-spacing: .02em;
+}
+.perfil-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.perfil-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--texto); }
+.botao-sair {
+  flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--raio);
+  background: none; color: color-mix(in srgb, var(--erro) 70%, transparent); cursor: pointer; transition: background .15s, color .15s;
+}
+.botao-sair:hover { background: color-mix(in srgb, var(--erro) 10%, transparent); color: var(--erro); }
+.botao-sair svg { width: 16px; height: 16px; }
+
 /* Sidebar recolhida (faixa de ícones) */
 :root[data-sidebar="recolhida"] .sidebar-marca { justify-content: center; padding: 0; }
 :root[data-sidebar="recolhida"] .sidebar-marca span,
@@ -272,6 +287,8 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 :root[data-sidebar="recolhida"] .sidebar-etapas > li > a { justify-content: center; padding: 0; min-height: 40px; }
 :root[data-sidebar="recolhida"] .sidebar-ferramenta { margin-bottom: 10px; }
 :root[data-sidebar="recolhida"] .botao-recolher svg { transform: scaleX(-1); }
+:root[data-sidebar="recolhida"] .perfil-pessoa { display: none; }
+:root[data-sidebar="recolhida"] .botao-sair { width: 100%; }
 
 .fundo-menu { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 39; }
 
@@ -697,7 +714,12 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
     transform: translateX(-100%); transition: transform .2s ease;
   }
   .sidebar.aberta { transform: none; box-shadow: var(--sombra-flutuante); }
-  .sidebar-rodape { display: none; }
+  /* Na gaveta não há o que recolher: o rodapé fica só com a pessoa */
+  .botao-recolher { display: none; }
+  .sidebar-rodape:not(:has(.perfil-conta:not(.oculto))) { display: none; }
+  .perfil-conta { margin-top: 0; padding-top: 0; border-top: 0; }
+  :root[data-sidebar="recolhida"] .perfil-pessoa { display: flex; }
+  :root[data-sidebar="recolhida"] .botao-sair { width: 32px; }
   /* Na gaveta, sempre mostra tudo */
   :root[data-sidebar="recolhida"] .sidebar-marca span,
   :root[data-sidebar="recolhida"] .sidebar .rotulo,

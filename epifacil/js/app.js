@@ -2162,19 +2162,43 @@ function desenharConta() {
   } else if (email) {
     const alerta = ['offline', 'sem-tabela', 'sem-permissao', 'erro'].includes(situacao);
     el.innerHTML = `<p class="${alerta ? 'nuvem-alerta' : ''}">${ICONE_NUVEM}<span>${escapar(TEXTOS_NUVEM[situacao] || '')}</span></p>
-      <p class="conta-linha"><span title="${escapar(email)}">${escapar(email)}</span><button type="button" class="link-acao" id="sair-nuvem">Sair</button></p>`;
+`;
   }
+  desenharPerfil();
 }
 $('conta-nuvem').addEventListener('click', async (e) => {
   if (e.target.id === 'entrar-nuvem') (await import('../src/conta/login.tsx')).abrirLogin();
-  if (e.target.id === 'sair-nuvem') {
-    const ok = await confirmar({
-      titulo: 'Sair da conta?',
-      mensagem: 'As análises da sua conta saem deste navegador e continuam guardadas na nuvem. Entre de novo para vê-las.',
-      textoConfirmar: 'Sair',
-    });
-    if (ok) sairDaConta();
-  }
+});
+
+// Pessoa logada no rodapé da barra lateral (como no portal de chamados): foto ou iniciais,
+// nome e o botão de sair. Com a barra recolhida, fica só o botão de sair.
+const ICONE_SAIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>';
+function iniciais(nome) {
+  const partes = nome.split(/[\s._-]+/).filter(Boolean);
+  return ((partes[0]?.[0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() || '?';
+}
+function desenharPerfil() {
+  const el = $('perfil-conta');
+  const { email, nome, foto } = situacaoNuvem();
+  el.classList.toggle('oculto', !email);
+  if (!email) { el.innerHTML = ''; return; }
+  const sigla = escapar(iniciais(nome));
+  el.innerHTML = `<div class="perfil-pessoa" title="${escapar(email)}">
+      <span class="perfil-avatar" aria-hidden="true">${foto ? `<img src="${escapar(foto)}" alt="" referrerpolicy="no-referrer">` : sigla}</span>
+      <span class="perfil-nome">${escapar(nome)}</span>
+    </div>
+    <button type="button" class="botao-sair" id="sair-conta" aria-label="Sair (${escapar(nome)})" title="Sair">${ICONE_SAIR}</button>`;
+  // A foto não carregou (link vencido, sem internet): volta para as iniciais
+  el.querySelector('.perfil-avatar img')?.addEventListener('error', (e) => { e.target.parentElement.textContent = iniciais(nome); });
+}
+$('perfil-conta').addEventListener('click', async (e) => {
+  if (!e.target.closest('#sair-conta')) return;
+  const ok = await confirmar({
+    titulo: 'Sair da conta?',
+    mensagem: 'As análises da sua conta saem deste navegador e continuam guardadas na nuvem. Entre de novo para vê-las.',
+    textoConfirmar: 'Sair',
+  });
+  if (ok) sairDaConta();
 });
 window.addEventListener('epifacil:nuvem', () => { desenharConta(); desenharListaAnalises(); });
 window.addEventListener('epifacil:analises', (e) => { if (e.detail?.origem === 'nuvem') desenharListaAnalises(); });
