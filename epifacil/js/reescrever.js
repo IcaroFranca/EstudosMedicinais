@@ -237,7 +237,15 @@ function montar(bloco, secao, paragrafo) {
   });
 }
 
+// Em teste: escondido no site até a redação ficar boa. Para ver no seu navegador, rode no console
+// localStorage.setItem('epifacil-reescrita', '1') e recarregue (removeItem para esconder de novo).
+// No servidor, a rota só atende administradores enquanto REESCRITA_LIGADA não for "1" (api/reescrever.ts).
+export const reescritaLigada = () => {
+  try { return localStorage.getItem('epifacil-reescrita') === '1'; } catch { return false; }
+};
+
 export function iniciarReescrita() {
+  if (!reescritaLigada()) return;
   for (const [id, secao] of [['texto-metodos', 'metodos'], ['texto-resultados', 'resultados']]) {
     const paragrafo = document.getElementById(id);
     const bloco = paragrafo?.closest('.bloco-texto');

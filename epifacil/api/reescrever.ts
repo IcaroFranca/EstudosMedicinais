@@ -78,6 +78,10 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
   }
   const quem = await autenticar(req);
   if (!quem.ok) return responderJson(res, quem.status, { erro: quem.erro });
+  // Em teste: só administradores usam, até ligar REESCRITA_LIGADA=1 nas variáveis da Vercel
+  if (process.env.REESCRITA_LIGADA !== '1' && !quem.usuario.admin) {
+    return responderJson(res, 404, { erro: 'Recurso indisponível.' });
+  }
   if (!quem.usuario.admin && passouDoLimite(quem.usuario.id)) {
     return responderJson(res, 429, { erro: 'Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo.' });
   }
