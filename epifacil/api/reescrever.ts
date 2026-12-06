@@ -37,6 +37,7 @@ Regras, sem exceção:
 - Se o aluno pedir, você pode acrescentar valores que estão nos dados da análise (por exemplo, as taxas de cada local por ano), copiados exatamente como aparecem lá. Nenhum número pode vir de outro lugar.
 - Não acrescente interpretação, causa, comparação com outros estudos ou referência que não esteja no original ou nos dados.
 - Se o aluno pedir para mudar números, resultados ou conclusões, ou algo que exige dados que não estão aqui, faça o resto do pedido e explique o que não foi possível no campo "aviso", em uma ou duas frases dirigidas ao aluno. Nunca escreva esse tipo de explicação dentro do "texto".
+- Escreva na norma culta do português do Brasil, como num artigo publicado: concordância, regência, crase e pontuação corretas. Nunca junte orações independentes só com vírgula. Se o aluno pedir para juntar tudo em um período (uma frase), construa um período gramatical, com ponto e vírgula entre as partes ou com orações subordinadas e reduzidas (por exemplo, "A taxa média foi obtida...; a tendência, analisada por..."); se ficar longo demais para ler bem, divida em dois períodos e diga isso no "aviso". Antes de responder, releia o texto e corrija qualquer erro.
 - "texto" é só o texto da seção, pronto para o artigo, em português do Brasil e em parágrafo corrido: sem título, sem comentários, sem aspas em volta e sem markdown. "aviso" fica vazio quando o pedido foi atendido por inteiro.`;
 
 // Resposta em JSON: o texto do artigo e, à parte, o que não deu para fazer
@@ -111,7 +112,8 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
           pedido,
         ].join('\n\n'),
       }],
-      output_config: { effort: 'low', format: FORMATO },
+      // medium: com low, a redação saía com vírgulas emendando orações em pedidos de período único
+      output_config: { effort: 'medium', format: FORMATO },
       // Se a resposta for recusada pelos filtros de segurança, a API tenta outro modelo.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',

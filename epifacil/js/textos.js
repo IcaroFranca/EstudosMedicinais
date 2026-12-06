@@ -60,6 +60,10 @@ export function contrair(texto) {
   });
 }
 
+// Unidade de análise no texto: "por unidade da federação", "por região geográfica",
+// "para o Brasil como um todo" (antes saía "segundo região geográfica", sem artigo)
+const porNivel = (nivel) => (/^o /.test(nivel) ? `para ${nivel}` : `por ${nivel}`);
+
 // "do Sistema…", "da NCD Risk Factor Collaboration…"
 function deFonte(fonte) {
   if (/^(sistema|global|vigitel|ministério|ministerio|instituto|painel|inquérito|inquerito)/i.test(fonte)) return `do ${fonte}`;
@@ -295,7 +299,7 @@ function textoMetodosBruto(ctx) {
   if (ctx.modo === 'indicador') return textoMetodosIndicador(ctx);
   const partes = [];
   partes.push(
-    `Trata-se de um estudo ecológico de séries temporais sobre ${ctx.agravo}, com dados ${deFonte(ctx.fonte)}, de ${ctx.anoInicio} a ${ctx.anoFim}, segundo ${ctx.nivelTexto}.`
+    `Trata-se de um estudo ecológico de séries temporais sobre ${ctx.agravo}, com dados ${deFonte(ctx.fonte)}, de ${ctx.anoInicio} a ${ctx.anoFim}, ${porNivel(ctx.nivelTexto)}.`
   );
   let denominador;
   if (ctx.usouIBGE) {
