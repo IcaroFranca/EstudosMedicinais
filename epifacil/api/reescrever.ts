@@ -12,7 +12,8 @@ export const config = { maxDuration: 120 };
 // Mesmo modelo do assistente (troque por ASSISTENTE_MODELO, sem mexer no código)
 const MODELO = process.env.ASSISTENTE_MODELO || 'claude-sonnet-5-5';
 const MAX_TEXTO = 8000;
-const MAX_INSTRUCAO = 300;
+// Mesmo limite de js/reescrever.js: os alunos às vezes colam trechos inteiros no pedido
+const MAX_INSTRUCAO = 3000;
 
 const ESTILOS: Record<string, string> = {
   conciso: 'Deixe o texto mais conciso: corte repetições e palavras desnecessárias, sem perder nenhuma informação.',

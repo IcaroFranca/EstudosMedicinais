@@ -10,6 +10,9 @@ const ESTILOS = [
   { id: 'outra', rotulo: 'Outra redação' },
 ];
 
+// Mesmo limite de api/reescrever.ts (os alunos às vezes colam trechos inteiros no pedido)
+export const MAX_INSTRUCAO = 3000;
+
 const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Números do texto, como aparecem (com vírgula decimal e ponto de milhar): "923.051", "-3,25", "0,001"
@@ -48,7 +51,10 @@ function montar(bloco, secao, paragrafo) {
       <div class="reescrita-estilos" role="group" aria-label="Estilo">
         ${ESTILOS.map((e) => `<button type="button" class="chip-estilo" data-estilo="${e.id}" aria-pressed="false">${e.rotulo}</button>`).join('')}
       </div>
-      <input type="text" class="reescrita-instrucao" maxlength="300" placeholder="Ou descreva o que quer (opcional): ex.: enfatize a região Nordeste" aria-label="Pedido para a IA (opcional)">
+      <div class="reescrita-campo">
+        <textarea class="reescrita-instrucao" rows="2" maxlength="${MAX_INSTRUCAO}" placeholder="Ou descreva o que quer (opcional): ex.: enfatize a região Nordeste. Enter envia; Shift+Enter desce uma linha." aria-label="Pedido para a IA (opcional)"></textarea>
+        <span class="reescrita-contador oculto" aria-live="polite"></span>
+      </div>
       <div class="reescrita-botoes">
         <button type="button" class="botao principal reescrita-enviar">Reescrever</button>
         <button type="button" class="botao copiar reescrita-fechar">Cancelar</button>
@@ -87,6 +93,7 @@ function montar(bloco, secao, paragrafo) {
     estado.original = null;
     nota.classList.add('oculto');
     $p('.reescrita-instrucao').value = '';
+    ajustarCampo();
     painel.querySelectorAll('.chip-estilo').forEach((c) => c.setAttribute('aria-pressed', 'false'));
     abrir(false);
   }).observe(paragrafo, { childList: true, characterData: true, subtree: true });
@@ -164,7 +171,21 @@ function montar(bloco, secao, paragrafo) {
       abrir(false);
     }
   });
-  $p('.reescrita-instrucao').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pedir(); } });
+  // Enter envia; Shift+Enter desce uma linha (e Enter durante a composição de acentos não envia)
+  const campo = $p('.reescrita-instrucao');
+  const contador = $p('.reescrita-contador');
+  function ajustarCampo() {
+    campo.style.height = 'auto';
+    campo.style.height = `${Math.min(campo.scrollHeight + 2, 260)}px`;
+    const usado = campo.value.length;
+    contador.textContent = `${usado.toLocaleString('pt-BR')} de ${MAX_INSTRUCAO.toLocaleString('pt-BR')} caracteres`;
+    contador.classList.toggle('oculto', usado < MAX_INSTRUCAO * 0.8);
+    contador.classList.toggle('no-limite', usado >= MAX_INSTRUCAO);
+  }
+  campo.addEventListener('input', ajustarCampo);
+  campo.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); pedir(); }
+  });
   nota.addEventListener('click', (e) => {
     if (!e.target.closest('.link-acao') || estado.original === null) return;
     escrever(estado.original);
