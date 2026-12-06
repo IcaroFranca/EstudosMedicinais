@@ -5,10 +5,19 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
-// Sem Supabase configurado, o login fica desligado (só no computador, para desenvolver)
-export const supabase: SupabaseClient | null = url && chave
-  ? createClient(url, chave, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true } })
-  : null;
+// Sem Supabase configurado, o login fica desligado (só no computador, para desenvolver).
+// Configuração inválida (ex.: endereço sem "https://") também desliga o login, com um aviso no
+// console, em vez de derrubar o site inteiro: este arquivo é carregado junto com a página de análise.
+function criarCliente(): SupabaseClient | null {
+  if (!url || !chave) return null;
+  try {
+    return createClient(url, chave, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true } });
+  } catch (e) {
+    console.error('Supabase desligado: confira VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no .env.local.', e);
+    return null;
+  }
+}
+export const supabase: SupabaseClient | null = criarCliente();
 
 export const loginDesligado = !supabase;
 
