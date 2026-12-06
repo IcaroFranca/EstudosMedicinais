@@ -851,3 +851,55 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista="assistente"] main { display: none; }
 
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ===========================================================================
+   Calculadoras (js/calculadoras/)
+   =========================================================================== */
+.vista-calculadora { display: none; }
+:root[data-vista-tipo="calculadora"] .vista-calculadora:not([hidden]) { display: block; }
+:root[data-vista-tipo="calculadora"] .coluna-principal > .cabecalho-pagina,
+:root[data-vista-tipo="calculadora"] main,
+:root[data-vista-tipo="calculadora"] .rodape,
+:root[data-vista-tipo="calculadora"] #status-r { display: none; }
+
+.calc-disciplina { margin: 0 0 6px !important; font-family: var(--fonte-mono); font-size: 10.5px !important; letter-spacing: .16em; text-transform: uppercase; color: var(--destaque) !important; }
+.calc-conteudo { width: 100%; max-width: 960px; margin: 0 auto 0 0; padding: 20px 32px 32px; }
+.calc-formulario h2, .calc-referencias h2 { margin-bottom: 14px; }
+.calc-formulario .grade-campos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.calc-grupo { margin-bottom: 4px; }
+.calc-grupo .grade-campos { margin-bottom: 0; }
+.calc-rotulo-campo small { font-weight: 400; color: var(--texto-suave); }
+.calc-entrada { position: relative; display: flex; }
+.calc-entrada input { flex: 1; font-family: var(--fonte-mono); }
+.calc-entrada input:has(+ .calc-unidade) { padding-right: 64px; }
+.calc-unidade { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-family: var(--fonte-mono); font-size: 11.5px; font-weight: 400; color: var(--texto-suave); pointer-events: none; }
+.calc-entrada input[aria-invalid] { border-color: var(--erro); }
+.calc-erro { min-height: 0; font-size: .78rem; font-weight: 400; color: var(--erro); }
+.calc-erro:empty { display: none; }
+.calc-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.calc-exemplos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.calc-exemplos-titulo { font-family: var(--fonte-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--texto-suave); margin-right: 4px; }
+.calc-acoes .botao { width: auto; margin: 0; }
+
+.calc-vazio { margin: 0; color: var(--texto-suave); font-size: .9rem; }
+.calc-rotulo { margin: 0 0 4px; font-family: var(--fonte-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--texto-suave); }
+.calc-conclusao { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; color: var(--texto); }
+.calc-detalhe { margin: 4px 0 0; color: var(--texto-suave); font-size: .9rem; }
+.calc-avisos { margin: 12px 0 0; padding: 10px 14px 10px 30px; border: 1px solid var(--alerta-borda); background: var(--alerta-fundo); border-radius: var(--raio); font-size: .86rem; }
+.calc-passos { list-style: none; counter-reset: passo; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.calc-passos li { counter-increment: passo; position: relative; padding: 14px 0 14px 38px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
+.calc-passos li::before {
+  content: counter(passo); position: absolute; left: 0; top: 14px;
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--raio);
+  background: var(--primaria-clara); color: var(--destaque); font-family: var(--fonte-mono); font-size: 11.5px; font-weight: 500;
+}
+.calc-passos li.alerta::before { background: var(--alerta-fundo); color: #b7791f; box-shadow: inset 0 0 0 1px var(--alerta-borda); }
+.calc-passos strong { font-size: .93rem; font-weight: 600; }
+.calc-passos code { align-self: flex-start; font-family: var(--fonte-mono); font-size: .8rem; padding: 3px 8px; border-radius: var(--raio); background: var(--superficie); border: 1px solid var(--borda); }
+.calc-conta { font-family: var(--fonte-mono); font-size: .8rem; color: var(--texto-suave); }
+.calc-passos p { margin: 0; font-size: .9rem; line-height: 1.55; }
+.calc-referencias ol { margin: 0 0 12px; padding-left: 20px; font-size: .84rem; color: var(--texto-suave); display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 900px) {
+  .calc-conteudo { padding: 16px; }
+}

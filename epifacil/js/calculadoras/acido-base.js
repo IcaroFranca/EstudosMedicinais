@@ -1,0 +1,261 @@
+// Interpretação da gasometria arterial (Biofísica e Fisiologia, 1º ano).
+// Passo a passo: coerência pela equação de Henderson-Hasselbalch, pH, distúrbio primário,
+// compensação esperada e, com sódio e cloro, ânion gap (corrigido pela albumina) e delta/delta.
+
+import { fmt } from './estrutura.js';
+
+// Valores de referência da gasometria arterial
+const PH = [7.35, 7.45];
+const PCO2 = [35, 45];
+const HCO3 = [22, 26];
+const PCO2_NORMAL = 40;
+const HCO3_NORMAL = 24;
+const AG_NORMAL = 12; // mEq/L (faixa usual 8–12; varia com o método do laboratório)
+
+// Inteiro sem vírgula (40), senão uma casa (46,2)
+const n = (x) => fmt(x, Number.isInteger(Math.round(x * 10) / 10) ? 0 : 1);
+const intervalo = (centro, folga) => `${n(centro - folga)} a ${n(centro + folga)}`;
+
+/**
+ * Interpreta a gasometria. Entradas em mmHg (pCO₂), mEq/L (HCO₃⁻, Na⁺, Cl⁻) e g/dL (albumina);
+ * na, cl e albumina podem ser null.
+ */
+export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, albumina = null }) {
+  const passos = [];
+  const avisos = [];
+  const disturbios = []; // em ordem: o primário primeiro, depois os associados
+
+  // 1. Coerência: o pH calculado pela equação deve bater com o medido
+  const phCalculado = 6.1 + Math.log10(hco3 / (0.03 * pco2));
+  const diferenca = Math.abs(ph - phCalculado);
+  const coerente = diferenca <= 0.05;
+  passos.push({
+    titulo: 'Os valores são coerentes?',
+    formula: 'pH = 6,1 + log [HCO₃⁻ ÷ (0,03 × pCO₂)]',
+    conta: `6,1 + log [${n(hco3)} ÷ (0,03 × ${n(pco2)})] = ${fmt(phCalculado, 2)}`,
+    texto: coerente
+      ? `O pH calculado (${fmt(phCalculado, 2)}) bate com o informado (${fmt(ph, 2)}). Os três valores são da mesma gasometria.`
+      : `O pH calculado (${fmt(phCalculado, 2)}) difere do informado (${fmt(ph, 2)}) em ${fmt(diferenca, 2)}. Confira se não houve erro de digitação ou se os valores são de amostras diferentes; a interpretação abaixo pode não valer.`,
+    tom: coerente ? null : 'alerta',
+  });
+  if (!coerente) avisos.push('Os valores não batem entre si pela equação de Henderson-Hasselbalch: confira a digitação.');
+
+  // 2. pH
+  const estado = ph < PH[0] ? 'acidemia' : ph > PH[1] ? 'alcalemia' : 'normal';
+  passos.push({
+    titulo: 'Como está o pH?',
+    conta: `pH ${fmt(ph, 2)} (referência ${fmt(PH[0], 2)} a ${fmt(PH[1], 2)})`,
+    texto: estado === 'acidemia' ? 'Abaixo de 7,35: acidemia.'
+      : estado === 'alcalemia' ? 'Acima de 7,45: alcalemia.'
+        : 'Dentro da faixa normal. Ainda assim, pCO₂ ou HCO₃⁻ alterados indicam distúrbio misto ou compensado.',
+  });
+
+  // 3. Distúrbio primário: qual componente explica o pH?
+  const hco3Baixo = hco3 < HCO3[0];
+  const hco3Alto = hco3 > HCO3[1];
+  const pco2Alto = pco2 > PCO2[1];
+  const pco2Baixo = pco2 < PCO2[0];
+  const situacao = `pCO₂ ${n(pco2)} mmHg (${fmt(PCO2[0], 0)} a ${fmt(PCO2[1], 0)}) · HCO₃⁻ ${n(hco3)} mEq/L (${fmt(HCO3[0], 0)} a ${fmt(HCO3[1], 0)})`;
+
+  let primario = null; // 'acidose metabólica' | 'alcalose metabólica' | 'acidose respiratória' | 'alcalose respiratória'
+  let textoPrimario;
+  if (estado === 'acidemia') {
+    if (hco3Baixo && pco2Alto) {
+      disturbios.push('acidose metabólica', 'acidose respiratória');
+      textoPrimario = 'HCO₃⁻ baixo e pCO₂ alta: os dois componentes empurram o pH para baixo. É uma acidose mista, metabólica e respiratória, sem compensação.';
+    } else if (hco3Baixo) {
+      primario = 'acidose metabólica';
+      textoPrimario = 'O HCO₃⁻ baixo explica a acidemia: o distúrbio primário é uma acidose metabólica.';
+    } else if (pco2Alto) {
+      primario = 'acidose respiratória';
+      textoPrimario = 'A pCO₂ alta explica a acidemia: o distúrbio primário é uma acidose respiratória.';
+    } else {
+      textoPrimario = 'Nem a pCO₂ nem o HCO₃⁻ explicam a acidemia. Confira os valores.';
+    }
+  } else if (estado === 'alcalemia') {
+    if (hco3Alto && pco2Baixo) {
+      disturbios.push('alcalose metabólica', 'alcalose respiratória');
+      textoPrimario = 'HCO₃⁻ alto e pCO₂ baixa: os dois componentes empurram o pH para cima. É uma alcalose mista, metabólica e respiratória, sem compensação.';
+    } else if (hco3Alto) {
+      primario = 'alcalose metabólica';
+      textoPrimario = 'O HCO₃⁻ alto explica a alcalemia: o distúrbio primário é uma alcalose metabólica.';
+    } else if (pco2Baixo) {
+      primario = 'alcalose respiratória';
+      textoPrimario = 'A pCO₂ baixa explica a alcalemia: o distúrbio primário é uma alcalose respiratória.';
+    } else {
+      textoPrimario = 'Nem a pCO₂ nem o HCO₃⁻ explicam a alcalemia. Confira os valores.';
+    }
+  } else if (pco2Alto && hco3Alto) {
+    disturbios.push('acidose respiratória', 'alcalose metabólica');
+    textoPrimario = 'pH normal com pCO₂ e HCO₃⁻ altos: acidose respiratória e alcalose metabólica se anulando. Compensação completa é rara, então o mais provável é um distúrbio misto.';
+  } else if (pco2Baixo && hco3Baixo) {
+    disturbios.push('alcalose respiratória', 'acidose metabólica');
+    textoPrimario = 'pH normal com pCO₂ e HCO₃⁻ baixos: alcalose respiratória e acidose metabólica se anulando. Pode ser alcalose respiratória crônica bem compensada, mas o mais comum é um distúrbio misto.';
+  } else if (pco2Alto || pco2Baixo || hco3Alto || hco3Baixo) {
+    textoPrimario = 'pH normal com só um componente alterado: não há um distúrbio primário claro. Confira os valores ou considere um distúrbio misto.';
+  } else {
+    textoPrimario = 'pH, pCO₂ e HCO₃⁻ normais: sem distúrbio ácido-base pela gasometria. O ânion gap ainda pode revelar uma acidose escondida.';
+  }
+  if (primario) disturbios.push(primario);
+  passos.push({ titulo: 'Qual é o distúrbio primário?', conta: situacao, texto: textoPrimario });
+
+  // 4. Compensação esperada para o distúrbio primário
+  if (primario === 'acidose metabólica') {
+    const esperada = 1.5 * hco3 + 8;
+    let texto = `A pCO₂ esperada é ${intervalo(esperada, 2)} mmHg e a medida é ${n(pco2)}. `;
+    let tom = null;
+    if (pco2 > esperada + 2) { texto += 'Está acima: há uma acidose respiratória associada (o pulmão não está compensando).'; disturbios.push('acidose respiratória'); tom = 'alerta'; }
+    else if (pco2 < esperada - 2) { texto += 'Está abaixo: há uma alcalose respiratória associada.'; disturbios.push('alcalose respiratória'); tom = 'alerta'; }
+    else texto += 'Dentro do esperado: a compensação respiratória é adequada.';
+    passos.push({ titulo: 'A compensação respiratória é adequada? (fórmula de Winter)', formula: 'pCO₂ esperada = 1,5 × HCO₃⁻ + 8 (± 2)', conta: `1,5 × ${n(hco3)} + 8 = ${n(esperada)}`, texto, tom });
+  } else if (primario === 'alcalose metabólica') {
+    const esperada = 0.7 * hco3 + 21;
+    let texto = `A pCO₂ esperada é ${intervalo(esperada, 2)} mmHg e a medida é ${n(pco2)}. `;
+    let tom = null;
+    if (pco2 > esperada + 2) { texto += 'Está acima: há uma acidose respiratória associada.'; disturbios.push('acidose respiratória'); tom = 'alerta'; }
+    else if (pco2 < esperada - 2) { texto += 'Está abaixo: há uma alcalose respiratória associada.'; disturbios.push('alcalose respiratória'); tom = 'alerta'; }
+    else texto += 'Dentro do esperado: a compensação respiratória (hipoventilação) é adequada.';
+    passos.push({ titulo: 'A compensação respiratória é adequada?', formula: 'pCO₂ esperada = 0,7 × HCO₃⁻ + 21 (± 2)', conta: `0,7 × ${n(hco3)} + 21 = ${n(esperada)}`, texto, tom });
+  } else if (primario === 'acidose respiratória' || primario === 'alcalose respiratória') {
+    const acidose = primario === 'acidose respiratória';
+    const delta = Math.abs(pco2 - PCO2_NORMAL);
+    const sinal = acidose ? 1 : -1;
+    const fatorAgudo = acidose ? 0.1 : 0.2;
+    const fatorCronico = acidose ? 0.35 : 0.4;
+    const aguda = HCO3_NORMAL + sinal * fatorAgudo * delta;
+    const cronica = HCO3_NORMAL + sinal * fatorCronico * delta;
+    const [menor, maior] = acidose ? [aguda, cronica] : [cronica, aguda];
+    let texto = `HCO₃⁻ esperado: ${intervalo(aguda, 2)} se for aguda e ${intervalo(cronica, 2)} se for crônica. O medido é ${n(hco3)}. `;
+    let tom = null;
+    if (hco3 < menor - 2) { texto += 'Está abaixo do esperado: há uma acidose metabólica associada.'; disturbios.push('acidose metabólica'); tom = 'alerta'; }
+    else if (hco3 > maior + 2) { texto += 'Está acima do esperado: há uma alcalose metabólica associada.'; disturbios.push('alcalose metabólica'); tom = 'alerta'; }
+    else {
+      const pertoAguda = Math.abs(hco3 - aguda) <= 2;
+      const pertoCronica = Math.abs(hco3 - cronica) <= 2;
+      if (pertoAguda && pertoCronica) texto += 'A alteração é pequena demais para separar aguda de crônica.';
+      else if (pertoAguda) { texto += 'Compatível com um distúrbio agudo (os rins ainda não compensaram).'; disturbios[disturbios.length - 1] += ' aguda'; }
+      else if (pertoCronica) { texto += 'Compatível com um distúrbio crônico (os rins já compensaram).'; disturbios[disturbios.length - 1] += ' crônica'; }
+      else texto += 'Entre os dois: pode ser um quadro agudo sobre crônico, ou em transição.';
+    }
+    const regra = acidose
+      ? 'Aguda: HCO₃⁻ sobe 1 a cada 10 mmHg de pCO₂ acima de 40. Crônica: sobe 3,5.'
+      : 'Aguda: HCO₃⁻ cai 2 a cada 10 mmHg de pCO₂ abaixo de 40. Crônica: cai 4.';
+    passos.push({ titulo: 'A compensação renal é adequada?', formula: regra, conta: `pCO₂ ${acidose ? 'acima' : 'abaixo'} de 40: ${n(delta)} mmHg`, texto, tom });
+  }
+
+  // 5. Ânion gap (precisa de sódio e cloro)
+  const temAcidoseMetabolica = disturbios.includes('acidose metabólica');
+  if (na != null && cl != null) {
+    const ag = na - (cl + hco3);
+    const agCorrigido = albumina != null ? ag + 2.5 * (4 - albumina) : null;
+    const agUsado = agCorrigido ?? ag;
+    const elevado = agUsado > AG_NORMAL;
+    let conta = `${n(na)} − (${n(cl)} + ${n(hco3)}) = ${n(ag)} mEq/L`;
+    if (agCorrigido != null) conta += ` · corrigido pela albumina: ${n(ag)} + 2,5 × (4 − ${n(albumina)}) = ${n(agCorrigido)}`;
+    let texto;
+    let tom = null;
+    if (elevado) {
+      texto = `Ânion gap${agCorrigido != null ? ' corrigido' : ''} de ${n(agUsado)}, acima de ${AG_NORMAL}: há ácidos não medidos. Causas principais: cetoacidose, acidose lática, insuficiência renal e intoxicações (metanol, etilenoglicol, salicilatos).`;
+      if (!temAcidoseMetabolica) {
+        texto += ' Como o HCO₃⁻ não está baixo, é uma acidose metabólica escondida, provavelmente por uma alcalose metabólica associada.';
+        disturbios.push('acidose metabólica');
+        if (!hco3Baixo && !disturbios.includes('alcalose metabólica')) disturbios.push('alcalose metabólica');
+        tom = 'alerta';
+      }
+      if (temAcidoseMetabolica) {
+        const i = disturbios.indexOf('acidose metabólica');
+        disturbios[i] = 'acidose metabólica com ânion gap elevado';
+      } else {
+        disturbios[disturbios.indexOf('acidose metabólica')] = 'acidose metabólica com ânion gap elevado';
+      }
+    } else if (temAcidoseMetabolica) {
+      texto = `Ânion gap${agCorrigido != null ? ' corrigido' : ''} de ${n(agUsado)}, normal: é uma acidose hiperclorêmica (perda de bicarbonato). Causas principais: diarreia, acidose tubular renal e excesso de soro fisiológico.`;
+      disturbios[disturbios.indexOf('acidose metabólica')] = 'acidose metabólica com ânion gap normal (hiperclorêmica)';
+    } else {
+      texto = `Ânion gap${agCorrigido != null ? ' corrigido' : ''} de ${n(agUsado)}, normal.`;
+    }
+    if (albumina == null && ag <= AG_NORMAL && temAcidoseMetabolica) texto += ' Com albumina baixa, o ânion gap fica falsamente normal: informe a albumina para corrigir.';
+    passos.push({ titulo: 'Ânion gap', formula: `AG = Na⁺ − (Cl⁻ + HCO₃⁻)${agCorrigido != null ? ' · corrigido = AG + 2,5 × (4 − albumina)' : ''}`, conta, texto, tom });
+
+    // 6. Delta/delta: só faz sentido com ânion gap elevado e HCO₃⁻ abaixo do normal
+    if (elevado && hco3 < HCO3_NORMAL) {
+      const razao = (agUsado - AG_NORMAL) / (HCO3_NORMAL - hco3);
+      let textoDelta;
+      let tomDelta = null;
+      if (razao < 1) {
+        textoDelta = 'Menor que 1: o HCO₃⁻ caiu mais do que o ânion gap explica. Há também uma acidose de ânion gap normal (hiperclorêmica) associada.';
+        disturbios.push('acidose metabólica hiperclorêmica');
+        tomDelta = 'alerta';
+      } else if (razao > 2) {
+        textoDelta = 'Maior que 2: o HCO₃⁻ caiu menos do que o esperado. Há uma alcalose metabólica associada (ou acidose respiratória crônica prévia).';
+        if (!disturbios.includes('alcalose metabólica')) disturbios.push('alcalose metabólica');
+        tomDelta = 'alerta';
+      } else {
+        textoDelta = 'Entre 1 e 2: a queda do HCO₃⁻ é explicada pelo ânion gap. Acidose de ânion gap elevado isolada.';
+      }
+      passos.push({
+        titulo: 'Há outro distúrbio metabólico junto? (delta/delta)',
+        formula: 'Δ/Δ = (AG − 12) ÷ (24 − HCO₃⁻)',
+        conta: `(${n(agUsado)} − 12) ÷ (24 − ${n(hco3)}) = ${fmt(razao, 2)}`,
+        texto: textoDelta,
+        tom: tomDelta,
+      });
+    }
+  } else if (temAcidoseMetabolica) {
+    avisos.push('Informe sódio e cloro para calcular o ânion gap e saber o tipo da acidose metabólica.');
+  }
+
+  // Conclusão
+  const lista = [...new Set(disturbios)];
+  let conclusao;
+  if (!coerente) conclusao = 'Confira os valores: eles não batem entre si';
+  else if (!lista.length) conclusao = estado === 'normal' ? 'Sem distúrbio ácido-base' : 'Distúrbio não identificado';
+  else conclusao = maiuscula(juntar(lista));
+  const detalhe = lista.length > 1 ? 'Distúrbio misto: mais de um processo ao mesmo tempo.' : null;
+
+  return { conclusao, detalhe, passos, avisos, disturbios: lista };
+}
+
+const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} + ${l.at(-1)}`);
+
+export const acidoBase = {
+  id: 'acido-base',
+  titulo: 'Ácido-base',
+  disciplina: 'Biofísica · 1º ano',
+  descricao: 'Digite a gasometria arterial e veja a interpretação passo a passo: coerência dos valores, distúrbio primário, compensação, ânion gap e delta/delta.',
+  icone: '<path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/><path d="M7 15h10"/>',
+  grupos: [
+    {
+      campos: [
+        { id: 'ph', rotulo: 'pH', min: 6.5, max: 8, dica: '7,40' },
+        { id: 'pco2', rotulo: 'pCO₂', unidade: 'mmHg', min: 5, max: 150, dica: '40' },
+        { id: 'hco3', rotulo: 'HCO₃⁻', unidade: 'mEq/L', min: 1, max: 60, dica: '24' },
+      ],
+    },
+    {
+      titulo: 'Para o ânion gap',
+      campos: [
+        { id: 'na', rotulo: 'Sódio (Na⁺)', unidade: 'mEq/L', min: 100, max: 180, opcional: true, dica: '140' },
+        { id: 'cl', rotulo: 'Cloro (Cl⁻)', unidade: 'mEq/L', min: 60, max: 140, opcional: true, dica: '104' },
+        { id: 'albumina', rotulo: 'Albumina', unidade: 'g/dL', min: 0.5, max: 6, opcional: true, dica: '4,0' },
+      ],
+    },
+  ],
+  // Casos didáticos com valores coerentes pela equação de Henderson-Hasselbalch
+  exemplos: [
+    { nome: 'Cetoacidose diabética', valores: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 } },
+    { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 } },
+    { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 } },
+    { nome: 'DPOC crônica', valores: { ph: 7.34, pco2: 60, hco3: 31 } },
+    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21 } },
+    { nome: 'Choque séptico', valores: { ph: 7.1, pco2: 50, hco3: 15, na: 140, cl: 100, albumina: 2.5 } },
+  ],
+  calcular: interpretarGasometria,
+  referencias: [
+    'Berend K, de Vries APJ, Gans ROB. Physiological approach to assessment of acid–base disturbances. N Engl J Med. 2014;371(15):1434-45.',
+    'Albert MS, Dell RB, Winters RW. Quantitative displacement of acid-base equilibrium in metabolic acidosis. Ann Intern Med. 1967;66(2):312-22.',
+    'Kraut JA, Madias NE. Serum anion gap: its uses and limitations in clinical medicine. Clin J Am Soc Nephrol. 2007;2(1):162-74.',
+    'Figge J, Jabor A, Kazda A, Fencl V. Anion gap and hypoalbuminemia. Crit Care Med. 1998;26(11):1807-10.',
+  ],
+};
