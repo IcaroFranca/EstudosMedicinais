@@ -143,17 +143,19 @@ function desenhar({ atual, comparacao, emPercentual, aoPassar, largura: LARGURA 
   const raiz = svg('svg', { viewBox: `0 0 ${LARGURA} ${altura}`, class: 'piramide-svg', role: 'img' });
   raiz.setAttribute('aria-label', `Pirâmide etária de ${atual.local.nome} em ${atual.ano}. A tabela com os números está logo abaixo do gráfico.`);
 
-  // Grade e eixo (recessivos)
+  // Grade e eixo (recessivos), num grupo só, para a troca de escala cruzar o antigo com o novo
+  const eixos = svg('g', { class: 'piramide-eixos' });
+  raiz.append(eixos);
   const formatarEixo = (v) => (emPercentual ? `${fmt(v, passo < 1 ? 1 : 0)}%` : int(v));
   for (let v = 0; v <= limite + 1e-9; v += passo) {
     for (const lado of v === 0 ? [] : [-1, 1]) {
       const x = lado < 0 ? xEsq - v * escala : xDir + v * escala;
-      raiz.append(svg('line', { x1: x, x2: x, y1: TOPO - 4, y2: TOPO + grupos.length * LINHA, class: 'piramide-grade' }));
+      eixos.append(svg('line', { x1: x, x2: x, y1: TOPO - 4, y2: TOPO + grupos.length * LINHA, class: 'piramide-grade' }));
     }
     for (const x of v === 0 ? [xEsq, xDir] : [xEsq - v * escala, xDir + v * escala]) {
       const t = svg('text', { x, y: altura - 10, class: 'piramide-eixo', 'text-anchor': 'middle' });
       t.textContent = formatarEixo(v);
-      raiz.append(t);
+      eixos.append(t);
     }
   }
 
@@ -214,6 +216,48 @@ function desenhar({ atual, comparacao, emPercentual, aoPassar, largura: LARGURA 
     requestAnimationFrame(quadro);
   };
 
+  // Larguras em pixels, para o próximo desenho partir deste (troca de escala sem piscar)
+  const px = (v) => v.map((x) => x * escala);
+  raiz.geometria = {
+    largura: LARGURA, n: grupos.length,
+    homens: px(s.homens), mulheres: px(s.mulheres),
+    contornoH: series[1] ? px(series[1].homens) : null, contornoM: series[1] ? px(series[1].mulheres) : null,
+  };
+
+  // Troca de escala (% ⇄ pessoas): as barras e o contorno deslizam da largura antiga para a nova e
+  // o eixo antigo some enquanto o novo aparece. Só quando o desenho anterior é comparável.
+  raiz.animarDe = (anterior, duracao) => {
+    const de = anterior?.geometria;
+    const para = raiz.geometria;
+    if (!de || duracao <= 0 || de.n !== para.n || de.largura !== para.largura || !de.contornoH !== !para.contornoH) return;
+    const eixoAntigo = anterior.querySelector('.piramide-eixos')?.cloneNode(true);
+    if (eixoAntigo) {
+      raiz.insertBefore(eixoAntigo, eixos);
+      eixoAntigo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duracao * 0.6, easing: 'ease-out', fill: 'forwards' })
+        .onfinish = () => eixoAntigo.remove();
+    }
+    eixos.animate([{ opacity: 0 }, { opacity: 1 }], { duration: duracao, easing: 'ease-in' });
+    const aplicar = (e) => {
+      const mistura = (a, b) => a.map((v, i) => v + (b[i] - v) * e);
+      mistura(de.homens, para.homens).forEach((v, i) => barrasH[i].setAttribute('d', barra(xEsq, ys[i], v, -1)));
+      mistura(de.mulheres, para.mulheres).forEach((v, i) => barrasM[i].setAttribute('d', barra(xDir, ys[i], v, 1)));
+      if (contornoH) {
+        contornoH.setAttribute('d', contorno(mistura(de.contornoH, para.contornoH), 1, xEsq, -1));
+        contornoM.setAttribute('d', contorno(mistura(de.contornoM, para.contornoM), 1, xDir, 1));
+      }
+    };
+    aplicar(0);
+    const inicio = performance.now();
+    const quadro = (agora) => {
+      const t = Math.min(1, (agora - inicio) / duracao);
+      aplicar(1 - (1 - t) ** 3); // desacelera até parar
+      if (t < 1) requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+    // Garantia: com a aba em segundo plano o quadro pode não vir; termina no desenho final
+    setTimeout(() => aplicar(1), duracao + 150);
+  };
+
   // Áreas de passar o mouse: a linha inteira, maior que a barra
   grupos.forEach((g, i) => {
     const alvo = svg('rect', { x: 0, y: TOPO + i * LINHA, width: LARGURA, height: LINHA, class: 'piramide-alvo' });
@@ -245,7 +289,7 @@ function criarPagina(def) {
   chips.forEach((c, i) => c.addEventListener('click', () => {
     emPercentual = i === 0;
     chips.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
-    redesenhar();
+    redesenhar({ animar: true });
   }));
 
   const formulario = el('section', { class: 'cartao calc-formulario' },
@@ -356,7 +400,7 @@ function criarPagina(def) {
     }
   }
 
-  function redesenhar() {
+  function redesenhar({ animar = false } = {}) {
     if (!atual) return;
     const { piramide } = atual;
     cabecalho.replaceChildren(...[
@@ -375,7 +419,10 @@ function criarPagina(def) {
       }, 'Usar esta população nos indicadores →'),
     ].filter(Boolean));
     larguraDesenhada = Math.max(300, Math.round(grafico.clientWidth || 680));
-    grafico.replaceChildren(desenhar({ atual, comparacao, emPercentual, aoPassar: mostrarDica, largura: larguraDesenhada }));
+    const anterior = grafico.querySelector('svg');
+    const novo = desenhar({ atual, comparacao, emPercentual, aoPassar: mostrarDica, largura: larguraDesenhada });
+    grafico.replaceChildren(novo);
+    if (animar) novo.animarDe(anterior, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520);
     legendaComparacao.hidden = !comparacao;
     if (comparacao) {
       textoComparacao.textContent = `Contorno: ${comparacao.local.nome} em ${comparacao.ano}${emPercentual ? '' : ' (em número de pessoas; para comparar o formato, use a escala em %)'}.`;
