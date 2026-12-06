@@ -2146,8 +2146,6 @@ desenharListaAnalises();
 // Conta e nuvem: aviso acima da lista (entrar, sincronizando, sem conexão…)
 const ICONE_NUVEM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3 3 0 0 0 6 19z"/></svg>';
 const TEXTOS_NUVEM = {
-  sincronizando: 'Sincronizando…',
-  ok: 'Na sua conta',
   offline: 'Sem conexão: ficam aqui e vão para a conta quando a internet voltar',
   'sem-tabela': 'A nuvem ainda não está configurada (falta a tabela no Supabase)',
   'sem-permissao': 'A nuvem ainda não está configurada (falta a permissão da tabela no Supabase)',
@@ -2156,13 +2154,13 @@ const TEXTOS_NUVEM = {
 function desenharConta() {
   const el = $('conta-nuvem');
   const { situacao, email } = situacaoNuvem();
-  el.classList.toggle('oculto', situacao === 'desligada' || situacao === 'conferindo');
+  // Logado e tudo certo, não mostra nada: o aviso só aparece quando há algo a resolver
+  const alerta = ['offline', 'sem-tabela', 'sem-permissao', 'erro'].includes(situacao);
+  el.classList.toggle('oculto', situacao !== 'fora' && !alerta);
   if (situacao === 'fora') {
     el.innerHTML = `<p>Ficam só neste navegador. <button type="button" class="link-acao" id="entrar-nuvem">Entre</button> para guardar na sua conta e abrir em outros aparelhos.</p>`;
-  } else if (email) {
-    const alerta = ['offline', 'sem-tabela', 'sem-permissao', 'erro'].includes(situacao);
-    el.innerHTML = `<p class="${alerta ? 'nuvem-alerta' : ''}">${ICONE_NUVEM}<span>${escapar(TEXTOS_NUVEM[situacao] || '')}</span></p>
-`;
+  } else if (email && alerta) {
+    el.innerHTML = `<p class="nuvem-alerta">${ICONE_NUVEM}<span>${escapar(TEXTOS_NUVEM[situacao])}</span></p>`;
   }
   desenharPerfil();
 }
