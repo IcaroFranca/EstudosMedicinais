@@ -116,14 +116,80 @@ export function criarCartao3D(config) {
 
   function criarViewer() {
     viewer = lib.createViewer(palco, {
-      backgroundColor: 'white', backgroundAlpha: 0, antialias: true,
+      backgroundColor: 'white', backgroundAlpha: 0,
+      // Antialias sem upscale: com upscale o 3Dmol desenha em 2× nas telas comuns (4× mais pixels)
+      antialias: true, upscale: false,
       lowerZoomLimit: 8, upperZoomLimit: 400,
       id: `mol-${Math.random().toString(36).slice(2)}`,
     });
-    new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe(palco);
+    let redimensionar = 0;
+    new ResizeObserver(() => {
+      cancelAnimationFrame(redimensionar);
+      redimensionar = requestAnimationFrame(() => { viewer.resize(); viewer.render(); });
+    }).observe(palco);
     ligarZoomPelaRoda();
+    ligarInercia();
     pintarFundo();
     new MutationObserver(pintarFundo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo', 'data-theme'] });
+  }
+
+  // Inércia: ao soltar depois de arrastar, o modelo continua girando e para devagar. A rotação
+  // repete a conta do 3Dmol ao arrastar (_handleMouseMove), aplicada a cada quadro.
+  let pararInercia = () => {};
+  function girar(dx, dy) {
+    const r = Math.hypot(dx, dy);
+    if (!r) return;
+    const rs = Math.sin(r * Math.PI) / r;
+    const dq = new lib.Quaternion(Math.cos(r * Math.PI), 0, rs * dx, -rs * dy);
+    const q = viewer.rotationGroup.quaternion;
+    q.copy(new lib.Quaternion(1, 0, 0, 0).multiply(dq).multiply(q));
+    if (viewer.requestInteractiveRender) viewer.requestInteractiveRender();
+    else viewer.render();
+  }
+  function ligarInercia() {
+    let rastro = [];
+    let arrastando = false;
+    let quadro = 0;
+    pararInercia = () => { cancelAnimationFrame(quadro); quadro = 0; };
+    palco.addEventListener('pointerdown', (e) => {
+      pararInercia();
+      const soGirar = e.isPrimary && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey;
+      arrastando = soGirar;
+      rastro = soGirar ? [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] : [];
+    }, true);
+    palco.addEventListener('pointermove', (e) => {
+      if (!arrastando || !e.isPrimary) return;
+      rastro.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+      if (rastro.length > 8) rastro.shift();
+    }, true);
+    // Um segundo dedo (pinça) cancela o giro
+    palco.addEventListener('pointerdown', (e) => { if (!e.isPrimary) arrastando = false; }, true);
+    palco.addEventListener('wheel', pararInercia, true);
+    const soltar = (e) => {
+      if (!arrastando) return;
+      arrastando = false;
+      const fim = rastro.at(-1);
+      if (!fim) return;
+      const inicio = rastro.find((p) => fim.t - p.t <= 80) ?? fim;
+      const dt = fim.t - inicio.t;
+      if (devagar() || dt <= 0 || e.timeStamp - fim.t > 60) return;
+      let vx = (fim.x - inicio.x) / dt / palco.clientWidth; // fração da largura por ms
+      let vy = (fim.y - inicio.y) / dt / palco.clientHeight;
+      if (Math.hypot(vx, vy) < 0.0002) return;
+      let antes = performance.now();
+      const passo = (agora) => {
+        const t = Math.min(agora - antes, 100);
+        antes = agora;
+        girar(vx * t, vy * t);
+        const freio = Math.exp(-t / 320);
+        vx *= freio;
+        vy *= freio;
+        quadro = Math.hypot(vx, vy) > 0.00002 ? requestAnimationFrame(passo) : 0;
+      };
+      quadro = requestAnimationFrame(passo);
+    };
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', () => { arrastando = false; });
   }
 
   // Fundo opaco com a cor da moldura no tema atual. A névoa de profundidade do 3Dmol usa a mesma
@@ -181,6 +247,7 @@ export function criarCartao3D(config) {
         await esperar(140);
         if (meu !== pedido) return;
       }
+      if (nova) pararInercia();
       const camera = nova ? null : viewer.getView();
       // Rótulos primeiro: removeAllLabels já redesenha, e sem o modelo sairia um quadro vazio
       viewer.removeAllLabels();
