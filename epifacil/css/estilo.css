@@ -887,6 +887,10 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-grupo { margin-bottom: 4px; }
 .calc-grupo .grade-campos { margin-bottom: 0; }
 .calc-rotulo-campo small { font-weight: 400; color: var(--texto-suave); }
+/* Campo de escolha (modo da calculadora): botões de uma opção só */
+.grade-campos > .calc-escolha { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.calc-escolha-opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.calc-grupos [hidden] { display: none !important; }
 .calc-entrada { position: relative; display: flex; }
 .calc-entrada input { flex: 1; font-family: var(--fonte-mono); }
 .calc-entrada input:has(+ .calc-unidade) { padding-right: 64px; }

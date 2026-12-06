@@ -12,6 +12,10 @@
 //       (dicaBase: o texto de exemplo do campo na base, para ele também mudar de unidade)
 //     deslizante?: { log? } põe um controle deslizante embaixo do campo, ligado a ele nos dois sentidos
 //     (log: anda em escala logarítmica, para valores que vão de 0,0001 a 100)
+//     Campo de escolha: { id, rotulo, escolha: [{ id, rotulo }] } vira botões de uma opção só; o valor
+//       que vai para calcular é o id da opção marcada (começa na primeira)
+//     mostrarSe?: { campo, valor } (no grupo ou no campo) só mostra quando a escolha "campo" está em
+//       "valor" (ou num deles, se for lista); escondido, o campo chega a calcular como null e não é cobrado
 //   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
 //   contexto? (opcional): campo de texto com sugestões para a pessoa dizer o quadro clínico
 //     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
@@ -131,7 +135,9 @@ export function criarLinkSidebar(def) {
 
 /** Monta a página da calculadora e liga o cálculo aos campos. */
 export function criarPaginaCalculadora(def) {
-  const campos = def.grupos.flatMap((g) => g.campos);
+  const todos = def.grupos.flatMap((g) => g.campos);
+  const campos = todos.filter((c) => !c.escolha);
+  const escolhas = todos.filter((c) => c.escolha);
   // "(opcional)" só faz sentido quando há campo obrigatório
   const temObrigatorio = campos.some((c) => !c.opcional);
   const entradas = {};
@@ -156,6 +162,38 @@ export function criarPaginaCalculadora(def) {
       el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional && temObrigatorio ? el('small', {}, ' (opcional)') : null),
       c.deslizante ? el('span', { class: 'calc-entrada-deslizante' }, caixa, criarDeslizante(c, entrada)) : caixa,
       erros[c.id]);
+  };
+
+  // Campo de escolha: botões de uma opção só (aria-pressed), como os do 3D e da pirâmide
+  const escolhido = Object.fromEntries(escolhas.map((c) => [c.id, c.escolha[0].id]));
+  const botoesEscolha = {};
+  function marcarEscolha(c, valor) {
+    if (!c.escolha.some((o) => o.id === valor)) return;
+    escolhido[c.id] = valor;
+    for (const b of botoesEscolha[c.id]) b.setAttribute('aria-pressed', String(b.dataset.valor === valor));
+  }
+  const campoEscolha = (c) => {
+    botoesEscolha[c.id] = c.escolha.map((o) => el('button', {
+      type: 'button', class: 'chip-estilo', 'data-valor': o.id, 'aria-pressed': String(o.id === escolhido[c.id]),
+      onclick: () => { marcarEscolha(c, o.id); atualizar(); },
+    }, o.rotulo));
+    return el('div', { class: 'calc-escolha' },
+      el('span', { class: 'calc-rotulo-campo', id: `calc-${def.id}-${c.id}-rotulo` }, c.rotulo),
+      el('div', { class: 'calc-escolha-opcoes', role: 'group', 'aria-labelledby': `calc-${def.id}-${c.id}-rotulo` }, botoesEscolha[c.id]));
+  };
+  // Grupos e campos que só aparecem com uma escolha (mostrarSe)
+  const aparece = (item) => {
+    const m = item.mostrarSe;
+    if (!m) return true;
+    return [].concat(m.valor).includes(escolhido[m.campo]);
+  };
+  const condicionais = []; // [{ item, elemento }]
+  const grupoDe = new Map(def.grupos.flatMap((g) => g.campos.map((c) => [c, g])));
+  const visivel = (c) => aparece(c) && aparece(grupoDe.get(c));
+  const montarCampo = (c) => {
+    const e = c.escolha ? campoEscolha(c) : campo(c);
+    if (c.mostrarSe) condicionais.push({ item: c, elemento: e });
+    return e;
   };
 
   // Unidades: o campo mostra o número na unidade escolhida, mas tudo por dentro (cálculo, faixa
@@ -237,7 +275,7 @@ export function criarPaginaCalculadora(def) {
       escolhidos.length = 0;
       desenharEscolhidos();
       atualizar();
-      entradas[campos[0].id].focus();
+      entradas[(campos.find(visivel) ?? campos[0]).id].focus();
     },
   }, 'Limpar');
 
@@ -304,6 +342,8 @@ export function criarPaginaCalculadora(def) {
     if (id !== def.id) return;
     camposDaOrigem = new Set();
     for (const [chave, x] of Object.entries(valores ?? {})) {
+      const e = escolhas.find((k) => k.id === chave);
+      if (e) { marcarEscolha(e, x); continue; }
       const c = campos.find((k) => k.id === chave);
       if (!c || x == null) continue;
       escrever(c, x);
@@ -323,9 +363,13 @@ export function criarPaginaCalculadora(def) {
     el('h2', {}, 'Valores'),
     aoVivo,
     avisoOrigem,
-    el('div', { class: 'calc-grupos' }, def.grupos.map((g) => g.titulo
-      ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(campo)))
-      : el('div', { class: 'grade-campos calc-grupo-solto' }, g.campos.map(campo)))),
+    el('div', { class: 'calc-grupos' }, def.grupos.map((g) => {
+      const e = g.titulo
+        ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(montarCampo)))
+        : el('div', { class: 'grade-campos calc-grupo-solto' }, g.campos.map(montarCampo));
+      if (g.mostrarSe) condicionais.push({ item: g, elemento: e });
+      return e;
+    })),
     blocoContexto,
     el('div', { class: 'calc-acoes' }, exemplos, botaoLimpar));
 
@@ -351,7 +395,15 @@ export function criarPaginaCalculadora(def) {
     const valores = {};
     let faltando = false;
     let invalido = false;
+    for (const { item, elemento } of condicionais) elemento.hidden = !aparece(item);
+    Object.assign(valores, escolhido);
     for (const c of campos) {
+      if (!visivel(c)) {
+        erros[c.id].textContent = '';
+        entradas[c.id].removeAttribute('aria-invalid');
+        valores[c.id] = null;
+        continue;
+      }
       const x = naBase(c, (c.inteiro ? lerInteiro : lerNumero)(entradas[c.id].value));
       let msg = '';
       if (Number.isNaN(x)) msg = c.inteiro ? 'Digite um número inteiro (pode usar ponto de milhar).' : 'Digite só o número.';
@@ -367,7 +419,7 @@ export function criarPaginaCalculadora(def) {
     // O cartão 3D reage aos valores e ao contexto, mesmo com o formulário incompleto
     cartao3d?.reagir({ ...valores }, [...escolhidos]);
     if (faltando || invalido) {
-      const obrigatorios = campos.filter((c) => !c.opcional).map((c) => c.rotulo);
+      const obrigatorios = campos.filter((c) => !c.opcional && visivel(c)).map((c) => c.rotulo);
       const aviso = el('p', { class: 'calc-vazio' },
         invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo${def.exemplos?.length ? ', ou escolha um exemplo' : ''}.`);
       // Só com o contexto, mostra o que ele costuma causar
@@ -392,6 +444,7 @@ export function criarPaginaCalculadora(def) {
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula
   function preencher(valores, recalcular = true) {
+    for (const e of escolhas) if (valores[e.id] != null) marcarEscolha(e, valores[e.id]);
     for (const c of campos) escrever(c, valores[c.id] ?? null);
     if (recalcular) atualizar();
   }
