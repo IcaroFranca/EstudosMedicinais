@@ -104,6 +104,8 @@ export function criarLinkSidebar(def) {
 /** Monta a página da calculadora e liga o cálculo aos campos. */
 export function criarPaginaCalculadora(def) {
   const campos = def.grupos.flatMap((g) => g.campos);
+  // "(opcional)" só faz sentido quando há campo obrigatório
+  const temObrigatorio = campos.some((c) => !c.opcional);
   const entradas = {};
   const erros = {};
 
@@ -121,7 +123,7 @@ export function criarPaginaCalculadora(def) {
     }
     erros[c.id] = el('span', { class: 'calc-erro', id: `${idHtml}-erro`, 'aria-live': 'polite' });
     return el('label', { for: idHtml },
-      el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional ? el('small', {}, ' (opcional)') : null),
+      el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional && temObrigatorio ? el('small', {}, ' (opcional)') : null),
       el('span', { class: 'calc-entrada' }, entrada, c.unidade ? el('span', { class: 'calc-unidade' }, c.unidade) : null),
       erros[c.id]);
   };
