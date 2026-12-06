@@ -43,6 +43,37 @@ export function lerInteiro(texto) {
   return INTEIRO.test(t) ? Number(t.replace(/[. ]/g, '')) : NaN;
 }
 
+/**
+ * Põe o ponto de milhar enquanto a pessoa digita ("100000" → "100.000"), mantendo o cursor depois
+ * do mesmo dígito. Apagar um ponto apaga o dígito vizinho (senão o ponto voltaria na hora e a
+ * tecla pareceria não funcionar). Texto que não é inteiro ("2,5") fica como está, para o aviso aparecer.
+ */
+export function formatarMilhares(entrada, evento, anterior) {
+  const texto = entrada.value;
+  if (!/^[\d. ]*$/.test(texto)) return;
+  const pos = entrada.selectionStart ?? texto.length;
+  let digitos = texto.replace(/\D/g, '');
+  let antesDoCursor = texto.slice(0, pos).replace(/\D/g, '').length;
+  // Só um separador saiu: apaga o dígito do lado
+  const apagou = evento?.inputType?.startsWith('delete');
+  if (apagou && digitos === String(anterior ?? '').replace(/\D/g, '') && digitos) {
+    const i = evento.inputType === 'deleteContentForward' ? antesDoCursor : antesDoCursor - 1;
+    if (i >= 0 && i < digitos.length) {
+      digitos = digitos.slice(0, i) + digitos.slice(i + 1);
+      antesDoCursor = i;
+    }
+  }
+  const formatado = digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (formatado === texto) return;
+  entrada.value = formatado;
+  // Cursor logo depois do mesmo dígito de antes
+  let cursor = 0;
+  for (let vistos = 0; cursor < formatado.length && vistos < antesDoCursor; cursor++) {
+    if (/\d/.test(formatado[cursor])) vistos++;
+  }
+  if (document.activeElement === entrada) entrada.setSelectionRange(cursor, cursor);
+}
+
 /** Número em português, com a quantidade de casas pedida (7.4 → "7,40"). */
 export function fmt(x, casas = 1) {
   return x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -83,6 +114,11 @@ export function criarPaginaCalculadora(def) {
       placeholder: c.dica ?? '', 'aria-describedby': `${idHtml}-erro`,
     });
     entradas[c.id] = entrada;
+    if (c.inteiro) {
+      let anterior = '';
+      entrada.addEventListener('input', (e) => { formatarMilhares(entrada, e, anterior); anterior = entrada.value; });
+      entrada.addEventListener('focus', () => { anterior = entrada.value; });
+    }
     erros[c.id] = el('span', { class: 'calc-erro', id: `${idHtml}-erro`, 'aria-live': 'polite' });
     return el('label', { for: idHtml },
       el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional ? el('small', {}, ' (opcional)') : null),
