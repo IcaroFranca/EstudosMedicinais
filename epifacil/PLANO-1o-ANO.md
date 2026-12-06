@@ -124,7 +124,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet. Indicadores ✅ prontos (`js/calculadoras/indicadores.js`), com IC 95% e as classificações da RIPSA. Pirâmide etária ✅ pronta (`js/calculadoras/piramide.js`): Brasil, UF ou município, de 2000 a 2025, com comparação entre anos e os indicadores demográficos da RIPSA.
 3. **Biofísica: o resto da disciplina.** Vem antes da Fisiologia I porque a Biofísica é do 1º semestre e a Fisiologia I do 2º, e porque prepara o terreno para ela.
    - **Potencial de membrana:** ✅ pronto (`js/calculadoras/potencial-membrana.js`). Nernst para K⁺, Na⁺, Cl⁻ e Ca²⁺, Goldman para a membrana e a tendência de cada íon, com a temperatura em °C, K ou °F. O canal de K⁺ (KcsA, PDB 1K4C) em 3D acompanha os controles, com os íons atravessando o poro. O **controle deslizante** e o **gráfico ao vivo** ficaram na estrutura das calculadoras (`grafico-linhas.js`), prontos para a cinética enzimática e a lei de Poiseuille. Os íons trazem o símbolo do elemento em `IONS`; a ligação com a tabela periódica só é feita no item 7, quando a tabela existir.
-   - **Osmolaridade:** ✅ pronta (`js/calculadoras/osmolaridade.js`). Osmolaridade calculada com ureia (ureia/6, o que os laboratórios brasileiros informam) ou BUN (BUN/2,8), em mg/dL ou mmol/L; osmolaridade efetiva (tonicidade), que deixa a ureia de fora; sódio corrigido pela glicose; critério de estado hiperglicêmico hiperosmolar (ADA/EASD 2024); e gap osmolar, com o etanol descontado quando informado. A aquaporina-1 em 3D mostra a água entrando ou saindo da célula pela tonicidade. A ligação com o ácido-base (ânion gap alto com gap osmolar alto) ainda falta: ver a tabela de ligações.
+   - **Osmolaridade:** ✅ pronta (`js/calculadoras/osmolaridade.js`). Osmolaridade calculada com ureia (ureia/6, o que os laboratórios brasileiros informam) ou BUN (BUN/2,8), em mg/dL ou mmol/L; osmolaridade efetiva (tonicidade), que deixa a ureia de fora; sódio corrigido pela glicose; critério de estado hiperglicêmico hiperosmolar (ADA/EASD 2024); e gap osmolar, com o etanol descontado quando informado. A aquaporina-1 em 3D mostra a água entrando ou saindo da célula pela tonicidade. O ácido-base aponta para cá quando o ânion gap está alto (ver a tabela de ligações).
    - **Física da circulação:** Poiseuille (o raio cai pela metade, o fluxo cai 16 vezes) e Reynolds. Usa o controle deslizante e prepara a resistência vascular da Fisiologia I.
 4. **Fisiologia I,** em três calculadoras, na ordem do semestre:
    - **Cardiovascular:** débito cardíaco, PAM, resistência vascular e fração de ejeção. A resistência aponta para a lei de Poiseuille.
@@ -152,11 +152,11 @@ Cada ferramenta nova deve apontar para as que já existem. É o que transforma o
 | Potencial de membrana | Tabela periódica | Clicar num íon abre o elemento. |
 | Física da circulação | Cardiovascular | A resistência vascular explicada pela lei de Poiseuille. |
 | Osmolaridade | Renal | O rim como quem controla a osmolaridade. |
-| Ácido-base | Osmolaridade | Ânion gap alto com gap osmolar alto sugere metanol ou etilenoglicol: o ácido-base leva o sódio e aponta para o gap osmolar. |
+| Ácido-base | Osmolaridade | ✅ Com o ânion gap alto, o passo "Vale olhar o gap osmolar" traz o botão "Calcular o gap osmolar", que leva o sódio. Ânion gap alto com gap osmolar alto sugere metanol ou etilenoglicol. Há um exemplo "Metanol" no ácido-base. |
 | Qualquer calculadora | Flashcards | "Criar card disto" a partir de uma definição ou de um resultado. |
 | Casos com IA | Qualquer calculadora | Abre a calculadora já preenchida com os valores do caso. |
 
-As próximas linhas a ganhar vida são a do ácido-base para a osmolaridade, que já pode ser feita (as duas calculadoras existem), e a do ácido-base para o respiratório, junto com a calculadora respiratória do item 4.
+Os passos das calculadoras aceitam um botão que leva valores para outra (`acao` em `estrutura.js`), pronto para as próximas ligações. A próxima a ganhar vida é a do ácido-base para o respiratório, junto com a calculadora respiratória do item 4.
 
 ## Pendências pequenas
 
