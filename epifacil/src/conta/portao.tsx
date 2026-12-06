@@ -25,7 +25,7 @@ function mostrarLogin() {
   raizReact.render(
     <TelaLogin
       titulo="Entrar no EpiFácil"
-      nota="Estatística para estudos ecológicos, sem precisar programar."
+      nota="Ferramentas de estudo para medicina: estudos ecológicos com dados públicos, assistente com IA e calculadoras."
     />,
   );
 }

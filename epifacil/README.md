@@ -1,6 +1,8 @@
 # EpiFácil
 
-Estatística para estudos ecológicos, sem precisar programar.
+Ferramentas de estudo para estudantes de medicina: estudos ecológicos com dados do DATASUS e da OMS, assistente com IA e calculadoras de biofísica e saúde coletiva.
+
+## Análise ecológica
 
 Você envia a planilha (exportação do TabNet ou Excel) e a ferramenta:
 
