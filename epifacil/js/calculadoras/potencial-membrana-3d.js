@@ -4,7 +4,7 @@
 import { fmt } from './estrutura.js';
 import { goldman, nernst, EQUILIBRIO } from './potencial-membrana-calculo.js';
 
-const COR = { a: '#7c9cc9', b: '#9fb3cc', c: '#7c9cc9', d: '#9fb3cc', filtro: '#f2b705', ion: '#8e7cc3' };
+const COR = { a: '#7c9cc9', b: '#9fb3cc', c: '#7c9cc9', d: '#9fb3cc', filtro: '#f2b705', ion: '#8e7cc3', agua: '#4fc3f7' };
 
 // O filtro de seletividade é a sequência TVGYG (resíduos 75 a 79) de cada uma das quatro subunidades
 const FILTRO = [75, 76, 77, 78, 79];
@@ -22,7 +22,7 @@ const canal = {
   estados: [
     {
       id: 'aberto', rotulo: 'Canal KcsA com K⁺', arquivo: '/moleculas/canal-potassio.pdb',
-      texto: 'As quatro subunidades formam o poro no meio. Os íons K⁺ (roxo) estão na fila do filtro de seletividade (amarelo), na parte de cima, voltada para fora da célula.',
+      texto: 'As quatro subunidades formam o poro no meio. O filtro de seletividade (amarelo) fica na parte de cima, voltada para fora da célula; os íons K⁺ (roxo) passam por ele em fila, com água (azul) entre eles.',
     },
   ],
   vistas: [
@@ -34,6 +34,7 @@ const canal = {
     { cor: COR.b, texto: 'Subunidades 2 e 4' },
     { cor: COR.filtro, texto: 'Filtro de seletividade (TVGYG)' },
     { cor: COR.ion, texto: 'Íons K⁺' },
+    { cor: COR.agua, texto: 'Água entre os íons (na animação)' },
   ],
   desenhar(viewer) {
     const cores = { A: COR.a, B: COR.b, C: COR.c, D: COR.d };
@@ -49,7 +50,9 @@ const canal = {
   texto: [
     'Em repouso, a membrana deixa passar muito mais K⁺ do que Na⁺, e é por canais como este que o K⁺ vaza para fora. Por isso o potencial de repouso fica perto do E K⁺ calculado pela equação de Nernst.',
     'O canal escolhe o K⁺ e barra o Na⁺, que é menor. No filtro de seletividade, os oxigênios das carbonilas da sequência TVGYG ficam na distância certa para substituir a água que envolve o K⁺; o Na⁺ não encaixa e não perde a água tão fácil.',
-    'A animação dos íons atravessando o poro é ilustrativa: mostra a direção e, pela velocidade, o tamanho da força motriz. Os íons de verdade passam muito mais rápido, perto de cem milhões por segundo em cada canal.',
+    'Como o K⁺ atravessa: no filtro há quatro posições (S1 a S4), e os íons ficam em posições alternadas, S1 e S3 ou S2 e S4, com uma molécula de água entre eles. Quando um íon chega pela cavidade, ele empurra a fila inteira uma posição, e o íon da outra ponta sai do canal (mecanismo de empurrão, ou "knock-on"). Por isso os íons andam em fila única e nunca passam um pelo outro.',
+    'No cristal aparecem 7 posições ocupadas ao mesmo tempo porque a estrutura é a média de milhões de canais; em cada canal, de fato, só há uns dois íons no filtro por vez. Enquanto a animação roda, esses íons do cristal ficam escondidos e a fila animada toma o lugar deles.',
+    'A animação é ilustrativa: a direção vem da força motriz, e os saltos ficam mais frequentes quanto maior ela é. Os saltos de verdade são muito mais rápidos (cerca de cem milhões de íons por segundo em cada canal), e este cristal foi resolvido com a comporta interna fechada; a animação mostra o canal como se estivesse aberto.',
     'Este é o KcsA, de uma bactéria, o primeiro canal de K⁺ com a estrutura resolvida, que deu o Nobel de Química de 2003 a Roderick MacKinnon. Os canais de K⁺ humanos têm o mesmo filtro.',
   ],
   credito: 'Estrutura PDB 1K4C: Zhou Y et al., Nature. 2001;414:43-8. Dados do Protein Data Bank (rcsb.org), domínio público.',
@@ -127,68 +130,109 @@ function desenharSeta(viewer, reacao) {
   });
 }
 
-// Fluxo animado: íons K⁺ atravessando o poro em loop, de dentro para fora quando o K⁺ tende a sair
-// e de fora para dentro quando tende a entrar, mais rápidos quanto maior a força motriz. Aparecem e
-// somem aos poucos nas pontas do caminho. É ilustração: os íons reais passam milhões de vezes mais
-// rápido. Com "reduzir movimento", fica a seta parada.
-const fluxo = { quadro: 0, viewer: null, esferas: [], rotulo: null, caminho: null, forca: 0, inicio: 0 };
-const ESFERAS = 4;
+// Fila de íons no filtro (mecanismo de empurrão, "knock-on"): K⁺ e água se alternam nas posições
+// do cristal (cavidade, S4 a S1, S0 e a posição externa). A fila fica parada um tempo e então salta
+// em conjunto uma posição: quando um íon entra de um lado, os outros andam e um sai do outro lado.
+// Em cada instante há íons em posições alternadas (S1 e S3, ou S2 e S4), nunca dois vizinhos. A
+// frequência dos saltos acompanha a força motriz; no equilíbrio, a fila fica parada.
+// É ilustração: os saltos reais são milhões de vezes mais rápidos, e este cristal tem a comporta
+// interna fechada (a animação mostra o canal como se estivesse aberto).
+// Com "reduzir movimento", ficam os íons do cristal e a seta parada.
+const fila = { quadro: 0, viewer: null, formas: [], rotulo: null, posicoes: null, forca: 0, inicio: 0 };
+const DWELL = 0.55; // fração de cada passo em que a fila fica parada nas posições
 
-function limparFluxo(viewer) {
-  for (const s of fluxo.esferas) { try { viewer.removeShape(s); } catch { /* saiu com o modelo */ } }
-  fluxo.esferas = [];
-  if (fluxo.rotulo) { try { viewer.removeLabel(fluxo.rotulo); } catch { /* idem */ } fluxo.rotulo = null; }
+function limparFormas(viewer) {
+  for (const s of fila.formas) { try { viewer.removeShape(s); } catch { /* saiu com o modelo */ } }
+  fila.formas = [];
 }
 
 function desenharFluxo(viewer, reacao) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { desenharSeta(viewer, reacao); return; }
-  limparFluxo(viewer);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mostrarIonsDoCristal(viewer, true); desenharSeta(viewer, reacao); return; }
   desenharSeta(viewer, null); // tira a seta, se tinha
-  fluxo.viewer = viewer;
-  const ions = viewer.getModel()?.selectedAtoms({ resn: 'K' }) ?? [];
-  if (!reacao || reacao.forca == null || !ions.length) { pararFluxo(); return; }
-  const x = ions.reduce((s, a) => s + a.x, 0) / ions.length;
-  const y = ions.reduce((s, a) => s + a.y, 0) / ions.length;
-  const zs = ions.map((a) => a.z);
-  // Da cavidade, abaixo do filtro (dentro da célula), até um pouco acima da boca externa (fora)
-  fluxo.caminho = { x, y, dentro: Math.min(...zs) - 6, fora: Math.max(...zs) + 18 };
-  fluxo.forca = reacao.forca;
-  const estilo = { fontSize: 12, fontColor: 'white', backgroundColor: '#0a1830', backgroundOpacity: 0.8, borderThickness: 0, inFront: true };
+  limparFormas(viewer);
+  if (fila.rotulo) { try { viewer.removeLabel(fila.rotulo); } catch { /* idem */ } fila.rotulo = null; }
+  fila.viewer = viewer;
+  const ions = (viewer.getModel()?.selectedAtoms({ resn: 'K' }) ?? []).slice().sort((a, b) => a.z - b.z);
+  if (!reacao || reacao.forca == null || ions.length < 3) { pararFila(); mostrarIonsDoCristal(viewer, true); return; }
+  // As posições do cristal, de dentro (cavidade) para fora, mais uma entrada abaixo e uma saída acima
+  const pos = ions.map((a) => ({ x: a.x, y: a.y, z: a.z }));
+  fila.posicoes = [{ ...pos[0], z: pos[0].z - 8 }, ...pos, { ...pos.at(-1), z: pos.at(-1).z + 14 }];
+  fila.forca = reacao.forca;
+  mostrarIonsDoCristal(viewer, false); // a fila animada toma o lugar deles
   const equilibrio = Math.abs(reacao.forca) < EQUILIBRIO;
-  fluxo.rotulo = viewer.addLabel(equilibrio ? 'K⁺ em equilíbrio' : `${reacao.forca > 0 ? 'K⁺ sai' : 'K⁺ entra'} · ${mv(reacao.forca)}`,
-    { ...estilo, position: { x: x + 6, y, z: fluxo.caminho.fora - 4 } });
-  if (equilibrio) { pararFluxo(); return; }
-  if (!fluxo.quadro) { fluxo.inicio = performance.now(); fluxo.quadro = requestAnimationFrame(passoDoFluxo); }
+  const topo = fila.posicoes.at(-1);
+  fila.rotulo = viewer.addLabel(equilibrio ? 'K⁺ em equilíbrio' : `${reacao.forca > 0 ? 'K⁺ sai' : 'K⁺ entra'} · ${mv(reacao.forca)}`, {
+    fontSize: 12, fontColor: 'white', backgroundColor: '#0a1830', backgroundOpacity: 0.8, borderThickness: 0, inFront: true,
+    position: { x: topo.x + 6, y: topo.y, z: topo.z - 6 },
+  });
+  if (equilibrio) {
+    // Parada: íons nas posições alternadas, sem saltar (entram e saem na mesma medida)
+    pararFila();
+    desenharFila(0);
+    return;
+  }
+  if (!fila.quadro) { fila.inicio = performance.now(); fila.quadro = requestAnimationFrame(passoDaFila); }
 }
 
-function pararFluxo() {
-  cancelAnimationFrame(fluxo.quadro);
-  fluxo.quadro = 0;
-  for (const s of fluxo.esferas) { try { fluxo.viewer?.removeShape(s); } catch { /* saiu com o modelo */ } }
-  fluxo.esferas = [];
+// Esconde os íons do cristal (7 posições, a média de muitos canais) enquanto a fila animada roda
+// (confere no próprio modelo: ao redesenhar, ele volta com os íons à mostra; e mudar o estilo à toa a
+// cada passo do controle deslizante faria o 3Dmol refazer a geometria toda)
+function mostrarIonsDoCristal(viewer, mostrar) {
+  const atomo = viewer.getModel()?.selectedAtoms({ resn: 'K' })[0];
+  if (!atomo || !!atomo.style?.sphere === mostrar) return;
+  viewer.setStyle({ resn: 'K' }, mostrar ? { sphere: { radius: 0.9, color: COR.ion } } : {});
 }
 
-function passoDoFluxo(agora) {
-  fluxo.quadro = requestAnimationFrame(passoDoFluxo);
-  const { viewer, caminho, forca } = fluxo;
-  if (!viewer || !caminho) return;
-  // Só desenha com o 3D na tela (a página da calculadora aberta e o quadro visível)
-  const tela = viewer.getCanvas?.();
-  const r = tela?.getBoundingClientRect();
-  if (!r || !r.width || r.bottom < 0 || r.top > innerHeight) return;
-  // Uma volta a cada 4 s com força pequena, até 1,2 s com 150 mV ou mais
-  const volta = 4000 - 2800 * Math.min(1, Math.abs(forca) / 150);
-  const fase = ((agora - fluxo.inicio) / volta) % 1;
-  for (const s of fluxo.esferas) { try { viewer.removeShape(s); } catch { /* saiu com o modelo */ } }
-  fluxo.esferas = [];
-  for (let i = 0; i < ESFERAS; i++) {
-    const p = (fase + i / ESFERAS) % 1;
-    const [de, ate] = forca > 0 ? [caminho.dentro, caminho.fora] : [caminho.fora, caminho.dentro];
-    const z = de + (ate - de) * p;
-    const alfa = Math.min(1, p / 0.15, (1 - p) / 0.15); // aparece e some nas pontas
-    fluxo.esferas.push(viewer.addSphere({ center: { x: caminho.x, y: caminho.y, z }, radius: 1.1, color: COR.ion, alpha: alfa }));
+function pararFila() {
+  cancelAnimationFrame(fila.quadro);
+  fila.quadro = 0;
+  if (fila.viewer) limparFormas(fila.viewer);
+}
+
+// Posição (x, y, z) num ponto contínuo da trilha (0 = entrada, último = saída)
+function pontoNaTrilha(q) {
+  const P = fila.posicoes;
+  const i = Math.max(0, Math.min(P.length - 2, Math.floor(q)));
+  const f = Math.max(0, Math.min(1, q - i));
+  return { x: P[i].x + (P[i + 1].x - P[i].x) * f, y: P[i].y + (P[i + 1].y - P[i].y) * f, z: P[i].z + (P[i + 1].z - P[i].z) * f };
+}
+
+// Desenha a fila deslocada de "avanco" posições: inteiros = parada; entre eles = no meio do salto
+function desenharFila(avanco) {
+  const { viewer, posicoes, forca } = fila;
+  limparFormas(viewer);
+  const ultimo = posicoes.length - 1;
+  const sentido = forca >= 0 ? 1 : -1; // sai: de dentro para fora; entra: de fora para dentro
+  for (let e = -ultimo - 4; e <= ultimo + 4; e++) {
+    const q = sentido > 0 ? e + avanco : ultimo - (e + avanco);
+    if (q < 0 || q > ultimo) continue;
+    // Aparece na entrada e some na saída (as duas pontas ficam fora da proteína)
+    const alfa = Math.min(1, q, ultimo - q);
+    if (alfa <= 0.02) continue;
+    const ion = ((e % 2) + 2) % 2 === 0;
+    fila.formas.push(viewer.addSphere({
+      center: pontoNaTrilha(q), radius: ion ? 1.15 : 0.6,
+      color: ion ? COR.ion : COR.agua, alpha: ion ? alfa : alfa * 0.8,
+    }));
   }
   viewer.render();
+}
+
+function passoDaFila(agora) {
+  fila.quadro = requestAnimationFrame(passoDaFila);
+  const { viewer, posicoes, forca } = fila;
+  if (!viewer || !posicoes) return;
+  // Só desenha com o 3D na tela
+  const r = viewer.getCanvas?.()?.getBoundingClientRect();
+  if (!r || !r.width || r.bottom < 0 || r.top > innerHeight) return;
+  // Um salto a cada 1,6 s com força pequena, até 0,5 s com 150 mV ou mais
+  const passo = 1600 - 1100 * Math.min(1, Math.abs(forca) / 150);
+  const s = (agora - fila.inicio) / passo;
+  const base = Math.floor(s);
+  const f = s - base;
+  const salto = f < DWELL ? 0 : (() => { const u = (f - DWELL) / (1 - DWELL); return u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; })();
+  // Volta a zero a cada dois passos (o padrão íon, água, íon se repete), para os números não crescerem
+  desenharFila((base % 2) + salto);
 }
 
 export const moleculasPotencial = {
