@@ -176,7 +176,7 @@ export function criarPaginaCalculadora(def) {
     if (faltando || invalido) {
       const obrigatorios = campos.filter((c) => !c.opcional).map((c) => c.rotulo);
       resultado.append(el('p', { class: 'calc-vazio' },
-        invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo, ou escolha um exemplo.`));
+        invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo${def.exemplos?.length ? ', ou escolha um exemplo' : ''}.`));
       return;
     }
     const r = def.calcular(valores, [...escolhidos]);

@@ -880,6 +880,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-exemplos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .calc-exemplos-titulo { font-family: var(--fonte-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--texto-suave); margin-right: 4px; }
 .calc-acoes .botao { width: auto; margin: 0; }
+.calc-acoes > .botao:last-child { margin-left: auto; }
 
 .calc-vazio { margin: 0; color: var(--texto-suave); font-size: .9rem; }
 .calc-rotulo { margin: 0 0 4px; font-family: var(--fonte-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--texto-suave); }

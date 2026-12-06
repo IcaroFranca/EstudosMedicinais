@@ -320,15 +320,6 @@ export const acidoBase = {
     exato: causaExata,
     porId: (id) => CAUSAS.find((c) => c.id === id) ?? null,
   },
-  // Casos didáticos com valores coerentes pela equação de Henderson-Hasselbalch
-  exemplos: [
-    { nome: 'Cetoacidose diabética', valores: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 }, contexto: ['cad'] },
-    { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, contexto: ['diarreia'] },
-    { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 }, contexto: ['vomitos'] },
-    { nome: 'DPOC crônica', valores: { ph: 7.34, pco2: 60, hco3: 31 }, contexto: ['dpoc'] },
-    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21 }, contexto: ['ansiedade'] },
-    { nome: 'Choque séptico', valores: { ph: 7.1, pco2: 50, hco3: 15, na: 140, cl: 100, albumina: 2.5 }, contexto: ['sepse'] },
-  ],
   calcular: interpretarGasometria,
   referencias: [
     'Berend K, de Vries APJ, Gans ROB. Physiological approach to assessment of acid–base disturbances. N Engl J Med. 2014;371(15):1434-45.',
