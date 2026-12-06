@@ -122,6 +122,16 @@ export function criarCartao3D(config) {
     });
     new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe(palco);
     ligarZoomPelaRoda();
+    pintarFundo();
+    new MutationObserver(pintarFundo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo', 'data-theme'] });
+  }
+
+  // Fundo opaco com a cor da moldura no tema atual. A névoa de profundidade do 3Dmol usa a mesma
+  // cor: com o fundo transparente ela ficava branca e embranquecia o modelo no modo escuro.
+  function pintarFundo() {
+    const [r, g, b] = getComputedStyle(moldura).backgroundColor.match(/\d+(\.\d+)?/g).map(Number);
+    viewer.setBackgroundColor((r << 16) | (g << 8) | b, 1);
+    viewer.render();
   }
 
   // Zoom pela roda do mouse: o do 3Dmol aproxima ao rolar para baixo. Aqui rolar para cima aproxima

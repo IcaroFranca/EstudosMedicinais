@@ -939,7 +939,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
 .mol-moldura {
   position: relative; aspect-ratio: 4 / 3; border: 1px solid var(--borda); border-radius: var(--raio-grande); overflow: hidden;
-  background: radial-gradient(circle at 50% 40%, var(--cartao), var(--superficie));
+  background: var(--superficie);
 }
 .mol-palco { position: absolute; inset: 0; touch-action: none; }
 .mol-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--texto-suave); font-size: .9rem; }
