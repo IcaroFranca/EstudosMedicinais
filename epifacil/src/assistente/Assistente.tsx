@@ -173,7 +173,8 @@ export default function Assistente({ usuario }: { usuario: Usuario }) {
             </div>
             <p className="aviso-privacidade">
               As mensagens e os resultados das análises são enviados ao Claude (Anthropic) para gerar as respostas.
-              Das planilhas, vão só os totais e os nomes das colunas, nunca as linhas. Não escreva dados que identifiquem pacientes.
+              Das planilhas, vão só os totais e os nomes das colunas, nunca as linhas. Não escreva dados que identifiquem pacientes.{' '}
+              <a href="/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>.
             </p>
           </section>
         ) : (

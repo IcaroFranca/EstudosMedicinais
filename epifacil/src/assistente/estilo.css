@@ -160,6 +160,8 @@
   .login-erro, .login-info { margin: 16px 0 0; font-size: 13px; padding: 8px 10px; border-radius: var(--raio); text-align: left; }
   .login-erro { color: var(--erro); background: var(--erro-fundo); }
   .login-info { color: var(--texto); background: var(--primaria-clara); }
+  .login-rodape { margin: 20px 0 0; font-size: 12px; color: var(--texto-suave); }
+  .login-rodape a { color: var(--destaque); }
 
   @media (max-width: 700px) {
     .assistente-barra { flex-direction: column; }

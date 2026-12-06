@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidade · EpiFácil</title>
+  <meta name="description" content="Como o EpiFácil trata os seus dados, segundo a LGPD.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <meta name="theme-color" content="#0e2138">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    // Mesmo tema escolhido no site (claro ou escuro)
+    (function () {
+      var salvo = null;
+      try { salvo = localStorage.getItem('epifacil-tema'); } catch (e) {}
+      if (salvo === 'light' || salvo === 'dark') document.documentElement.setAttribute('data-theme', salvo);
+    })();
+  </script>
+  <style>
+    :root {
+      --fundo: #f5f7fb; --cartao: #fff; --texto: #0a1830; --suave: #4d5b72; --borda: #dde3ec;
+      --destaque: #16305b; --link: #1f4f94; --realce: #eef3fa;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --fundo: #0a1526; --cartao: #0f1e33; --texto: #e6edf7; --suave: #9fb0c8; --borda: #1f3350;
+        --destaque: #9cc0f0; --link: #8fb8f0; --realce: #132845; color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --fundo: #0a1526; --cartao: #0f1e33; --texto: #e6edf7; --suave: #9fb0c8; --borda: #1f3350;
+      --destaque: #9cc0f0; --link: #8fb8f0; --realce: #132845; color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.65 Geist, system-ui, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 72px; }
+    .topo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; color: var(--texto); text-decoration: none; font-weight: 600; }
+    .topo img { width: 28px; height: 28px; }
+    h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 6px; }
+    .data { font: 500 12px/1.4 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); margin: 0 0 28px; }
+    h2 { font-size: 19px; letter-spacing: -.01em; margin: 36px 0 8px; color: var(--destaque); }
+    p, li { color: var(--texto); }
+    ul { padding-left: 22px; }
+    li { margin: 4px 0; }
+    a { color: var(--link); }
+    .resumo { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 18px 22px; }
+    .resumo ul { margin: 8px 0 0; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+    th { background: var(--realce); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .tabela { overflow-x: auto; }
+    footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--borda); color: var(--suave); font-size: 14px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="topo" href="./"><img src="favicon.svg" alt=""> EpiFácil</a>
+
+  <h1>Política de privacidade</h1>
+  <p class="data">Atualizada em 6 de dezembro de 2026</p>
+
+  <div class="resumo">
+    <strong>Em poucas palavras</strong>
+    <ul>
+      <li>As planilhas são lidas e analisadas <strong>no seu navegador</strong>. Elas não são enviadas para os nossos servidores.</li>
+      <li>Na sua conta, guardamos o seu e-mail e as análises que você salva, <strong>só com dados agregados</strong> (ano, local e número de casos ou valores prontos).</li>
+      <li>Dados de uma linha por pessoa (como na comparação de grupos) <strong>nunca saem do navegador</strong>.</li>
+      <li>No Assistente, as mensagens vão para a Anthropic, que gera as respostas. Das planilhas, vão só os totais e os nomes das colunas.</li>
+      <li>Não vendemos dados e não usamos anúncios nem rastreadores.</li>
+      <li>Você pode pedir a qualquer momento uma cópia ou a exclusão dos seus dados: <a href="mailto:epifacil.contato@gmail.com">epifacil.contato@gmail.com</a>.</li>
+    </ul>
+  </div>
+
+  <h2>1. Quem somos</h2>
+  <p>O EpiFácil é uma ferramenta de estatística para estudos ecológicos e epidemiológicos, disponível em <a href="https://epifacil-med.vercel.app">epifacil-med.vercel.app</a>. Os responsáveis pelo projeto são os controladores dos dados pessoais tratados no site, nos termos da Lei Geral de Proteção de Dados (Lei nº 13.709/2018, LGPD). Contato: <a href="mailto:epifacil.contato@gmail.com">epifacil.contato@gmail.com</a>.</p>
+
+  <h2>2. Quais dados tratamos e para quê</h2>
+  <div class="tabela">
+  <table>
+    <thead><tr><th>Dado</th><th>Para quê</th><th>Onde fica</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Conta:</strong> e-mail. Se você entrar com Google, o Google também envia nome e foto do perfil.</td>
+        <td>Identificar você, entrar sem senha e separar as suas análises das de outras pessoas. Usamos só o e-mail.</td>
+        <td>Supabase (serviço de login e banco de dados)</td>
+      </tr>
+      <tr>
+        <td><strong>Código de acesso por e-mail</strong></td>
+        <td>Confirmar que o e-mail é seu na hora de entrar.</td>
+        <td>Enviado pela Brevo (serviço de e-mail). Vale por poucos minutos.</td>
+      </tr>
+      <tr>
+        <td><strong>Minhas análises:</strong> nome da análise, nome do arquivo, dados agregados (ano, local, casos ou valores prontos, população, IDHM) e as opções escolhidas</td>
+        <td>Guardar as suas análises e abri-las em outros aparelhos.</td>
+        <td>No seu navegador e no Supabase</td>
+      </tr>
+      <tr>
+        <td><strong>Comparação de grupos</strong> (uma linha por pessoa)</td>
+        <td>Refazer a análise depois.</td>
+        <td>Só no seu navegador. Nunca vai para a nuvem.</td>
+      </tr>
+      <tr>
+        <td><strong>Rascunho da tela</strong> (planilha lida, colunas, filtros e opções)</td>
+        <td>Recuperar o trabalho se você fechar a página sem querer.</td>
+        <td>Só no seu navegador, por até 7 dias. Some ao sair da conta ou ao clicar em Nova análise.</td>
+      </tr>
+      <tr>
+        <td><strong>Mensagens do Assistente</strong> e os resultados resumidos das análises que ele faz</td>
+        <td>Gerar as respostas do Assistente.</td>
+        <td>Enviados à Anthropic a cada mensagem. O EpiFácil não guarda as conversas: elas somem ao recarregar a página.</td>
+      </tr>
+      <tr>
+        <td><strong>Dados técnicos:</strong> endereço IP, navegador e horário de acesso</td>
+        <td>Funcionamento, segurança e limite de uso do Assistente.</td>
+        <td>Registros temporários da Vercel (hospedagem) e do Supabase</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>3. Suas planilhas</h2>
+  <p>Os cálculos (taxas, regressão de Prais-Winsten, correlação, testes) rodam em R <strong>dentro do seu navegador</strong>. O arquivo enviado não é transmitido para os nossos servidores. Para buscar dados públicos, o site faz consultas que não levam o conteúdo da sua planilha:</p>
+  <ul>
+    <li><strong>IBGE</strong>: população e mapas, informando só anos e locais;</li>
+    <li><strong>DATASUS (TabNet)</strong> e <strong>OMS</strong>: as buscas que você faz nesses botões passam por um intermediário nosso, na Vercel, que não guarda o resultado.</li>
+  </ul>
+  <p><strong>Não envie planilhas com nome, CPF, endereço ou outros dados que identifiquem pacientes.</strong> A ferramenta foi feita para dados agregados ou anonimizados. Se você usar dados por pessoa (como fichas do SINAN), eles ficam só no seu navegador, mas a responsabilidade pela anonimização é de quem os tem.</p>
+
+  <h2>4. O Assistente (inteligência artificial)</h2>
+  <p>O Assistente usa o Claude, da Anthropic. A cada mensagem, enviamos à Anthropic o texto que você escreveu, o histórico da conversa atual e os resultados resumidos das ferramentas (tabelas de taxas, tendências, testes). De planilhas anexadas, vão só os totais, as séries e os nomes das colunas, nunca as linhas. Pelos termos comerciais da Anthropic, os dados enviados pela API não são usados para treinar os modelos. Não escreva no chat dados que identifiquem pacientes.</p>
+
+  <h2>5. Com quem compartilhamos</h2>
+  <p>Só com os serviços necessários para o site funcionar, que tratam os dados em nosso nome:</p>
+  <ul>
+    <li><strong>Supabase</strong>: login e banco de dados das análises;</li>
+    <li><strong>Vercel</strong>: hospedagem do site e dos intermediários;</li>
+    <li><strong>Brevo</strong>: envio do e-mail com o código de acesso;</li>
+    <li><strong>Anthropic</strong>: respostas do Assistente;</li>
+    <li><strong>Google</strong>: só se você escolher entrar com a conta Google.</li>
+  </ul>
+  <p>O site também carrega arquivos públicos de outros serviços: fontes (Google Fonts), bibliotecas de gráficos e planilhas (jsDelivr) e o R para navegador (webR). Esses serviços recebem o seu endereço IP, como em qualquer site. Alguns desses fornecedores ficam fora do Brasil (por exemplo, nos Estados Unidos e na União Europeia). A transferência internacional segue o art. 33 da LGPD, com base nas garantias contratuais desses serviços.</p>
+  <p>Não vendemos nem alugamos dados pessoais, e não usamos anúncios nem ferramentas de rastreamento.</p>
+
+  <h2>6. Armazenamento no seu navegador</h2>
+  <p>Não usamos cookies de publicidade nem de rastreamento. O site guarda no seu navegador (localStorage e IndexedDB) só o necessário para funcionar: a sessão de login, as suas análises, o rascunho da tela, o tema (claro ou escuro) e se a barra lateral está recolhida. Ao sair da conta, as análises que já estão na nuvem e o rascunho são apagados deste navegador.</p>
+
+  <h2>7. Por quanto tempo guardamos</h2>
+  <ul>
+    <li><strong>Conta e análises:</strong> enquanto a conta existir, ou até você excluí-las.</li>
+    <li><strong>Análise excluída:</strong> o conteúdo é apagado da nuvem na hora. Fica só um registro vazio, sem dados, para avisar os seus outros aparelhos.</li>
+    <li><strong>Rascunho:</strong> até 7 dias, só no navegador.</li>
+    <li><strong>Conversas do Assistente:</strong> não são guardadas pelo EpiFácil.</li>
+    <li><strong>Registros técnicos:</strong> pelo prazo dos fornecedores de hospedagem e banco de dados.</li>
+  </ul>
+
+  <h2>8. Bases legais</h2>
+  <p>Tratamos os dados da conta e das análises para executar o serviço que você pediu ao criar a conta (art. 7º, V, da LGPD). Os registros técnicos servem à segurança e ao funcionamento do site, com base em legítimo interesse (art. 7º, IX). O EpiFácil não foi feito para receber dados pessoais sensíveis de saúde de terceiros identificáveis.</p>
+
+  <h2>9. Seus direitos</h2>
+  <p>Pela LGPD (art. 18), você pode pedir a qualquer momento:</p>
+  <ul>
+    <li>confirmação de que tratamos dados seus e acesso a eles;</li>
+    <li>correção de dados incompletos ou errados;</li>
+    <li>cópia dos seus dados (portabilidade);</li>
+    <li>exclusão da conta e de todas as análises guardadas na nuvem;</li>
+    <li>informação sobre com quem compartilhamos os dados.</li>
+  </ul>
+  <p>Escreva para <a href="mailto:epifacil.contato@gmail.com">epifacil.contato@gmail.com</a> a partir do e-mail da sua conta. Respondemos em até 15 dias. Você também pode excluir cada análise pelo próprio site, em Minhas análises. Se não ficar satisfeito, pode procurar a Autoridade Nacional de Proteção de Dados (ANPD).</p>
+
+  <h2>10. Segurança</h2>
+  <p>O acesso ao site é feito por conexão segura (HTTPS). No banco de dados, cada conta só consegue ler e alterar as próprias análises, por regras aplicadas no próprio servidor. O login não usa senha: só o código enviado ao seu e-mail ou a sua conta Google.</p>
+
+  <h2>11. Mudanças nesta política</h2>
+  <p>Se esta política mudar, a data no topo da página será atualizada. Mudanças importantes serão avisadas no site.</p>
+
+  <footer>
+    Dúvidas: <a href="mailto:epifacil.contato@gmail.com">epifacil.contato@gmail.com</a> · <a href="./">Voltar ao EpiFácil</a>
+  </footer>
+</main>
+</body>
+</html>

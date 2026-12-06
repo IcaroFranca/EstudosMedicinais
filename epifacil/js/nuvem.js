@@ -140,7 +140,8 @@ async function sincronizarUmaVez(uid) {
     // 5. Avisa as exclusões
     for (const e of apagarLa) {
       const { error } = await supabase.from('analises')
-        .update({ excluida_em: e.excluidaEm, atualizada_em: e.excluidaEm }).eq('id', e.id);
+        // Apaga o conteúdo de verdade; fica só a marca de exclusão, para avisar os outros aparelhos
+        .update({ excluida_em: e.excluidaEm, atualizada_em: e.excluidaEm, nome: '', dados: {} }).eq('id', e.id);
       if (error) throw error;
       excluidas.delete(e.id);
     }

@@ -11,6 +11,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { FERRAMENTAS } from '../src/assistente/ferramentas/definicoes.ts';
 import { CATALOGO } from '../js/tabnet.js';
 import { autenticar } from './_auth.ts';
+import { passouDoLimite } from './_limite.ts';
 
 export const config = { maxDuration: 300 };
 
@@ -20,19 +21,6 @@ const MODELO = process.env.ASSISTENTE_MODELO || 'claude-sonnet-5-5';
 const MAX_MENSAGENS = 80;
 const MAX_BYTES = 1_500_000;
 
-// Limite simples por pessoa (por instância do servidor), contra rajadas de mensagens.
-// A cota mensal de verdade, guardada no banco, entra junto com o pagamento.
-const JANELA_MS = 10 * 60 * 1000;
-const PEDIDOS_POR_JANELA = 40;
-const pedidosPorUsuario = new Map<string, number[]>();
-
-function passouDoLimite(chave: string) {
-  const agora = Date.now();
-  const recentes = (pedidosPorUsuario.get(chave) || []).filter((t) => agora - t < JANELA_MS);
-  recentes.push(agora);
-  pedidosPorUsuario.set(chave, recentes);
-  return recentes.length > PEDIDOS_POR_JANELA;
-}
 
 const catalogo = (CATALOGO as { def: string; nome: string; sistema: string }[])
   .map((t) => `- ${t.nome} (${t.sistema}): ${t.def}`)

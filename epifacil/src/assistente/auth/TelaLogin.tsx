@@ -115,6 +115,10 @@ export function TelaLogin({
         )}
 
         {mensagem && <p className={mensagem.tipo === 'erro' ? 'login-erro' : 'login-info'} role="status">{mensagem.texto}</p>}
+
+        <p className="login-rodape">
+          Ao entrar, você concorda com a <a href="/privacidade.html" target="_blank" rel="noopener">política de privacidade</a>.
+        </p>
       </div>
     </div>
   );
