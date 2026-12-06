@@ -394,6 +394,7 @@ function criarPagina(def) {
 
   let base = null;          // Brasil, do TabNet: { locais, campos, anos, form }
   let carregandoBase = null;
+  let projecaoIBGE = null;  // { faixas, fonte, locais: { BR, GO, ... } }
   let pais = PAISES.find((p) => p.id === 'brasil');
   let dadosPais = null;     // países de fora: { nacional, subdivisoes, tipoSubdivisao }
   let local = null;         // item da lista de locais
@@ -408,13 +409,22 @@ function criarPagina(def) {
   const doBrasil = (lugar) => lugar.tipo !== 'ext';
   const nacionalDe = (lugar) => (doBrasil(lugar) ? base.locais[0] : dadosPais.nacional);
   const ehNacional = (lugar) => lugar.tipo === 'brasil' || lugar.nacional;
-  const ehProjecao = (lugar, ano) => lugar.projecaoDesde != null && ano >= lugar.projecaoDesde;
+  // Brasil e UFs: depois do último ano do TabNet, a projeção do IBGE (os municípios não têm)
+  const ultimoTabnet = () => base.anos[0].ano;
+  const projecaoBR = (lugar) => (lugar.tipo === 'brasil' ? projecaoIBGE?.locais.BR
+    : lugar.tipo === 'uf' ? projecaoIBGE?.locais[siglaDaUF(lugar.rotulo)] : null);
+  const ehProjecao = (lugar, ano) => (doBrasil(lugar) ? ano > ultimoTabnet()
+    : lugar.projecaoDesde != null && ano >= lugar.projecaoDesde);
   // Anos do local, do mais novo para o mais antigo
-  const anosDe = (lugar) => (doBrasil(lugar) ? base.anos.map((a) => a.ano)
+  const anosDe = (lugar) => (doBrasil(lugar)
+    ? [...Object.keys(projecaoBR(lugar) ?? {}).map(Number).filter((a) => a > ultimoTabnet()).sort((a, b) => b - a), ...base.anos.map((a) => a.ano)]
     : Object.keys(lugar.anos).map(Number).sort((a, b) => b - a));
 
   async function piramideDe(lugar, ano) {
     if (!doBrasil(lugar)) return { local: lugar, ano, piramide: piramideDeSerie(lugar.faixas, lugar.anos[ano]) };
+    if (ano > ultimoTabnet()) {
+      return { local: lugar, ano, fonte: projecaoIBGE.fonte, piramide: piramideDeSerie(projecaoIBGE.faixas, projecaoBR(lugar)[ano]) };
+    }
     const arquivo = base.anos.find((a) => a.ano === ano).arquivo;
     const chave = `${lugar.tipo}:${lugar.valor ?? ''}|${arquivo}`;
     if (!cache.has(chave)) {
@@ -458,7 +468,9 @@ function criarPagina(def) {
 
   // Brasil: lista do TabNet (só quando a pessoa chega na página ou escolhe o Brasil)
   function garantirBase() {
-    carregandoBase ??= prepararLocais().then((b) => { base = b; return b; })
+    // A projeção do IBGE é opcional: se não abrir, o Brasil fica só com os anos do TabNet
+    const projecao = fetch('/dados/piramides/brasil-projecao.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    carregandoBase ??= Promise.all([prepararLocais(), projecao]).then(([b, p]) => { projecaoIBGE = p; base = b; return b; })
       .catch((e) => { carregandoBase = null; throw e; });
     return carregandoBase;
   }
@@ -558,7 +570,7 @@ function criarPagina(def) {
       botaoAlternar.setAttribute('aria-label', `Trocar a pirâmide para ${comparacao.ano}, com ${atual.ano} no contorno`);
     }
     desenharTabela();
-    const fontes = [...new Set([atual, comparacao].filter(Boolean).map((p) => p.local.fonte ?? FONTE_TABNET))];
+    const fontes = [...new Set([atual, comparacao].filter(Boolean).map((p) => p.fonte ?? p.local.fonte ?? FONTE_TABNET))];
     fonte.textContent = `${fontes.length > 1 ? 'Fontes' : 'Fonte'}: ${fontes.join(' ')}`;
   }
 

@@ -17,6 +17,7 @@ SAIDA = os.path.join(os.path.dirname(__file__), '..', 'public', 'dados', 'pirami
 TOPO = 85                      # última faixa aberta: 85 anos ou mais
 ANOS_ONU = range(1950, 2051)   # estimativas até 2023, projeções depois
 PROJECAO_ONU = 2024
+ANOS_IBGE = (2020, 2050)
 
 URL = {
     'wpp': 'https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz',
@@ -30,6 +31,7 @@ URL = {
     'india': 'https://raw.githubusercontent.com/factly/janaganana-data/master/data/c-14/DDW-0000C-14.xls',
     'china': 'https://www.stats.gov.cn/sj/pcsj/rkpc/7rp/zk/html/A0105.xls',
     'russia': 'https://rosstat.gov.ru/storage/mediabank/Tom2_tab2_VPN-2020.xlsx',
+    'brasil': 'https://ftp.ibge.gov.br/Projecao_da_Populacao/Projecao_da_Populacao_2024/projecoes_2024_tab2_grupo_quinquenal.xlsx',
 }
 
 PAISES = [
@@ -52,6 +54,7 @@ FONTES = {
     'reino-unido': 'Office for National Statistics (Nomis), estimativas de meio de ano.',
     'india': 'Office of the Registrar General & Census Commissioner, India, Censo 2011, tabela C-14 (idade não declarada fica de fora; estados com os limites de 2011).',
     'china': 'Escritório Nacional de Estatística da China, 7º Censo (2020), tabela 1-5 (sem os militares da ativa).',
+    'brasil': 'IBGE, Projeções da População do Brasil e das Unidades da Federação, revisão 2024.',
     'russia': 'Rosstat, Censo de 2021 (VPN-2020), tomo 2, tabela 2. Sem a Crimeia e Sebastopol, como a ONU.',
 }
 
@@ -219,6 +222,23 @@ SUBDIVISOES = {'eua': eua, 'canada': canada, 'reino-unido': reino_unido, 'mexico
                'india': india, 'china': china, 'russia': russia}
 
 
+def brasil_projecao():
+    """Brasil e UFs na projeção do IBGE, para os anos que o TabNet ainda não tem (a tela escolhe quais)."""
+    import openpyxl
+    serie = Serie(80)  # como no TabNet: 80 anos ou mais
+    planilha = openpyxl.load_workbook(baixar('brasil', 'brasil-ibge-projecoes2024-quinquenal.xlsx'), read_only=True).active
+    for i, r in enumerate(planilha.iter_rows(values_only=True)):
+        if i < 6 or r[1] not in ('Homens', 'Mulheres') or r[3] in ('NO', 'ND', 'SD', 'SU', 'CO'): continue  # regiões
+        inicio = int(re.match(r'\s*(\d+)', r[0]).group(1))
+        for k, ano in enumerate(range(2000, 2000 + len(r) - 5)):
+            if ANOS_IBGE[0] <= ano <= ANOS_IBGE[1]:
+                serie.somar(r[3], ano, 0 if r[1] == 'Homens' else 1, inicio, r[5 + k])
+    dados = {'faixas': list(range(0, 81, 5)), 'fonte': FONTES['brasil'], 'locais': serie.locais()}
+    with open(os.path.join(SAIDA, 'brasil-projecao.json'), 'w', encoding='utf-8') as f:
+        json.dump(dados, f, ensure_ascii=False, separators=(',', ':'))
+    print('brasil-projecao', len(dados['locais']), 'locais')
+
+
 def recortar(anos, topo):
     """Junta as faixas de `topo` em diante (para o total do país bater com as subdivisões)."""
     k = topo // 5
@@ -306,8 +326,9 @@ NOMES = {
 
 
 def main():
-    nacional = onu()
     os.makedirs(SAIDA, exist_ok=True)
+    brasil_projecao()
+    nacional = onu()
     for pid, nome, iso, tipo in PAISES:
         subdivisoes = SUBDIVISOES[pid]() if pid in SUBDIVISOES else {}
         topo = min([len(h) * 5 - 5 for anos in subdivisoes.values() for h, _ in anos.values()] + [TOPO])
