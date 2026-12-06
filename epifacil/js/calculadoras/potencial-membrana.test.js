@@ -70,3 +70,26 @@ test('gráfico: Vm se afasta do E_K⁺ com o K⁺ baixo e se aproxima com o K⁺
 test('os exemplos da página calculam', () => {
   for (const ex of potencialMembrana.exemplos) assert.ok(potencialMembrana.calcular(ex.valores).conclusao, ex.nome);
 });
+
+test('3D: força motriz do K⁺ e para onde ele vai pelo canal', async () => {
+  const { forcaMotrizK, reagirAoPotencial } = await import('./potencial-membrana-3d.js');
+  // Repouso: Vm −69,1 e E K⁺ −95,0 → +25,9 mV, o K⁺ sai
+  perto(forcaMotrizK(REPOUSO).forca, 25.9, 0.2);
+  const repouso = reagirAoPotencial(REPOUSO);
+  assert.equal(repouso.molecula, 'canal-k');
+  assert.match(repouso.frases[0], /tende a sair/);
+  // Pico do potencial de ação: força enorme e a frase da repolarização
+  const pico = reagirAoPotencial({ ...REPOUSO, pNa: 20 });
+  assert.ok(pico.forca > 100);
+  assert.ok(pico.frases.some((f) => f.includes('repolarização')));
+  // K⁺ de fora alto: força pequena, despolarizada
+  const alto = reagirAoPotencial({ ...REPOUSO, kOut: 15 }); // Vm −53,9 e E K⁺ −59,7: +5,8 mV
+  assert.ok(alto.forca > 0 && alto.forca < 15);
+  assert.ok(alto.frases.some((f) => f.includes('despolarizada')));
+  // Só com K⁺ permeável, o Vm cai no E K⁺: equilíbrio
+  assert.match(reagirAoPotencial({ ...REPOUSO, pNa: 0.001, pCl: 0.001 }).frases[0], /praticamente no E K⁺/);
+  // Vm abaixo do E K⁺ (Cl⁻ dominando, com o E Cl⁻ bem negativo): o K⁺ entra
+  assert.match(reagirAoPotencial({ ...REPOUSO, kOut: 20, pNa: 0.001, pCl: 10, clIn: 2 }).frases[0], /tende a entrar/);
+  // Faltando valor, nada
+  assert.equal(reagirAoPotencial({ ...REPOUSO, kOut: null }), null);
+});

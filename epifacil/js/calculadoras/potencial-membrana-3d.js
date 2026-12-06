@@ -1,6 +1,9 @@
 // Modelo 3D da calculadora de potencial de membrana: o canal de potássio KcsA, com os íons K⁺ no
 // filtro de seletividade. O arquivo fica em public/moleculas/, tirado do PDB (domínio público).
 
+import { fmt } from './estrutura.js';
+import { goldman, nernst, EQUILIBRIO } from './potencial-membrana-calculo.js';
+
 const COR = { a: '#7c9cc9', b: '#9fb3cc', c: '#7c9cc9', d: '#9fb3cc', filtro: '#f2b705', ion: '#8e7cc3' };
 
 // O filtro de seletividade é a sequência TVGYG (resíduos 75 a 79) de cada uma das quatro subunidades
@@ -41,6 +44,8 @@ const canal = {
     viewer.rotate(-90, 'x');
     return null;
   },
+  aoReagir: desenharSeta,
+  afastar: 0.8, // a câmera abre um pouco mais longe, para caber a seta acima do poro
   texto: [
     'Em repouso, a membrana deixa passar muito mais K⁺ do que Na⁺, e é por canais como este que o K⁺ vaza para fora. Por isso o potencial de repouso fica perto do E K⁺ calculado pela equação de Nernst.',
     'O canal escolhe o K⁺ e barra o Na⁺, que é menor. No filtro de seletividade, os oxigênios das carbonilas da sequência TVGYG ficam na distância certa para substituir a água que envolve o K⁺; o Na⁺ não encaixa e não perde a água tão fácil.',
@@ -49,7 +54,71 @@ const canal = {
   credito: 'Estrutura PDB 1K4C: Zhou Y et al., Nature. 2001;414:43-8. Dados do Protein Data Bank (rcsb.org), domínio público.',
 };
 
+const mv = (x) => `${x < 0 ? '−' : x > 0 ? '+' : ''}${fmt(Math.abs(x), 1)} mV`;
+
+/**
+ * Força motriz do K⁺ (Vm − E K⁺) com os valores da calculadora. Positiva: o K⁺ tende a sair
+ * (o Vm está acima do E K⁺); negativa: tende a entrar. null se faltar algum valor.
+ */
+export function forcaMotrizK(v) {
+  const campos = ['temp', 'kOut', 'kIn', 'naOut', 'naIn', 'clOut', 'clIn', 'pNa', 'pCl'];
+  if (campos.some((c) => v[c] == null)) return null;
+  const vm = goldman(v).vm;
+  const ek = nernst(1, v.kOut, v.kIn, v.temp);
+  return { vm, ek, forca: vm - ek };
+}
+
+/** O que os controles dizem sobre o canal: a força motriz do K⁺ e o que ela significa agora. */
+export function reagirAoPotencial(v) {
+  const f = forcaMotrizK(v);
+  if (!f) return null;
+  const { vm, ek, forca } = f;
+  const conta = `Força motriz do K⁺: Vm − E K⁺ = (${mv(vm)}) − (${mv(ek)}) = ${mv(forca)}.`;
+  const frases = [];
+  if (Math.abs(forca) < EQUILIBRIO) {
+    frases.push(`${conta} O Vm está praticamente no E K⁺: o K⁺ entra e sai na mesma medida, sem fluxo líquido pelo canal.`);
+  } else if (forca > 0) {
+    frases.push(`${conta} O Vm está acima do E K⁺, então o K⁺ tende a sair pelo canal (seta para fora).`);
+    if (v.pNa > 1) frases.push('É o que acontece no pico do potencial de ação: com o Vm lá em cima, a força para o K⁺ sair é enorme, e é a saída de K⁺ pelos canais que traz a membrana de volta para o repouso (repolarização).');
+    else if (forca < 15) frases.push('A força é pequena: com o K⁺ de fora alto, o E K⁺ sobe e chega perto do Vm. Sai menos K⁺, e a membrana fica despolarizada.');
+  } else {
+    frases.push(`${conta} O Vm está abaixo do E K⁺, então o K⁺ tende a entrar pelo canal (seta para dentro).`);
+  }
+  return { molecula: 'canal-k', titulo: 'Agora, no canal de K⁺', frases, forca };
+}
+
+// Seta na boca externa do poro: para cima (fora da célula) quando o K⁺ tende a sair, para baixo
+// quando tende a entrar; o comprimento acompanha a força motriz. No modelo, fora da célula é +z.
+let desenhado = [];
+function desenharSeta(viewer, reacao) {
+  for (const { forma, rotulo } of desenhado) {
+    try { if (forma) viewer.removeShape(forma); if (rotulo) viewer.removeLabel(rotulo); } catch { /* já saiu com o modelo */ }
+  }
+  desenhado = [];
+  if (!reacao || reacao.forca == null) return;
+  const ions = viewer.getModel()?.selectedAtoms({ resn: 'K' }) ?? [];
+  if (!ions.length) return;
+  const x = ions.reduce((s, a) => s + a.x, 0) / ions.length;
+  const y = ions.reduce((s, a) => s + a.y, 0) / ions.length;
+  // Um pouco acima da proteína, para a ponta aparecer também quando a seta aponta para dentro
+  const topo = Math.max(...ions.map((a) => a.z)) + 7;
+  const forca = reacao.forca;
+  const estilo = { fontSize: 12, fontColor: 'white', backgroundColor: '#0a1830', backgroundOpacity: 0.8, borderThickness: 0, inFront: true };
+  if (Math.abs(forca) < EQUILIBRIO) {
+    desenhado.push({ rotulo: viewer.addLabel('K⁺ em equilíbrio', { ...estilo, position: { x, y, z: topo + 4 } }) });
+    return;
+  }
+  // De 6 Å (força pequena) a 20 Å (150 mV ou mais, como no pico do potencial de ação)
+  const comprimento = 6 + 14 * Math.min(1, Math.abs(forca) / 150);
+  const [de, ate] = forca > 0 ? [topo, topo + comprimento] : [topo + comprimento, topo];
+  desenhado.push({
+    forma: viewer.addArrow({ start: { x, y, z: de }, end: { x, y, z: ate }, radius: 0.9, radiusRatio: 2, mid: 0.75, color: COR.ion }),
+    rotulo: viewer.addLabel(`${forca > 0 ? 'K⁺ sai' : 'K⁺ entra'} · ${mv(forca)}`, { ...estilo, position: { x: x + 6, y, z: topo + comprimento / 2 } }),
+  });
+}
+
 export const moleculasPotencial = {
+  reagir: (valores) => reagirAoPotencial(valores),
   titulo: 'Em 3D',
   descricao: 'O canal por onde o K⁺ vaza na membrana em repouso. Gire com o mouse ou o dedo.',
   moleculas: [canal],

@@ -4,9 +4,10 @@
 
 import { fmt, UNIDADES_TEMPERATURA } from './estrutura.js';
 import { moleculasPotencial } from './potencial-membrana-3d.js';
+import { rtf, nernst, goldman, tendencia } from './potencial-membrana-calculo.js';
 
-const R = 8.314462618;    // J/(mol·K)
-const F = 96485.33212;    // C/mol
+// As equações ficam em potencial-membrana-calculo.js (o 3D também usa); daqui também saem
+export { rtf, nernst, goldman, tendencia };
 
 // Os íons da calculadora, com o símbolo do elemento: prontos para abrir a tabela periódica (item 7 do plano)
 export const IONS = [
@@ -16,21 +17,6 @@ export const IONS = [
   { id: 'ca', simbolo: 'Ca', nome: 'Ca²⁺', elemento: 'Cálcio', z: 2 },
 ];
 
-/** RT/F em mV na temperatura dada (°C): 26,7 mV a 37 °C. */
-export const rtf = (tempC) => ((R * (tempC + 273.15)) / F) * 1000;
-
-/** Potencial de equilíbrio (Nernst), em mV. */
-export function nernst(z, fora, dentro, tempC) {
-  return (rtf(tempC) / z) * Math.log(fora / dentro);
-}
-
-/** Potencial de membrana (Goldman-Hodgkin-Katz), em mV. Permeabilidades relativas ao K⁺ (pK = 1). */
-export function goldman({ temp, kOut, kIn, naOut, naIn, clOut, clIn, pNa, pCl }) {
-  const numerador = kOut + pNa * naOut + pCl * clIn;
-  const denominador = kIn + pNa * naIn + pCl * clOut;
-  return { vm: rtf(temp) * Math.log(numerador / denominador), numerador, denominador };
-}
-
 const mv = (x) => `${x < 0 ? '−' : x > 0 ? '+' : ''}${fmt(Math.abs(x), 1)} mV`;
 // Três algarismos significativos, sem zeros sobrando: 140 · 4 · 0,45 · 0,0001
 const n = (x) => {
@@ -38,14 +24,6 @@ const n = (x) => {
   const arredondado = Number(x.toFixed(Math.max(0, Math.min(8, 2 - Math.floor(Math.log10(Math.abs(x)))))));
   return fmt(arredondado, (String(arredondado).split('.')[1] ?? '').length);
 };
-
-/** Para onde o íon tende a ir, pela força motriz (Vm − E) e pela carga. */
-export function tendencia(z, vm, e) {
-  const d = vm - e;
-  if (Math.abs(d) < 3) return 'está praticamente em equilíbrio: quase não há fluxo líquido';
-  const sai = z > 0 ? d > 0 : d < 0;
-  return sai ? 'tende a sair da célula' : 'tende a entrar na célula';
-}
 
 export function calcularPotencial(v) {
   const { temp, kOut, kIn, naOut, naIn, clOut, clIn, caOut = null, caIn = null, pNa, pCl } = v;
