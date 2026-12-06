@@ -120,6 +120,8 @@ export function criarCartao3D(config) {
       // Antialias sem upscale: com upscale o 3Dmol desenha em 2× nas telas comuns (4× mais pixels)
       antialias: true, upscale: false,
       lowerZoomLimit: 8, upperZoomLimit: 400,
+      // Sem isto o 3Dmol ignora o mouse fora do canvas e o giro para quando ele sai do quadro
+      control_all: true,
       id: `mol-${Math.random().toString(36).slice(2)}`,
     });
     let redimensionar = 0;
@@ -153,6 +155,8 @@ export function criarCartao3D(config) {
     pararInercia = () => { cancelAnimationFrame(quadro); quadro = 0; };
     palco.addEventListener('pointerdown', (e) => {
       pararInercia();
+      // Prende o mouse ao canvas: o arraste continua mesmo fora do quadro, até soltar o botão
+      if (e.pointerType === 'mouse' && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId);
       const soGirar = e.isPrimary && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey;
       arrastando = soGirar;
       rastro = soGirar ? [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] : [];
