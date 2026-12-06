@@ -11,6 +11,8 @@
 //   formatarX?(x), formatarY?(y)        // textos do eixo e da dica
 // }
 
+import { animarSpec } from './transicao.js';
+
 // Local (e não o de estrutura.js) porque a estrutura importa este arquivo
 const fmt = (x, casas) => x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
@@ -67,11 +69,17 @@ export function criarGraficoLinhas() {
 
   let atual = null;
   let largura = 0;
+  let desenhado = null; // o spec do último quadro (com a faixa do eixo y fixada), para a transição
+  let parar = () => {};
 
-  function desenhar(spec) {
+  // Ao trocar de exemplo ou de modo ({ animar: true }), as curvas, o ponto e o eixo deslizam do
+  // desenho antigo para o novo (transicao.js); ao digitar ou arrastar, o desenho segue direto
+  function desenhar(spec, { animar = false } = {}) {
+    parar();
+    const anterior = elemento.hidden ? null : desenhado;
     atual = spec;
     elemento.hidden = !spec;
-    if (!spec) return;
+    if (!spec) { desenhado = null; return; }
     titulo.textContent = spec.titulo;
     descricao.textContent = spec.descricao ?? '';
     descricao.hidden = !spec.descricao;
@@ -81,9 +89,16 @@ export function criarGraficoLinhas() {
       return li;
     }), ...(spec.marcador ? [(() => { const li = el('li'); li.append(el('span', 'grafico-amostra ponto'), spec.marcador.rotulo); return li; })()] : []));
     largura = Math.max(280, Math.round(quadro.clientWidth || 640));
-    const antigo = quadro.querySelector('svg');
-    const novo = montar(spec, largura, dica);
-    if (antigo) antigo.replaceWith(novo); else quadro.prepend(novo);
+    const f = faixaY(spec);
+    const alvo = { ...spec, _faixa: { min: f.min, max: f.max }, _passo: String(f.passo) };
+    const quadroDe = (s) => {
+      desenhado = s;
+      const antigo = quadro.querySelector('svg');
+      const novo = montar(s, largura, dica);
+      if (antigo) antigo.replaceWith(novo); else quadro.prepend(novo);
+    };
+    if (animar && anterior) parar = animarSpec(anterior, alvo, quadroDe);
+    else quadroDe(alvo);
   }
 
   // Quadro mudou de largura (girar o celular, abrir a sidebar): redesenha
@@ -98,14 +113,22 @@ export function criarGraficoLinhas() {
   return { elemento, desenhar };
 }
 
+// Faixa do eixo y (redonda), à parte para a transição misturar a antiga com a nova
+function faixaY(spec) {
+  const ey = spec.y;
+  const todos = spec.series.flatMap((s) => s.pontos.map((p) => p[1])).concat(spec.marcador ? [spec.marcador.y] : []);
+  const passo = passoRedondo((ey.max ?? Math.max(...todos)) - (ey.min ?? Math.min(...todos)) || 1);
+  return { min: ey.min ?? Math.floor(Math.min(...todos) / passo) * passo, max: ey.max ?? Math.ceil(Math.max(...todos) / passo) * passo, passo };
+}
+
 function montar(spec, LARGURA, dica) {
   const { x: ex, y: ey } = spec;
   const fx = spec.formatarX ?? textoPadrao;
   const fy = spec.formatarY ?? textoPadrao;
-  const todos = spec.series.flatMap((s) => s.pontos.map((p) => p[1])).concat(spec.marcador ? [spec.marcador.y] : []);
-  const passoY = passoRedondo((ey.max ?? Math.max(...todos)) - (ey.min ?? Math.min(...todos)) || 1);
-  const yMin = ey.min ?? Math.floor(Math.min(...todos) / passoY) * passoY;
-  const yMax = ey.max ?? Math.ceil(Math.max(...todos) / passoY) * passoY;
+  // Na transição, a faixa vem misturada (_faixa) e o passo da grade é o do desenho novo (_passo, em
+  // texto para não ser misturado e virar um passo quebrado)
+  const { min: yMin, max: yMax, passo } = spec._faixa ?? faixaY(spec);
+  const passoY = spec._passo ? Number(spec._passo) : passo;
   const larguraUtil = LARGURA - M.esquerda - M.direita;
   const alturaUtil = ALTURA - M.cima - M.baixo;
   const px = ex.log

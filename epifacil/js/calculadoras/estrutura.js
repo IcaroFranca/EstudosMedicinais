@@ -182,7 +182,7 @@ export function criarPaginaCalculadora(def) {
   const campoEscolha = (c) => {
     botoesEscolha[c.id] = c.escolha.map((o) => el('button', {
       type: 'button', class: 'chip-estilo', 'data-valor': o.id, 'aria-pressed': String(o.id === escolhido[c.id]),
-      onclick: () => { marcarEscolha(c, o.id); atualizar(); },
+      onclick: () => { marcarEscolha(c, o.id); atualizar({ animar: true }); },
     }, o.rotulo));
     return el('div', { class: 'calc-escolha' },
       el('span', { class: 'calc-rotulo-campo', id: `calc-${def.id}-${c.id}-rotulo` }, c.rotulo),
@@ -270,7 +270,7 @@ export function criarPaginaCalculadora(def) {
           esquecerOrigem();
           preencher(ex.valores, false);
           if (def.contexto) { escolhidos.splice(0, escolhidos.length, ...(ex.contexto ?? []).map(def.contexto.porId).filter(Boolean)); desenharEscolhidos(); }
-          atualizar();
+          atualizar({ animar: true }); // o gráfico desliza do exemplo anterior para este
         },
       }, ex.nome)))
     : null;
@@ -359,7 +359,7 @@ export function criarPaginaCalculadora(def) {
     }
     avisoOrigem.textContent = origem;
     avisoOrigem.hidden = !origem;
-    atualizar();
+    atualizar({ animar: true });
   });
 
   // Com controles deslizantes: a conclusão fica numa faixa presa no topo do formulário, para a pessoa
@@ -416,7 +416,9 @@ export function criarPaginaCalculadora(def) {
         el('p', {}, def.descricao))),
     el('div', { class: 'calc-conteudo' }, formulario, visual?.elemento, resultado, grafico?.elemento, saibaMais, cartao3d, referencias));
 
-  function atualizar() {
+  // animar: o gráfico e o visual deslizam do desenho antigo para o novo (troca de exemplo ou de
+  // modo); ao digitar ou arrastar o controle, seguem direto
+  function atualizar({ animar = false } = {}) {
     const valores = {};
     let faltando = false;
     let invalido = false;
@@ -475,8 +477,8 @@ export function criarPaginaCalculadora(def) {
     }
     trocarConteudo(resultado, pecasDoResultado(r, 'Interpretação'));
     if (aoVivo) aoVivo.textContent = r.conclusao;
-    grafico?.desenhar(def.grafico(valores));
-    visual?.desenhar(def.visual.spec(valores, r));
+    grafico?.desenhar(def.grafico(valores), { animar });
+    visual?.desenhar(def.visual.spec(valores, r), { animar });
   }
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula

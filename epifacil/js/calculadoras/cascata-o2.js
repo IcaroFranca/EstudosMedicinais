@@ -1,7 +1,7 @@
 // Cascata do O₂ em SVG (fisiologia respiratória): a pressão de O₂ caindo em degraus, do ar ao sangue
 // arterial. Cada degrau tem um motivo: o vapor d'água nas vias aéreas, o CO₂ no alvéolo e o gradiente
 // alvéolo-arterial. A cascata normal fica tracejada atrás, e a queda que explica a hipoxemia aparece
-// em destaque. Estático (não anima): redesenha quando muda a largura.
+// em destaque. Ao trocar de exemplo, desliza do desenho antigo para o novo (transicao.js).
 //
 // spec = {
 //   titulo, descricao?,
@@ -10,6 +10,8 @@
 //   quedas: [{ rotulo, destaque? }],          // entre um degrau e o seguinte (degraus.length − 1)
 //   legenda
 // }
+
+import { animarSpec } from './transicao.js';
 
 const fmt = (x, casas = 0) => x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const n = (x) => fmt(x, Math.abs(x) < 100 && Math.round(x * 10) % 10 ? 1 : 0);
@@ -36,6 +38,14 @@ function passoRedondo(amplitude, divisoes = 5) {
   return [1, 2, 5, 10].map((m) => m * pot).find((p) => p >= bruto) ?? 10 * pot;
 }
 
+// Topo do eixo y (redondo), calculado à parte para a transição misturar o antigo com o novo.
+// O passo da grade vai em texto (_passo), para não ser misturado e virar um passo quebrado.
+function comEixo(spec) {
+  const maior = Math.max(...spec.degraus.map((d) => d.valor), ...(spec.referencia ?? [])) * 1.1;
+  const passo = passoRedondo(maior);
+  return { ...spec, yMax: Math.ceil(maior / passo) * passo, _passo: String(passo) };
+}
+
 export function criarCascataO2() {
   const titulo = el('h2', 'grafico-titulo');
   const descricao = el('p', 'grafico-descricao');
@@ -48,13 +58,14 @@ export function criarCascataO2() {
 
   let spec = null;
   let largura = 0;
+  let desenhado = null; // o spec do último quadro (com yMax), de onde parte a próxima transição
+  let parar = () => {};
 
-  function montar() {
+  function montar(s = comEixo(spec)) {
+    desenhado = s;
     largura = Math.max(280, Math.round(quadro.clientWidth || 640));
-    const { degraus, referencia, quedas } = spec;
-    const todos = [...degraus.map((d) => d.valor), ...(referencia ?? [])];
-    const passoY = passoRedondo(Math.max(...todos) * 1.1);
-    const yMax = Math.ceil((Math.max(...todos) * 1.1) / passoY) * passoY;
+    const { degraus, referencia, quedas, yMax } = s;
+    const passoY = Number(s._passo);
     const larguraUtil = largura - M.esquerda - M.direita;
     const alturaUtil = ALTURA - M.cima - M.baixo;
     const coluna = larguraUtil / degraus.length;
@@ -118,10 +129,12 @@ export function criarCascataO2() {
     });
   }).observe(quadro);
 
-  function desenhar(novo) {
+  function desenhar(novo, { animar = false } = {}) {
+    parar();
+    const anterior = elemento.hidden ? null : desenhado;
     spec = novo;
     elemento.hidden = !spec;
-    if (!spec) return;
+    if (!spec) { desenhado = null; return; }
     titulo.textContent = spec.titulo;
     descricao.textContent = spec.descricao ?? '';
     descricao.hidden = !spec.descricao;
@@ -135,7 +148,9 @@ export function criarCascataO2() {
       li.append(el('span', `grafico-amostra ${classe}`), texto);
       return li;
     }));
-    montar();
+    const alvo = comEixo(spec);
+    if (animar && anterior) parar = animarSpec(anterior, alvo, montar);
+    else montar(alvo);
   }
 
   return { elemento, desenhar };
