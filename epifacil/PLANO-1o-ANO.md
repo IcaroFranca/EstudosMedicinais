@@ -63,9 +63,14 @@ A regra geral: cada modelo 3D entra **ligado a uma ferramenta que já existe**, 
 ### Como o 3D convive com a calculadora
 
 - **Na mesma tela da calculadora:** o 3D explica o resultado, e numa aba separada quase ninguém faria essa ligação. O 3Dmol.js e os `.pdb` só carregam quando o cartão aparece na tela, então quem só quer o cálculo não paga por eles.
-- **Coadjuvante:** o cartão "Em 3D" fica depois do resultado e da interpretação, nunca entre o formulário e a resposta. Se ocupar muita altura no celular, começa fechado.
-- **Reage ao resultado (próximo passo no ácido-base):** hoje o cartão é fixo. Na acidose, ele deve abrir já no estado T, com uma frase como "com pH 7,21 a hemoglobina solta O₂ mais fácil nos tecidos". Na alcalose, no estado R. É isso que justifica o 3D estar nessa tela.
-- **Galeria de moléculas, mais adiante:** quando o canal de K⁺ e a aquaporina entrarem, uma página reúne todas as moléculas, para quem quer estudar só a estrutura. Cada molécula aponta para a calculadora de origem, e vice-versa. A galeria complementa o 3D dentro das calculadoras, não o substitui.
+- **Coadjuvante:** o cartão "Em 3D" fica depois do resultado e da interpretação, nunca entre o formulário e a resposta. No celular, o modelo e o resumo do estado ficam sempre à mostra, e os parágrafos de explicação ficam num "Saiba mais" fechado.
+- **Reage ao resultado (próximo passo no ácido-base):** hoje o cartão é fixo. É isso que justifica o 3D estar nessa tela.
+  - **Quem decide é o pH, não o tipo de distúrbio:** com acidemia (pH < 7,35), abre no estado T; com alcalemia (pH > 7,45), no estado R; com pH normal, mesmo num distúrbio compensado, o cartão fica como está e sem frase.
+  - **O T é o estado favorecido nos tecidos, não o do paciente:** mesmo com pH 7,21 o sangue arterial continua quase todo oxigenado (estado R). O rótulo diz "estado favorecido pela acidemia nos tecidos", e a frase segue a linha "com pH 7,21 a hemoglobina solta O₂ mais fácil nos tecidos".
+  - **O CO₂ também entra:** o efeito Bohr vem do H⁺ e do CO₂. Com a pCO₂ alta (acidose respiratória), a frase cita os dois.
+  - **2,3-BPG na acidemia que dura horas:** na cetoacidose, o 2,3-BPG cai e puxa a curva de volta para a esquerda; ao corrigir o pH rápido, a curva desvia para a esquerda e a entrega de O₂ piora. Uma linha a mais quando o contexto for cetoacidose diabética.
+  - **A anidrase também reage:** com acetazolamida no contexto clínico, o cartão abre na anidrase carbônica.
+- **Galeria de moléculas, mais adiante:** quando o canal de K⁺ (potencial de membrana) e a aquaporina (osmolaridade) entrarem, uma página reúne todas as moléculas, para quem quer estudar só a estrutura. Cada molécula aponta para a calculadora de origem, e vice-versa. A galeria complementa o 3D dentro das calculadoras, não o substitui.
 
 ### 🟢 Moléculas e proteínas em 3D
 
@@ -115,8 +120,9 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 
 ## Ordem sugerida
 
-1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. Falta o 3D reagir ao resultado (estado T na acidose, R na alcalose).
+1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. Falta o 3D reagir ao resultado (estado T na acidemia, R na alcalemia, anidrase com acetazolamida).
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet.
 3. **Fisiologia I:** usa a mesma estrutura de calculadora.
 4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
 5. **Flashcards,** que servem para Histologia, Embriologia e Anatomia sem depender de imagens nossas.
+6. **Biofísica: potencial de membrana e osmolaridade,** com o canal de K⁺ e a aquaporina em 3D. Só depois delas a galeria de moléculas tem o que reunir.
