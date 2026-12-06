@@ -131,3 +131,34 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
     assert.ok(r.dc && r.fe && r.pam && r.rvs, ex.nome);
   }
 });
+
+test('alça pressão-volume: forma, trabalho e tempos do ciclo', async () => {
+  const { fasesDaAlca, trabalhoDaAlca, temposDoCiclo } = await import('./alca-pv.js');
+  const { specAlca, ALCA_NORMAL } = await import('./cardiovascular.js');
+  const f = fasesDaAlca(ALCA_NORMAL);
+  // A ejeção começa na diastólica com o VDF, passa pela sistólica e termina no VSF
+  assert.deepEqual(f.ejecao[0], [120, 80]);
+  perto(Math.max(...f.ejecao.map((p) => p[1])), 120, 0.5);
+  perto(f.ejecao.at(-1)[0], 50, 1e-9);
+  perto(f.enchimento.at(-1)[1], 10, 1e-9);
+  // Trabalho ≈ VS × (pressão média da ejeção − enchimento): perto de 1 J no normal
+  const normal = trabalhoDaAlca(ALCA_NORMAL);
+  assert.ok(normal > 0.7 && normal < 1.1, `${normal}`);
+  // O ciclo dura 60/FC; com a FC alta, quem encolhe é o enchimento
+  perto(temposDoCiclo(75).ciclo, 0.8, 1e-9);
+  assert.ok(temposDoCiclo(150).enchimento < temposDoCiclo(75).enchimento / 3);
+
+  // Spec: só com os volumes e as pressões
+  assert.equal(specAlca({ fc: 70, vs: 70 }, calc({ fc: 70, vs: 70 })), null);
+  const v = exemplo('Insuficiência cardíaca');
+  const s = specAlca(v, calc(v));
+  assert.deepEqual(s.alca, { vdf: 220, vsf: 160, pas: 110, pad: 70 });
+  assert.match(s.legenda, /direita: o ventrículo está dilatado/);
+  assert.match(s.legenda, /27%/);
+  const hipo = exemplo('Choque hipovolêmico');
+  const sh = specAlca(hipo, calc(hipo));
+  assert.match(sh.legenda, /esquerda/);
+  assert.match(sh.legenda, /mais baixa/);
+  assert.match(sh.legenda, /passa correndo/);
+  assert.ok(trabalhoDaAlca(sh.alca) < normal / 2);
+});

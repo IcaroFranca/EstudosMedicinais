@@ -5,6 +5,7 @@
 // A resistência aponta para a lei de Poiseuille, na física da circulação (modo relativo).
 
 import { fmt } from './estrutura.js';
+import { criarAlcaPV, trabalhoDaAlca, temposDoCiclo, PDF_PADRAO } from './alca-pv.js';
 
 export const DC_NORMAL = [4, 8];          // L/min, adulto em repouso
 export const RVS_NORMAL = [800, 1200];    // dyn·s·cm⁻⁵
@@ -274,7 +275,40 @@ export function calcularCardiovascular({ fc = null, vs = null, vdf = null, vsf =
     : achados.length
       ? achados.join(' ')
       : 'Dentro do esperado para um adulto em repouso.';
-  return { conclusao, detalhe, avisos, passos, dc, fe, pam, rvs, volumeSistolico: vol.vs ?? null, perfil: perfil?.id ?? null };
+  return {
+    conclusao, detalhe, avisos, passos, dc, fe, pam, rvs, perfil: perfil?.id ?? null,
+    volumeSistolico: vol.vs ?? null, vdf: vol.vdf ?? null, vsf: vol.vsf ?? null,
+  };
+}
+
+// A alça normal, para comparar: VDF 120, VSF 50 (VS 70, FE 58%) e 120/80
+export const ALCA_NORMAL = { vdf: 120, vsf: 50, pas: 120, pad: 80 };
+
+/** Spec da alça pressão-volume (alca-pv.js): precisa dos volumes do ventrículo e das duas pressões. */
+export function specAlca(valores, r) {
+  if (!r || r.vdf == null || r.vsf == null || r.pam == null) return null;
+  const { pas, pad } = valores;
+  if (pad <= PDF_PADRAO) return null;
+  const alca = { vdf: r.vdf, vsf: r.vsf, pas, pad };
+  const vs = r.vdf - r.vsf;
+  const trabalho = trabalhoDaAlca(alca);
+  const frases = [`A largura da alça é o volume sistólico: ${n(vs)} mL (o normal tracejado tem 70).`];
+  if (r.vdf > 150) frases.push('Ela está deslocada para a direita: o ventrículo está dilatado e trabalha com mais volume.');
+  else if (r.vdf < 90) frases.push('Ela está deslocada para a esquerda: o ventrículo enche pouco, porque chega pouco sangue.');
+  if (pas >= 140) frases.push('E está mais alta: para abrir a valva aórtica, o ventrículo precisa vencer uma pressão maior (pós-carga alta).');
+  else if (pas < 90) frases.push('E está mais baixa: a pressão contra a qual o ventrículo ejeta caiu.');
+  frases.push(`A fração de ejeção é essa largura dividida pela distância do zero até a borda direita (o VDF): ${inteiro((vs / r.vdf) * 100)}%.`);
+  frases.push(`A área de dentro é o trabalho do ventrículo a cada batimento: cerca de ${fmt(trabalho, 2)} J (o normal, ${fmt(trabalhoDaAlca(ALCA_NORMAL), 2)} J).`);
+  const { fc } = valores;
+  if (fc != null && fc > 110) frases.push(`Com ${n(fc)} bpm, o enchimento dura só ${fmt(temposDoCiclo(fc).enchimento, 2)} s, contra ${fmt(temposDoCiclo(75).enchimento, 2)} s a 75 bpm: o ponto passa correndo pela parte de baixo.`);
+  return {
+    titulo: 'Alça pressão-volume do ventrículo esquerdo',
+    descricao: 'Cada batimento dá uma volta no sentido anti-horário: o ventrículo enche (embaixo), contrai sem mudar de volume (à direita), ejeta (em cima) e relaxa (à esquerda). As pressões de enchimento são ilustrativas.',
+    alca,
+    referencia: ALCA_NORMAL,
+    fc: fc ?? null,
+    legenda: frases.join(' '),
+  };
 }
 
 export const cardiovascular = {
@@ -319,6 +353,7 @@ export const cardiovascular = {
   ],
   vazio: 'Preencha a frequência e o volume sistólico para o débito, os volumes do ventrículo para a fração de ejeção, ou as pressões para a PAM. Ou escolha um exemplo.',
   calcular: (valores) => calcularCardiovascular(valores),
+  visual: { criar: criarAlcaPV, spec: specAlca },
   saibaMais: {
     titulo: 'Saiba mais: o que as contas não contam',
     secoes: [
