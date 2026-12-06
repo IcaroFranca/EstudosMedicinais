@@ -5,6 +5,7 @@
 
 import { fmt } from './estrutura.js';
 import { CAUSAS, NOMES_DISTURBIO, buscarCausas, causaExata } from './acido-base-causas.js';
+import { moleculasAcidoBase } from './acido-base-3d.js';
 
 // Valores de referência da gasometria arterial
 const PH = [7.35, 7.45];
@@ -393,6 +394,7 @@ export const acidoBase = {
     semValores: esperadoDoContexto,
   },
   calcular: interpretarGasometria,
+  moleculas3d: moleculasAcidoBase,
   referencias: [
     'Berend K, de Vries APJ, Gans ROB. Physiological approach to assessment of acid–base disturbances. N Engl J Med. 2014;371(15):1434-45.',
     'Albert MS, Dell RB, Winters RW. Quantitative displacement of acid-base equilibrium in metabolic acidosis. Ann Intern Med. 1967;66(2):312-22.',

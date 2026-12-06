@@ -1,0 +1,159 @@
+// Cartão "Em 3D" das calculadoras: moléculas e proteínas do PDB num visualizador 3Dmol.js.
+// A biblioteca (~600 KB) só é baixada quando o cartão aparece na tela.
+//
+// Definição (def.moleculas3d na calculadora):
+//   { titulo, descricao, moleculas: [{
+//       id, nome,
+//       estados: [{ id, rotulo, arquivo ('/moleculas/x.pdb'), texto }]   (um só, se não houver troca)
+//       vistas?: [{ rotulo, foco (seleção do 3Dmol) | null para a molécula inteira }]
+//       legenda: [{ cor, texto }]
+//       desenhar(viewer, estado) → texto extra do estado (medidas etc.) ou nada
+//       texto: parágrafos que explicam a molécula
+//       credito: fonte da estrutura
+//   }] }
+
+const el = (tag, props = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const f of filhos.flat()) if (f != null && f !== false) e.append(f);
+  return e;
+};
+
+let biblioteca = null;
+const carregarBiblioteca = () => (biblioteca ??= import('3dmol/build/3Dmol.es6-min.js'));
+
+const arquivos = new Map();
+const lerArquivo = (url) => {
+  if (!arquivos.has(url)) {
+    arquivos.set(url, fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`${url}: ${r.status}`);
+      return r.text();
+    }).catch((e) => { arquivos.delete(url); throw e; }));
+  }
+  return arquivos.get(url);
+};
+
+/** Botões que funcionam como um seletor de uma opção só (aria-pressed). */
+function seletor(rotulo, opcoes, aoEscolher) {
+  const botoes = opcoes.map((o, i) => el('button', {
+    type: 'button', class: 'chip-estilo', 'aria-pressed': String(i === 0),
+    onclick: () => {
+      botoes.forEach((b) => b.setAttribute('aria-pressed', String(b === botoes[i])));
+      aoEscolher(o, i);
+    },
+  }, o.rotulo ?? o.nome));
+  return el('div', { class: 'mol-seletor', role: 'group', 'aria-label': rotulo }, botoes);
+}
+
+export function criarCartao3D(config) {
+  const palco = el('div', { class: 'mol-palco', role: 'img' });
+  const aviso = el('p', { class: 'mol-aviso' }, 'Carregando o modelo 3D…');
+  const moldura = el('div', { class: 'mol-moldura' }, palco, aviso,
+    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · role ou pince para aproximar'));
+  const controles = el('div', { class: 'mol-controles' });
+  const legenda = el('ul', { class: 'mol-legenda' });
+  const textoEstado = el('div', { class: 'mol-estado', 'aria-live': 'polite' });
+  const explicacao = el('div', { class: 'mol-texto' });
+  const credito = el('p', { class: 'mol-credito' });
+
+  const abas = config.moleculas.length > 1
+    ? seletor('Molécula', config.moleculas, (m) => abrir(m))
+    : null;
+
+  const cartao = el('section', { class: 'cartao calc-3d' },
+    el('h2', {}, config.titulo),
+    config.descricao ? el('p', { class: 'mol-descricao' }, config.descricao) : null,
+    abas,
+    el('div', { class: 'mol-corpo' },
+      moldura,
+      el('div', { class: 'mol-lado' }, controles, legenda, textoEstado)),
+    explicacao,
+    credito);
+
+  let viewer = null;
+  let lib = null;
+  let atual = null; // { molecula, estado }
+  let pedido = 0;
+
+  async function mostrar(molecula, estado, manterCamera) {
+    const meu = ++pedido;
+    aviso.hidden = false;
+    aviso.textContent = 'Carregando o modelo 3D…';
+    try {
+      lib ??= await carregarBiblioteca();
+      const texto = await lerArquivo(estado.arquivo);
+      if (meu !== pedido) return;
+      if (!viewer) {
+        viewer = lib.createViewer(palco, { backgroundColor: 'white', backgroundAlpha: 0, antialias: true, id: `mol-${Math.random().toString(36).slice(2)}` });
+        new ResizeObserver(() => { viewer.resize(); viewer.render(); }).observe(palco);
+      }
+      const camera = manterCamera ? viewer.getView() : null;
+      viewer.removeAllModels();
+      viewer.removeAllShapes();
+      viewer.removeAllLabels();
+      viewer.addModel(texto, 'pdb');
+      const extra = molecula.desenhar(viewer, estado, lib);
+      if (camera) viewer.setView(camera);
+      else viewer.zoomTo();
+      viewer.render();
+      atual = { molecula, estado };
+      palco.setAttribute('aria-label', `${molecula.nome}, ${estado.rotulo ?? ''}. Modelo 3D que pode ser girado com o mouse ou o dedo.`);
+      textoEstado.replaceChildren(
+        ...(molecula.estados.length > 1 ? [el('p', { class: 'mol-estado-titulo' }, estado.rotulo)] : []),
+        ...[estado.texto, extra].filter(Boolean).map((t) => el('p', {}, t)));
+      aviso.hidden = true;
+    } catch (e) {
+      if (meu !== pedido) return;
+      console.error(e);
+      aviso.textContent = semWebGL()
+        ? 'Este navegador não consegue mostrar modelos 3D (WebGL desligado).'
+        : 'Não foi possível carregar o modelo 3D. Verifique a conexão e tente de novo.';
+    }
+  }
+
+  function abrir(molecula) {
+    controles.replaceChildren(...[
+      molecula.estados.length > 1
+        ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Estado'),
+          seletor('Estado', molecula.estados, (e) => mostrar(molecula, e, true)))
+        : null,
+      molecula.vistas?.length
+        ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Vista'),
+          seletor('Vista', molecula.vistas, (v) => focar(v)))
+        : null,
+    ].filter(Boolean));
+    legenda.replaceChildren(...molecula.legenda.map((l) => el('li', {},
+      el('span', { class: 'mol-cor', style: `background:${l.cor}` }), l.texto)));
+    explicacao.replaceChildren(...molecula.texto.map((t) => el('p', {}, t)));
+    credito.textContent = molecula.credito;
+    mostrar(molecula, molecula.estados[0], false);
+  }
+
+  function focar(vista) {
+    if (!viewer || !atual) return;
+    const lento = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700;
+    viewer.zoomTo(vista.foco ?? {}, lento);
+  }
+
+  // Só baixa a biblioteca quando o cartão chega perto da tela
+  const observador = new IntersectionObserver((entradas) => {
+    if (entradas.some((e) => e.isIntersecting)) {
+      observador.disconnect();
+      abrir(config.moleculas[0]);
+    }
+  }, { rootMargin: '200px' });
+  observador.observe(cartao);
+
+  return cartao;
+}
+
+function semWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch { return true; }
+}

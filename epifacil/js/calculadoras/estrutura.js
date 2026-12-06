@@ -15,10 +15,12 @@
 //                                  secoes?: [{ titulo, subtitulo?, passos }] }  (secoes: blocos de passos depois dos passos)
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
+//   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js)
 //   referencias: ['texto da referência', …]
 
 import { criarCombo } from '../combo.js';
 import { trocarConteudo, sumir } from './animacao.js';
+import { criarCartao3D } from './molecula3d.js';
 
 const NUMERO = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 
@@ -171,7 +173,7 @@ export function criarPaginaCalculadora(def) {
         el('p', { class: 'calc-disciplina' }, def.disciplina),
         el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
         el('p', {}, def.descricao))),
-    el('div', { class: 'calc-conteudo' }, formulario, resultado, referencias));
+    el('div', { class: 'calc-conteudo' }, formulario, resultado, def.moleculas3d ? criarCartao3D(def.moleculas3d) : null, referencias));
 
   function atualizar() {
     const valores = {};

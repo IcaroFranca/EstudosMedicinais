@@ -931,6 +931,41 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-secao h3 { margin: 0 0 4px; font-size: 1rem; }
 .calc-secao .calc-passos { margin-top: 10px; }
 
+/* Cartão "Em 3D" das calculadoras (js/calculadoras/molecula3d.js) */
+.calc-3d h2 { margin-bottom: 4px; }
+.mol-descricao { margin: 0 0 12px; color: var(--texto-suave); font-size: .9rem; }
+.mol-seletor { display: flex; flex-wrap: wrap; gap: 6px; }
+.calc-3d > .mol-seletor { margin-bottom: 14px; }
+.mol-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+.mol-moldura {
+  position: relative; aspect-ratio: 4 / 3; border: 1px solid var(--borda); border-radius: var(--raio-grande); overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, var(--cartao), var(--superficie));
+}
+.mol-palco { position: absolute; inset: 0; touch-action: none; }
+.mol-aviso { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--texto-suave); font-size: .9rem; }
+.mol-aviso[hidden] { display: none; }
+.mol-dica { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--cartao) 80%, transparent); font-family: var(--fonte-mono); font-size: 10.5px; color: var(--texto-suave); pointer-events: none; }
+.mol-lado { display: flex; flex-direction: column; gap: 14px; }
+.mol-controles { display: flex; flex-direction: column; gap: 12px; }
+.mol-controles:empty { display: none; }
+.mol-grupo { display: flex; flex-direction: column; gap: 6px; }
+.mol-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: .84rem; }
+.mol-legenda li { display: flex; align-items: center; gap: 8px; }
+.mol-cor { flex: none; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.mol-estado { padding: 10px 12px; border-radius: var(--raio); background: var(--primaria-clara); font-size: .86rem; line-height: 1.5; }
+.mol-estado:empty { display: none; }
+.mol-estado p { margin: 0; }
+.mol-estado p + p { margin-top: 6px; }
+.mol-estado-titulo { font-weight: 600; }
+.mol-texto { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.mol-texto p { margin: 0; font-size: .9rem; line-height: 1.6; }
+.mol-credito { margin: 14px 0 0; font-size: .78rem; color: var(--texto-suave); }
+
+@media (max-width: 760px) {
+  .mol-corpo { grid-template-columns: 1fr; }
+  .mol-moldura { aspect-ratio: 1 / 1; }
+}
+
 /* Animações do resultado da calculadora (js/calculadoras/animacao.js) */
 @keyframes calc-entra {
   from { opacity: 0; transform: translateY(12px) scale(.985); filter: blur(4px); }
