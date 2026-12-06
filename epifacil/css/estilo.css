@@ -323,6 +323,23 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; 
 .area-arquivo input { display: none; }
 .area-arquivo strong { font-weight: 600; font-size: .95rem; }
 .area-arquivo span { color: var(--texto-suave); font-size: .85rem; }
+.area-arquivo .icone-arquivo { display: none; }
+/* Arquivo já carregado: mostra o nome e o tamanho, e continua aceitando outro arquivo */
+.area-arquivo.carregado { border-style: solid; border-color: var(--cai); background: var(--cai-fundo); padding: 18px 16px; }
+.area-arquivo.carregado .icone-arquivo,
+.area-arquivo.carregando .icone-arquivo,
+.area-arquivo.falhou .icone-arquivo {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  font-size: .95rem; font-weight: 700; line-height: 1; margin-bottom: 2px;
+}
+.area-arquivo.carregado .icone-arquivo { background: var(--cai); color: #fff; }
+.area-arquivo.carregado .icone-arquivo::before { content: "✓"; }
+.area-arquivo.carregando .icone-arquivo { border: 3px solid var(--borda-forte); border-top-color: var(--destaque); animation: girar .8s linear infinite; width: 22px; height: 22px; }
+.area-arquivo.falhou { border-style: solid; border-color: var(--erro); }
+.area-arquivo.falhou .icone-arquivo { background: var(--erro); color: #fff; }
+.area-arquivo.falhou .icone-arquivo::before { content: "!"; }
+.area-arquivo.carregado strong, .area-arquivo.falhou strong { word-break: break-word; }
+@keyframes girar { to { transform: rotate(360deg); } }
 
 /* Caixa de busca com sugestões */
 .combo { position: relative; display: flex; flex-direction: column; }
@@ -640,3 +657,5 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista="assistente"] main { display: none; }
 /* No chat, as etapas da análise ficam esmaecidas (clicar nelas volta para a análise) */
 :root[data-vista="assistente"] .sidebar-etapas { opacity: .6; }
+
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

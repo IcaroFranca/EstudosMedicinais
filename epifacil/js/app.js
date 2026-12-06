@@ -99,8 +99,20 @@ const rVetor = (lista, texto = false) =>
 // ---------------------------------------------------------------------------
 $('arquivo').addEventListener('change', (e) => {
   const arquivo = e.target.files[0];
+  // Limpa a escolha para que escolher o mesmo arquivo de novo também funcione
+  e.target.value = '';
   if (arquivo) abrirArquivo(arquivo);
 });
+
+// Mostra na área de envio o que está carregado (ou lendo, ou o erro)
+const fmtLinhas = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'linha' : 'linhas'}`;
+function marcarAreaArquivo(situacao, titulo = '', detalhe = '') {
+  area.classList.remove('carregado', 'carregando', 'falhou');
+  if (situacao) area.classList.add(situacao);
+  $('arquivo-titulo').textContent = situacao ? titulo : 'Clique para escolher o arquivo';
+  $('arquivo-detalhe').textContent = situacao ? detalhe : 'ou arraste e solte aqui (CSV, XLSX)';
+  $('arquivo-status').textContent = situacao === 'carregando' ? '' : situacao ? `${titulo}. ${detalhe}` : '';
+}
 
 const area = $('area-arquivo');
 area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('arrastando'); });
@@ -120,11 +132,13 @@ $('usar-exemplo').addEventListener('click', async () => {
 });
 
 async function abrirArquivo(arquivo) {
+  marcarAreaArquivo('carregando', arquivo.name, 'Lendo o arquivo…');
   try {
     const { abas } = await lerArquivo(arquivo);
     carregarAbas(abas, arquivo.name);
   } catch (e) {
     console.error(e);
+    marcarAreaArquivo('falhou', `Não consegui ler ${arquivo.name}`, 'Clique ou arraste outro arquivo para tentar de novo');
     mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${escapar(e.message || '')}`);
   }
 }
@@ -132,9 +146,12 @@ async function abrirArquivo(arquivo) {
 // Usado tanto por arquivos quanto pelos dados baixados da OMS
 function carregarAbas(abas, nome) {
   {
-    if (!abas.length) throw new Error('A planilha está vazia.');
+    if (!abas.some((a) => a.tabela.length)) throw new Error('A planilha está vazia.');
     estado.arquivo = { abas };
     estado.nomeArquivo = nome;
+    const linhas = abas.reduce((t, a) => t + a.tabela.length, 0);
+    const partes = [abas.length > 1 ? `${abas.length} abas` : null, fmtLinhas(linhas), 'clique ou arraste para trocar'];
+    marcarAreaArquivo('carregado', nome, partes.filter(Boolean).join(' · '));
     // Aba com mais linhas é a sugestão inicial
     const maior = abas.reduce((m, a, i) => (a.tabela.length > abas[m].tabela.length ? i : m), 0);
     $('aba').innerHTML = abas.map((a, i) => `<option value="${i}">${escapar(a.nome)} (${a.tabela.length} linhas)</option>`).join('');
@@ -2064,6 +2081,8 @@ function abrirAnaliseSalva(analise) {
   else definirRegistros(registros, analise.arquivo);
   aplicarOpcoes(analise.opcoes || {});
   estado.analiseAtualId = analise.id;
+  marcarAreaArquivo('carregado', analise.arquivo || analise.nome,
+    `Aberta de Minhas análises · ${analise.locais} ${analise.locais === 1 ? 'local' : 'locais'} · clique ou arraste para trocar`);
   desenharListaAnalises();
   analisar();
 }

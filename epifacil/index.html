@@ -125,8 +125,10 @@
 
       <label class="area-arquivo" id="area-arquivo">
         <input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls,.ods">
-        <strong>Clique para escolher o arquivo</strong>
-        <span>ou arraste e solte aqui (CSV, XLSX)</span>
+        <span class="icone-arquivo" aria-hidden="true"></span>
+        <strong id="arquivo-titulo">Clique para escolher o arquivo</strong>
+        <span id="arquivo-detalhe">ou arraste e solte aqui (CSV, XLSX)</span>
+        <span class="visualmente-oculto" id="arquivo-status" role="status" aria-live="polite"></span>
       </label>
       <div class="botoes">
         <button type="button" class="botao secundario" id="usar-exemplo">Usar planilha de exemplo (dados fictícios)</button>
