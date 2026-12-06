@@ -31,6 +31,9 @@
 //     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
 //   grafico?(valores) (opcional): spec de um gráfico de linhas redesenhado a cada mudança, depois do
 //     resultado (ver grafico-linhas.js); null esconde o gráfico
+//   visual? (opcional): { criar() → { elemento, desenhar(spec | null) }, spec(valores, resultado) → spec | null }
+//     um cartão próprio (como o tubo animado da física da circulação, tubo2d.js), entre o resultado e o
+//     gráfico, que acompanha o resultado; null o esconde
 //   inicial? (opcional): valores com que a página abre (sem isso, os campos começam vazios)
 //   vazio? (opcional): texto quando calcular devolve null (calculadoras sem campo obrigatório)
 //   referencias: ['texto da referência', …]
@@ -390,6 +393,7 @@ export function criarPaginaCalculadora(def) {
 
   const cartao3d = def.moleculas3d ? criarCartao3D(def.moleculas3d) : null;
   const grafico = def.grafico ? criarGraficoLinhas() : null;
+  const visual = def.visual ? def.visual.criar() : null;
 
   const pagina = el('section', { class: 'vista-calculadora', 'data-pagina': def.id, 'aria-labelledby': `calc-${def.id}-titulo` },
     el('div', { class: 'cabecalho-pagina' },
@@ -397,7 +401,7 @@ export function criarPaginaCalculadora(def) {
         el('p', { class: 'calc-disciplina' }, def.disciplina),
         el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
         el('p', {}, def.descricao))),
-    el('div', { class: 'calc-conteudo' }, formulario, resultado, grafico?.elemento, cartao3d, referencias));
+    el('div', { class: 'calc-conteudo' }, formulario, resultado, visual?.elemento, grafico?.elemento, cartao3d, referencias));
 
   function atualizar() {
     const valores = {};
@@ -439,6 +443,7 @@ export function criarPaginaCalculadora(def) {
       // valores (ao limpar ou trocar de modo), somem, para não mostrar o resultado de antes
       if (!invalido) {
         grafico?.desenhar(null);
+        visual?.desenhar(null);
         if (aoVivo) aoVivo.textContent = '';
       }
       return;
@@ -448,11 +453,13 @@ export function criarPaginaCalculadora(def) {
       trocarConteudo(resultado, [el('p', { class: 'calc-vazio' }, def.vazio ?? 'Preencha os valores para ver o resultado.')]);
       if (aoVivo) aoVivo.textContent = '';
       grafico?.desenhar(null);
+      visual?.desenhar(null);
       return;
     }
     trocarConteudo(resultado, pecasDoResultado(r, 'Interpretação'));
     if (aoVivo) aoVivo.textContent = r.conclusao;
     grafico?.desenhar(def.grafico(valores));
+    visual?.desenhar(def.visual.spec(valores, r));
   }
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula

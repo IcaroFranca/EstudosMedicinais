@@ -1190,6 +1190,17 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-grafico { --cor-serie: #3d6db0; }
 :root[data-tema-efetivo="dark"] .calc-grafico { --cor-serie: #6f9ad6; }
 .calc-grafico[hidden] { display: none; }
+/* Tubo animado da física da circulação (tubo2d.js): laminar em azul, turbulento em âmbar */
+.calc-tubo { --cor-laminar: #3d6db0; --cor-turbulento: #b8650a; }
+:root[data-tema-efetivo="dark"] .calc-tubo { --cor-laminar: #6f9ad6; --cor-turbulento: #f0a540; }
+.calc-tubo[hidden] { display: none; }
+.tubo-canvas { display: block; width: 100%; height: 200px; border-radius: var(--raio); }
+.tubo-legenda { margin: 10px 0 0; font-size: .9rem; line-height: 1.55; color: var(--texto); }
+.tubo-chaves li[hidden] { display: none; }
+.tubo-amostra { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.tubo-amostra.laminar { background: var(--cor-laminar); }
+.tubo-amostra.turbulento { background: var(--cor-turbulento); }
+.tubo-amostra.perfil { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--texto); opacity: .55; }
 .grafico-titulo { margin-bottom: 4px; }
 .grafico-descricao { margin: 0 0 10px; color: var(--texto-suave); font-size: .88rem; }
 .grafico-descricao[hidden] { display: none; }
