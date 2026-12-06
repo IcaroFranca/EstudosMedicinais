@@ -13,6 +13,10 @@
 //   legenda: texto embaixo do tubo
 // }
 // Com "reduzir movimento" ligado no sistema, desenha um quadro parado, com as linhas de corrente.
+// Ao trocar de exemplo ou de modo, o tubo muda de forma aos poucos (calibre, estreitamento, ritmo e
+// turbulência deslizam do antigo para o novo, com transicao.js), sem as partículas recomeçarem.
+
+import { animarSpec } from './transicao.js';
 
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -55,14 +59,21 @@ export function criarTubo2D() {
   let naTela = false;
   let ateProximoVortice = 0;
   let cores = null;
+  // Forma do tubo em números (o que a geometria lê), para a transição misturar a antiga com a nova
+  let forma = null;
+  let pararTransicao = () => {};
+  const formaDe = (s) => ({
+    estreitamento: s.estreitamento ?? 1, calibre: s.calibre ?? 1, ritmo: s.ritmo ?? 1, forca: s.forca ?? 1,
+    depois: s.turbulencia === 'depois' ? 1 : 0, toda: s.turbulencia === 'toda' ? 1 : 0,
+  });
 
   // ---- Geometria ----
   const xc = () => 0.38 * largura;           // centro do trecho estreito
   const meio = () => 0.09 * largura;         // metade do comprimento do trecho estreito
-  const f = () => spec?.estreitamento ?? 1;
-  const raioBase = () => R0 * Math.max(0.3, Math.min(1.45, spec?.calibre ?? 1));
-  const ritmo = () => Math.max(0.03, Math.min(2.5, spec?.ritmo ?? 1));
-  const forcaTurbulencia = () => Math.max(0.35, Math.min(1, spec?.forca ?? 1));
+  const f = () => forma?.estreitamento ?? 1;
+  const raioBase = () => R0 * Math.max(0.3, Math.min(1.45, forma?.calibre ?? 1));
+  const ritmo = () => Math.max(0.03, Math.min(2.5, forma?.ritmo ?? 1));
+  const forcaTurbulencia = () => Math.max(0.35, Math.min(1, forma?.forca ?? 1));
   function raio(x) {
     const d = Math.abs(x - xc());
     if (f() === 1 || d >= meio()) return raioBase();
@@ -71,13 +82,16 @@ export function criarTubo2D() {
   // Velocidade no centro da seção: o fluxo é o mesmo, então cresce com (R / R estreito)²
   const centro = (x) => VELOCIDADE * ritmo() * Math.min(ACELERACAO_MAX, (raioBase() / raio(x)) ** 2);
   const inicioTurbulencia = () => xc() + 0.6 * meio();
+  // Pesos de cada tipo de turbulência (0 ou 1; no meio de uma troca, entre os dois)
   function intensidade(x) {
-    if (!spec || spec.turbulencia === 'nenhuma') return 0;
-    if (spec.turbulencia === 'toda') return 1;
-    if (x < inicioTurbulencia()) return 0;
-    const d = x - inicioTurbulencia();
-    // Turbulência mais forte vai mais longe antes de se desfazer
-    return Math.min(1, d / 25) * Math.exp(-d / ((0.2 + 0.4 * forcaTurbulencia()) * largura));
+    if (!forma) return 0;
+    let depois = 0;
+    if (forma.depois > 0 && x >= inicioTurbulencia()) {
+      const d = x - inicioTurbulencia();
+      // Turbulência mais forte vai mais longe antes de se desfazer
+      depois = Math.min(1, d / 25) * Math.exp(-d / ((0.2 + 0.4 * forcaTurbulencia()) * largura));
+    }
+    return Math.min(1, forma.toda + forma.depois * depois);
   }
 
   function lerCores() {
@@ -317,10 +331,16 @@ export function criarTubo2D() {
   new MutationObserver(() => { if (spec) { lerCores(); if (!quadro) quadroParado(); } })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo'] });
 
-  function desenhar(novo) {
+  function desenhar(novo, { animar = false } = {}) {
+    pararTransicao();
+    const visivel = !elemento.hidden;
     spec = novo;
     elemento.hidden = !spec;
-    if (!spec) { parar(); return; }
+    if (!spec) { parar(); forma = null; return; }
+    const alvo = formaDe(spec);
+    if (animar && visivel && forma) {
+      pararTransicao = animarSpec(forma, alvo, (g) => { forma = g; if (!quadro) quadroParado(); }, 700);
+    } else forma = alvo;
     titulo.textContent = spec.titulo;
     descricao.textContent = spec.descricao ?? '';
     descricao.hidden = !spec.descricao;
