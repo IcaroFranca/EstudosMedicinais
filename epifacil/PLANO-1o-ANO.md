@@ -64,7 +64,7 @@ A regra geral: cada modelo 3D entra **ligado a uma ferramenta que já existe**, 
 
 Bibliotecas prontas para o navegador (3Dmol.js, NGL, Mol*) e dados abertos: PubChem para moléculas pequenas e PDB para proteínas (domínio público, CC0). Não precisa modelar nada.
 
-- **Biofísica, ácido-base (já pronta):** hemoglobina e o efeito Bohr, ou a anidrase carbônica (CO₂ + H₂O ⇌ HCO₃⁻). É a porta de entrada para testar a biblioteca.
+- **Biofísica, ácido-base:** ✅ hemoglobina nos estados T e R, com a ponte salina His146β–Asp94β do efeito Bohr, e a anidrase carbônica com o CO₂ no sítio ativo.
 - **Biofísica, potencial de membrana:** o canal de K⁺, para explicar a equação de Nernst.
 - **Biofísica, osmolaridade:** a aquaporina.
 - **Bioquímica, cinética enzimática:** a enzima com o sítio ativo e o inibidor competitivo ocupando o lugar do substrato.
@@ -108,7 +108,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 
 ## Ordem sugerida
 
-1. **Biofísica: ácido-base.** ✅ Pronta. Próximo passo nela: hemoglobina ou anidrase carbônica em 3D, para testar a biblioteca de moléculas.
+1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras.
 2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet.
 3. **Fisiologia I:** usa a mesma estrutura de calculadora.
 4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
