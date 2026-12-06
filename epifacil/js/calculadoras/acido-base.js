@@ -88,12 +88,25 @@ export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, al
     } else {
       textoPrimario = 'Nem a pCO₂ nem o HCO₃⁻ explicam a alcalemia. Confira os valores.';
     }
-  } else if (pco2Alto && hco3Alto) {
-    disturbios.push('acidose respiratória', 'alcalose metabólica');
-    textoPrimario = 'pH normal com pCO₂ e HCO₃⁻ altos: acidose respiratória e alcalose metabólica se anulando. Compensação completa é rara, então o mais provável é um distúrbio misto.';
-  } else if (pco2Baixo && hco3Baixo) {
-    disturbios.push('alcalose respiratória', 'acidose metabólica');
-    textoPrimario = 'pH normal com pCO₂ e HCO₃⁻ baixos: alcalose respiratória e acidose metabólica se anulando. Pode ser alcalose respiratória crônica bem compensada, mas o mais comum é um distúrbio misto.';
+  } else if ((pco2Alto && hco3Alto) || (pco2Baixo && hco3Baixo)) {
+    // pH normal com os dois alterados no mesmo sentido: o lado do 7,40 para onde o pH pende
+    // aponta o distúrbio primário, e a compensação esperada (passo 4) diz se há outro junto
+    const altos = pco2Alto;
+    const ladoAcido = ph < 7.4;
+    const ladoAlcalino = ph > 7.4;
+    const descricao = altos ? 'pCO₂ e HCO₃⁻ altos' : 'pCO₂ e HCO₃⁻ baixos';
+    if (ladoAcido || ladoAlcalino) {
+      primario = altos
+        ? (ladoAcido ? 'acidose respiratória' : 'alcalose metabólica')
+        : (ladoAcido ? 'acidose metabólica' : 'alcalose respiratória');
+      const outro = altos
+        ? (ladoAcido ? 'o HCO₃⁻ alto' : 'a pCO₂ alta')
+        : (ladoAcido ? 'a pCO₂ baixa' : 'o HCO₃⁻ baixo');
+      textoPrimario = `pH normal, mas ${ladoAcido ? 'abaixo' : 'acima'} de 7,40, com ${descricao}: o pH pende para o lado ${ladoAcido ? 'ácido' : 'alcalino'}, então o distúrbio primário é a ${primario}, e ${outro} pode ser a compensação. O próximo passo confere se ela está dentro do esperado.`;
+    } else {
+      disturbios.push(...(altos ? ['acidose respiratória', 'alcalose metabólica'] : ['alcalose respiratória', 'acidose metabólica']));
+      textoPrimario = `pH exatamente 7,40 com ${descricao}: não dá para saber qual é o primário. O mais provável é um distúrbio misto, ${altos ? 'acidose respiratória e alcalose metabólica' : 'alcalose respiratória e acidose metabólica'} se anulando.`;
+    }
   } else if (pco2Alto || pco2Baixo || hco3Alto || hco3Baixo) {
     textoPrimario = 'pH normal com só um componente alterado: não há um distúrbio primário claro. Confira os valores ou considere um distúrbio misto.';
   } else {
@@ -160,17 +173,16 @@ export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, al
     if (elevado) {
       texto = `Ânion gap${agCorrigido != null ? ' corrigido' : ''} de ${n(agUsado)}, acima de ${AG_NORMAL}: há ácidos não medidos. Causas principais: cetoacidose, acidose lática, insuficiência renal e intoxicações (metanol, etilenoglicol, salicilatos).`;
       if (!temAcidoseMetabolica) {
-        texto += ' Como o HCO₃⁻ não está baixo, é uma acidose metabólica escondida, provavelmente por uma alcalose metabólica associada.';
+        texto += hco3Baixo && primario?.endsWith('respiratória')
+          ? ' O HCO₃⁻ baixo parecia ser só a compensação do distúrbio respiratório, mas o ânion gap elevado mostra que há também uma acidose metabólica associada.'
+          : hco3Baixo
+            ? ' Junto com o HCO₃⁻ baixo, o ânion gap elevado indica uma acidose metabólica.'
+            : ' Como o HCO₃⁻ não está baixo, é uma acidose metabólica escondida, provavelmente por uma alcalose metabólica associada.';
         disturbios.push('acidose metabólica');
         if (!hco3Baixo && !disturbios.includes('alcalose metabólica')) disturbios.push('alcalose metabólica');
         tom = 'alerta';
       }
-      if (temAcidoseMetabolica) {
-        const i = disturbios.indexOf('acidose metabólica');
-        disturbios[i] = 'acidose metabólica com ânion gap elevado';
-      } else {
-        disturbios[disturbios.indexOf('acidose metabólica')] = 'acidose metabólica com ânion gap elevado';
-      }
+      disturbios[disturbios.indexOf('acidose metabólica')] = 'acidose metabólica com ânion gap elevado';
     } else if (temAcidoseMetabolica) {
       texto = `Ânion gap${agCorrigido != null ? ' corrigido' : ''} de ${n(agUsado)}, normal: é uma acidose hiperclorêmica (perda de bicarbonato). Causas principais: diarreia, acidose tubular renal e excesso de soro fisiológico.`;
       disturbios[disturbios.indexOf('acidose metabólica')] = 'acidose metabólica com ânion gap normal (hiperclorêmica)';
