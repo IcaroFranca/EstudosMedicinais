@@ -101,6 +101,16 @@ Locais reconhecidos automaticamente: as 27 UFs (nome, sigla ou código do IBGE),
 | IDHM das UFs | Atlas do Desenvolvimento Humano no Brasil 2013 (PNUD/Ipea/FJP), Censo 2010 |
 | Mapas | IBGE, API de malhas geográficas |
 
+## Imagem de prévia do link
+
+É a imagem que aparece junto com o link no WhatsApp, Discord, Instagram, LinkedIn e X: `public/og-image.jpg`, em 1200 × 630, no visual do site. Ela é montada em `og/og.html`. Se mudar algo nela, gere de novo com o Chrome (ou o Edge) instalado:
+
+```bash
+python og/gerar.py
+```
+
+As etiquetas `og:` e `twitter:` do `index.html` usam o endereço completo da imagem (`https://epifacil-med.vercel.app/og-image.jpg`), porque o WhatsApp não mostra imagem com endereço relativo. Mantenha a imagem leve (abaixo de ~300 KB): acima disso o WhatsApp deixa de mostrar a prévia.
+
 ## Como rodar no computador
 
 O EpiFácil é um projeto Vite (o assistente é feito em React; o resto continua em JavaScript puro):

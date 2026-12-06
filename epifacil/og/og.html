@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- Imagem de prévia do link (WhatsApp, Discord, Instagram, LinkedIn, X): 1200 × 630.
+     Mesmo visual do site no tema escuro: marca, as três partes (análise ecológica, assistente e
+     calculadoras) e cartões no estilo das ferramentas. Gere com:  python og/gerar.py
+     (salva em public/og-image.jpg). Os números dos cartões são ilustrativos (a gasometria é coerente:
+     Henderson-Hasselbalch dá pH 7,29 com HCO₃⁻ 12 e pCO₂ 26, e a pCO₂ bate com Winter). -->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+  :root {
+    --fundo: #091628; --cartao: #0f223d; --superficie: #132a4a; --texto: #e8eef6; --suave: #9db0c8;
+    --borda: #1d3556; --borda-forte: #2c4a72; --destaque: #8db6e2; --primaria: #3a6ba5;
+    --homens: #5b8fd0; --mulheres: #d08a9a; --alerta: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    position: relative; background: var(--fundo); color: var(--texto); font-family: 'Geist', sans-serif;
+    background-image:
+      radial-gradient(900px 500px at 85% 10%, rgba(58, 107, 165, .22), transparent 70%),
+      linear-gradient(#0c1c33 1px, transparent 1px), linear-gradient(90deg, #0c1c33 1px, transparent 1px);
+    background-size: auto, 40px 40px, 40px 40px;
+  }
+  .mono { font-family: 'Geist Mono', monospace; }
+
+  /* Coluna do texto */
+  .texto { position: absolute; left: 72px; top: 64px; width: 560px; }
+  .marca { display: flex; align-items: center; gap: 14px; }
+  .marca img { width: 56px; height: 56px; }
+  .marca b { font-size: 34px; font-weight: 600; letter-spacing: -.02em; }
+  .rotulo { margin-top: 54px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: var(--destaque); }
+  h1 { margin-top: 16px; font-size: 54px; line-height: 1.06; font-weight: 650; letter-spacing: -.03em; }
+  h1 span { color: var(--destaque); }
+  .partes { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+  .parte { display: flex; align-items: center; gap: 14px; font-size: 21px; color: var(--texto); }
+  .parte svg { width: 26px; height: 26px; flex: none; color: var(--destaque); }
+  .parte small { font-size: 21px; color: var(--suave); }
+  .url { position: absolute; left: 72px; bottom: 52px; font-size: 18px; color: var(--suave); }
+
+  /* Cartões no estilo do site */
+  .cartao { position: absolute; background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 22px 24px; }
+  .cartao .titulo { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--suave); }
+  .cartao .valor { margin-top: 6px; font-size: 26px; font-weight: 600; letter-spacing: -.015em; }
+  .tendencia { left: 690px; top: 64px; width: 444px; height: 266px; }
+  .tendencia svg { display: block; margin-top: 14px; }
+  .piramide { left: 690px; top: 350px; width: 212px; height: 216px; }
+  .piramide .barras { margin-top: 16px; display: flex; flex-direction: column; gap: 2px; }
+  .piramide .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .piramide .linha i { height: 7px; border-radius: 2px; }
+  .piramide .linha i:first-child { justify-self: end; background: var(--homens); }
+  .piramide .linha i:last-child { background: var(--mulheres); }
+  .gaso { left: 922px; top: 350px; width: 212px; height: 216px; }
+  .gaso .valor { font-size: 34px; }
+  .gaso .tag { display: inline-block; margin-top: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .35); color: var(--alerta); font-size: 15px; font-weight: 500; }
+  .gaso .conta { margin-top: 14px; font-size: 13px; line-height: 1.6; color: var(--suave); }
+</style>
+</head>
+<body>
+  <div class="texto">
+    <div class="marca"><img src="../public/favicon.svg" alt=""><b>EpiFácil</b></div>
+    <p class="rotulo mono">Ferramentas de estudo · Medicina</p>
+    <h1>Dados públicos e fisiologia, <span>sem precisar programar</span></h1>
+    <div class="partes">
+      <p class="parte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Estudos ecológicos <small>· DATASUS e OMS</small></p>
+      <p class="parte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Assistente com IA</p>
+      <p class="parte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg>Calculadoras <small>· biofísica e saúde coletiva</small></p>
+    </div>
+  </div>
+  <p class="url mono">epifacil-med.vercel.app</p>
+
+  <!-- Tendência temporal com a faixa do IC -->
+  <div class="cartao tendencia">
+    <p class="titulo mono">Tendência temporal · Prais-Winsten</p>
+    <p class="valor">Crescente: +4,1% ao ano</p>
+    <svg width="396" height="150" viewBox="-8 0 412 150">
+      <g stroke="#1d3556" stroke-width="1"><path d="M0 30H396M0 75H396M0 120H396"/></g>
+      <path d="M0 128 L44 120 L88 116 L132 104 L176 100 L220 86 L264 78 L308 64 L352 54 L396 40 L396 18 L352 34 L308 46 L264 60 L220 70 L176 84 L132 88 L88 100 L44 106 L0 112 Z" fill="rgba(141,182,226,.14)"/>
+      <polyline points="0,120 44,113 88,108 132,96 176,92 220,78 264,69 308,55 352,44 396,29" fill="none" stroke="#8db6e2" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="#0f223d" stroke="#8db6e2" stroke-width="2.5">
+        <circle cx="0" cy="120" r="4.5"/><circle cx="44" cy="113" r="4.5"/><circle cx="88" cy="108" r="4.5"/><circle cx="132" cy="96" r="4.5"/><circle cx="176" cy="92" r="4.5"/>
+        <circle cx="220" cy="78" r="4.5"/><circle cx="264" cy="69" r="4.5"/><circle cx="308" cy="55" r="4.5"/><circle cx="352" cy="44" r="4.5"/><circle cx="396" cy="29" r="4.5"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Pirâmide etária -->
+  <div class="cartao piramide">
+    <p class="titulo mono">Pirâmide etária</p>
+    <div class="barras" id="barras"></div>
+  </div>
+
+  <!-- Gasometria -->
+  <div class="cartao gaso">
+    <p class="titulo mono">Ácido-base</p>
+    <p class="valor">pH 7,29</p>
+    <span class="tag">Acidose metabólica</span>
+    <p class="conta mono">HCO₃⁻ 12 · pCO₂ 26<br>Ânion gap 22</p>
+  </div>
+
+  <script>
+    // Barras da pirâmide (dos mais velhos para os mais novos), no formato da população brasileira
+    const homens = [10, 16, 22, 30, 38, 46, 54, 60, 66, 72, 78, 84, 88, 90, 86];
+    const mulheres = [14, 20, 27, 35, 43, 51, 58, 64, 70, 75, 80, 85, 88, 89, 84];
+    document.getElementById('barras').innerHTML = homens.map((h, i) =>
+      `<div class="linha"><i style="width:${h}%"></i><i style="width:${mulheres[i]}%"></i></div>`).join('');
+  </script>
+</body>
+</html>
