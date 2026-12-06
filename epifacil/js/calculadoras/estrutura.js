@@ -34,6 +34,10 @@
 //   visual? (opcional): { criar() → { elemento, desenhar(spec | null) }, spec(valores, resultado) → spec | null }
 //     um cartão próprio (como o tubo animado da física da circulação, tubo2d.js), logo depois do
 //     formulário e antes da interpretação, que acompanha o resultado; null o esconde
+//   saibaMais? (opcional): { titulo, secoes: [{ titulo, paragrafos: [] }] } um cartão que começa recolhido,
+//     depois do gráfico, com o que a conta não conta (limitações dos modelos)
+//   exemplosPor? (opcional): id de um campo de escolha; só aparecem os exemplos com essa escolha igual à
+//     de agora (exemplo.valores[exemplosPor]); os outros ficam escondidos
 //   inicial? (opcional): valores com que a página abre (sem isso, os campos começam vazios)
 //   vazio? (opcional): texto quando calcular devolve null (calculadoras sem campo obrigatório)
 //   referencias: ['texto da referência', …]
@@ -261,6 +265,7 @@ export function criarPaginaCalculadora(def) {
       el('span', { class: 'calc-exemplos-titulo' }, 'Exemplos'),
       def.exemplos.map((ex) => el('button', {
         type: 'button', class: 'botao pequeno',
+        'data-escolha': def.exemplosPor ? ex.valores[def.exemplosPor] ?? null : null,
         onclick: () => {
           esquecerOrigem();
           preencher(ex.valores, false);
@@ -394,6 +399,14 @@ export function criarPaginaCalculadora(def) {
   const cartao3d = def.moleculas3d ? criarCartao3D(def.moleculas3d) : null;
   const grafico = def.grafico ? criarGraficoLinhas() : null;
   const visual = def.visual ? def.visual.criar() : null;
+  // Começa recolhido (retratil.js põe a seta para abrir)
+  const saibaMais = def.saibaMais
+    ? el('section', { class: 'cartao calc-saiba-mais recolhido' },
+      el('h2', {}, def.saibaMais.titulo),
+      ...def.saibaMais.secoes.map((sec) => el('div', { class: 'calc-saiba-mais-secao' },
+        el('h3', {}, sec.titulo),
+        sec.paragrafos.map((t) => el('p', {}, t)))))
+    : null;
 
   const pagina = el('section', { class: 'vista-calculadora', 'data-pagina': def.id, 'aria-labelledby': `calc-${def.id}-titulo` },
     el('div', { class: 'cabecalho-pagina' },
@@ -401,13 +414,17 @@ export function criarPaginaCalculadora(def) {
         el('p', { class: 'calc-disciplina' }, def.disciplina),
         el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
         el('p', {}, def.descricao))),
-    el('div', { class: 'calc-conteudo' }, formulario, visual?.elemento, resultado, grafico?.elemento, cartao3d, referencias));
+    el('div', { class: 'calc-conteudo' }, formulario, visual?.elemento, resultado, grafico?.elemento, saibaMais, cartao3d, referencias));
 
   function atualizar() {
     const valores = {};
     let faltando = false;
     let invalido = false;
     for (const { item, elemento } of condicionais) elemento.hidden = !aparece(item);
+    // Só os exemplos da escolha de agora (exemplosPor), como os do modo escolhido
+    if (def.exemplosPor && exemplos) {
+      for (const b of exemplos.querySelectorAll('button[data-escolha]')) b.hidden = b.dataset.escolha !== escolhido[def.exemplosPor];
+    }
     Object.assign(valores, escolhido);
     for (const c of campos) {
       if (!visivel(c)) {

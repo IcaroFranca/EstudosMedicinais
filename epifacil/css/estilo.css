@@ -1233,6 +1233,11 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-grafico { --cor-serie: #3d6db0; }
 :root[data-tema-efetivo="dark"] .calc-grafico { --cor-serie: #6f9ad6; }
 .calc-grafico[hidden] { display: none; }
+/* Saiba mais: o que a conta não conta (começa recolhido) */
+.calc-saiba-mais-secao + .calc-saiba-mais-secao { margin-top: 14px; }
+.calc-saiba-mais h3 { margin: 0 0 6px; font-size: .95rem; }
+.calc-saiba-mais p { margin: 0 0 6px; font-size: .9rem; line-height: 1.6; }
+.calc-exemplos button[hidden] { display: none; }
 /* Tubo animado da física da circulação (tubo2d.js): laminar em azul, turbulento em âmbar */
 .calc-tubo { --cor-laminar: #3d6db0; --cor-turbulento: #b8650a; }
 :root[data-tema-efetivo="dark"] .calc-tubo { --cor-laminar: #6f9ad6; --cor-turbulento: #f0a540; }
