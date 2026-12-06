@@ -570,6 +570,32 @@ select {
 .botao.secundario:hover { background: var(--ativo-fundo); }
 .botao.copiar { min-height: 28px; padding: 0 10px; font-size: .78rem; background: var(--cartao); color: var(--texto); border-color: var(--borda); }
 .botao.copiar:hover { background: var(--ativo-fundo); }
+
+/* Reescrever com IA (Métodos e Resultados) */
+.bloco-acoes { display: flex; gap: 6px; align-items: center; }
+.botao.botao-reescrever { gap: 6px; }
+.botao.botao-reescrever svg { width: 14px; height: 14px; color: var(--destaque); }
+.botao.botao-reescrever[aria-expanded="true"] { background: var(--ativo-fundo); }
+.reescrita { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--superficie); }
+.reescrita-pedido { display: flex; flex-direction: column; gap: 10px; }
+.bloco-texto .reescrita-rotulo { margin: 0; font-size: .82rem; color: var(--texto-suave); text-align: left; line-height: 1.4; }
+.reescrita-estilos { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-estilo {
+  padding: 5px 12px; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--cartao);
+  color: var(--texto); font: inherit; font-size: .82rem; cursor: pointer;
+}
+.chip-estilo:hover { border-color: var(--foco); }
+.chip-estilo[aria-pressed="true"] { border-color: var(--destaque); background: var(--primaria-clara); color: var(--destaque); font-weight: 600; }
+.reescrita-instrucao { width: 100%; }
+.reescrita-botoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reescrita-botoes .botao { width: auto; margin: 0; min-height: 32px; }
+.reescrita-botoes .botao.principal { padding: 0 14px; font-size: .82rem; }
+.reescrita-resultado { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
+.bloco-texto .reescrita-texto { padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--cartao); border-radius: var(--raio); }
+.bloco-texto .reescrita-erro { color: var(--erro); text-align: left; }
+.bloco-texto .reescrita-carregando { color: var(--texto-suave); text-align: left; }
+.bloco-texto .reescrita-nota { margin-top: 8px; font-size: .8rem; color: var(--texto-suave); text-align: left; }
+@media print { .bloco-acoes, .reescrita, .reescrita-nota { display: none !important; } }
 .botao.pequeno { min-height: 30px; padding: 0 10px; font-size: .8rem; background: var(--cartao); color: var(--texto); border-color: var(--borda); }
 .botao.pequeno:hover { background: var(--ativo-fundo); }
 .botao.pequeno-principal svg { width: 16px; height: 16px; }

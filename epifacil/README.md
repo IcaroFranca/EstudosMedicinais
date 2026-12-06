@@ -8,7 +8,7 @@ Você envia a planilha (exportação do TabNet ou Excel) e a ferramenta:
 2. **Analisa a tendência temporal** com regressão de Prais-Winsten e calcula a variação percentual anual (VPA) com IC95% (Antunes & Cardoso, 2015).
 3. **Calcula a correlação com o IDHM**, escolhendo entre Pearson e Spearman pelo teste de Shapiro-Wilk. A força da correlação é classificada segundo Mukaka (2012).
 4. **Desenha o mapa** das taxas por UF ou região.
-5. **Explica cada resultado em português simples** e **escreve os parágrafos de métodos e resultados** para o artigo, com as referências.
+5. **Explica cada resultado em português simples** e **escreve os parágrafos de métodos e resultados** para o artigo, com as referências. Um botão **Reescrever com IA** pede outra redação (mais concisa, mais formal ou do jeito que o aluno descrever) e só aceita a versão nova se os números forem exatamente os mesmos.
 6. **Gera o script R** com os dados e as funções, para conferir ou reproduzir tudo no RStudio.
 7. **Gera um relatório completo em PDF**, com cabeçalho do estudo, gráficos, tabelas, mapa e textos.
 
@@ -125,6 +125,7 @@ epifacil/
 │   ├── historico.js    Minhas análises (localStorage, a primeira cópia)
 │   ├── nuvem.js        sincroniza Minhas análises com o Supabase (com login)
 │   ├── sessao.js       manda o login nas buscas do TabNet e da OMS
+│   ├── reescrever.js   "Reescrever com IA" em Métodos e Resultados (confere os números)
 │   ├── rascunho.js     rascunho automático da tela (IndexedDB)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
 │   ├── textos.js       interpretações e textos do artigo
@@ -142,6 +143,8 @@ epifacil/
 │   ├── tabnet.js       intermediário do TabNet
 │   ├── chat.ts         conversa com o Claude (chave da API só aqui)
 │   ├── eu.ts           quem está logado e se é administrador
+│   ├── reescrever.ts   "Reescrever com IA": nova redação pelo Claude, com login e limite de uso
+│   ├── _limite.ts      limite de uso por pessoa (chat e reescrita contam juntos)
 │   └── _auth.ts        confere o login (Supabase)
 ├── r/analises.R        funções estatísticas (só R base)
 └── public/exemplos/    planilha de exemplo com dados fictícios

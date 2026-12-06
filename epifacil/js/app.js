@@ -13,11 +13,13 @@ import { confirmar, pedirTexto, avisar, notificar } from './dialogo.js';
 import { salvarRascunho, lerRascunho, apagarRascunho } from './rascunho.js';
 import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
 import { criarCombo } from './combo.js';
+import { iniciarReescrita } from './reescrever.js';
 import codigoAnalisesR from '../r/analises.R?raw';
 import { CATALOGO, FONTE_POR_SISTEMA, sistemaDaTabela, defDoEndereco, carregarFormulario, tabular } from './tabnet.js';
 
 iniciarNavegacao();
 iniciarVistas();
+iniciarReescrita();
 atualizarNavegacao({ temDados: false, analisado: false });
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
