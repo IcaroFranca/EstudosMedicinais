@@ -840,6 +840,48 @@ export const circulacao = {
     },
   ],
   inicial: { ...RELATIVO, raioRel: 50 },
+  exemplosPor: 'modo', // só os exemplos do modo escolhido
+  saibaMais: {
+    titulo: 'Saiba mais: o que as contas não contam',
+    secoes: [
+      {
+        titulo: 'Poiseuille',
+        paragrafos: [
+          'A lei vale para um tubo rígido, longo e reto, com fluxo constante e laminar de um fluido newtoniano (viscosidade fixa). O sangue no corpo não é nada disso à risca:',
+          'Os vasos são elásticos e mudam de raio com a pressão; o coração bombeia em pulsos, e não de forma constante; acima do limite de Reynolds o fluxo deixa de ser laminar; e bifurcações e curvas gastam pressão a mais.',
+          'O sangue não é newtoniano: fica mais viscoso quando corre devagar (as hemácias se empilham, em "rouleaux") e menos quando corre rápido. Nos vasos finos, abaixo de uns 300 µm, as hemácias correm pelo centro e a viscosidade aparente cai (efeito Fåhræus-Lindqvist), até uns 5 a 7 µm; nos capilares mais estreitos ela volta a subir, porque as hemácias precisam se deformar para passar.',
+          'Mesmo assim, a ideia central vale: o raio pesa na quarta potência, e é por isso que as arteríolas controlam a resistência e o fluxo de cada órgão.',
+        ],
+      },
+      {
+        titulo: 'Continuidade e Bernoulli',
+        paragrafos: [
+          'A continuidade (A₁v₁ = A₂v₂) vale sempre que o sangue não sai do vaso no caminho: o sangue é praticamente incompressível.',
+          'O Bernoulli simplificado (ΔP = 4v²) ignora o atrito e a aceleração de cada batimento. Funciona bem para jatos rápidos e curtos, como numa valva estreita. Parte da pressão perdida no estreitamento volta logo depois (recuperação de pressão), e por isso o gradiente do eco pode sair maior que o medido no cateterismo.',
+        ],
+      },
+      {
+        titulo: 'Reynolds',
+        paragrafos: [
+          'Os limites (cerca de 2.000 num trecho reto, 200 a 400 em bifurcações e estenoses) vêm de tubos com fluxo constante e são faixas, não números exatos.',
+          'No corpo, o fluxo é pulsátil: no pico da sístole a aorta passa de 2.000 por um instante curto demais para a turbulência se formar por completo. Por isso a calculadora usa a velocidade média nos exemplos de vasos normais.',
+        ],
+      },
+      {
+        titulo: 'Laplace',
+        paragrafos: [
+          'A lei supõe parede fina e formato perfeito, de cilindro ou de esfera. O ventrículo não é nem um nem outro, e a parede é grossa: σ = P·r/2h é uma aproximação que serve para comparar situações (antes e depois da hipertrofia), e não para medir o estresse exato.',
+          'No pulmão, os alvéolos não ficam soltos: um apoia o outro pelas paredes que dividem (interdependência), o que também ajuda a não colabar. E a tensão do surfactante não é fixa: cai quando o alvéolo encolhe, e é esse o truque que estabiliza os pequenos.',
+        ],
+      },
+      {
+        titulo: 'O tubo animado',
+        paragrafos: [
+          'É uma ilustração: a largura do tubo e a velocidade das partículas estão em escala logarítmica, para caber do capilar à aorta, e a aceleração no trecho estreito para em 9 vezes. A forma do perfil, o sentido das mudanças e onde a turbulência começa seguem as contas.',
+        ],
+      },
+    ],
+  },
   // Resultados conferidos em circulacao.test.js
   exemplos: [
     { nome: 'Raio pela metade', valores: { ...RELATIVO, raioRel: 50 } },
@@ -866,7 +908,7 @@ export const circulacao = {
     // alvéolo médio de 100 µm (Guyton: cerca de 4 cmH₂O com surfactante)
     { nome: 'Aorta normal', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 100, raioLp: 12.5 } },
     { nome: 'Aneurisma de aorta', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 100, raioLp: 30 } },
-    { nome: 'Capilar (Laplace)', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 25, raioLp: 0.003 } },
+    { nome: 'Capilar', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 25, raioLp: 0.003 } },
     { nome: 'Hipertrofia na hipertensão', valores: { modo: 'laplace', formato: 'coracao', pressaoLp: 180, raioLp: 25, espessura: 14 } },
     { nome: 'Ventrículo dilatado', valores: { modo: 'laplace', formato: 'coracao', pressaoLp: 110, raioLp: 35, espessura: 8 } },
     { nome: 'Alvéolo com surfactante', valores: { modo: 'laplace', formato: 'alveolo', tensaoSup: 20, raioAlv: 100 } },

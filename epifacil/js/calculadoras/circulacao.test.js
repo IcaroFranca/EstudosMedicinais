@@ -195,7 +195,7 @@ test('Laplace no vaso: aorta, aneurisma e capilar', async () => {
   const aneurisma = calcularCirculacao(exemplo('Aneurisma de aorta'));
   relativo(aneurisma.tensao / T_AORTA, 2.4, 1e-9);
   assert.match(textos(aneurisma), /ciclo que se alimenta/);
-  const capilar = calcularCirculacao(exemplo('Capilar (Laplace)'));
+  const capilar = calcularCirculacao(exemplo('Capilar'));
   relativo(capilar.tensao, 0.01, 0.001);
   assert.match(textos(capilar), /Por que o capilar não estoura/);
   relativo(tensaoVaso(100, 25), 2 * T_AORTA, 1e-9);
@@ -261,4 +261,13 @@ test('tubo animado: acompanha os resultados de cada modo', async () => {
   assert.equal(tubo('Braquial sem manguito').turbulencia, 'nenhuma');
   assert.equal(tubo('Medida da pressão').estreitamento, 0.5);
   assert.equal(tubo('Aorta normal'), null);
+});
+
+test('exemplos agrupados por modo: todo exemplo diz o modo, e os nomes não se repetem', () => {
+  assert.equal(circulacao.exemplosPor, 'modo');
+  const modos = circulacao.grupos[0].campos[0].escolha.map((o) => o.id);
+  for (const ex of circulacao.exemplos) assert.ok(modos.includes(ex.valores.modo), ex.nome);
+  for (const m of modos) assert.ok(circulacao.exemplos.some((ex) => ex.valores.modo === m), `modo ${m} sem exemplo`);
+  const nomes = circulacao.exemplos.map((ex) => ex.nome);
+  assert.equal(new Set(nomes).size, nomes.length);
 });
