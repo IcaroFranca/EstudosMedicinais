@@ -19,14 +19,20 @@ const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 // Números do texto, como aparecem (com vírgula decimal e ponto de milhar): "923.051", "-3,25", "0,001"
 const numerosDe = (texto) => new Set(String(texto).match(/\d+(?:[.,]\d+)*/g) || []);
 
-// Todo número do texto original continua no novo; número novo só vale se estiver nos dados da
-// análise (as tabelas de resultado da tela), escrito do mesmo jeito.
-export function conferirNumeros(original, novo, dados = '') {
+// Todo número do texto original continua no novo, a não ser os que o aluno citou no pedido
+// (ex.: colou o trecho "Antunes e Cardoso (2015)" pedindo para tirar a citação): esses podem sair
+// e são mostrados como "tirados". Número novo só vale se estiver nos dados da análise (as tabelas
+// de resultado da tela), escrito do mesmo jeito. Um número alterado ("3,25" → "3,3") aparece
+// sempre como novo, então é sempre recusado.
+export function conferirNumeros(original, novo, dados = '', instrucao = '') {
   const antes = numerosDe(original);
   const depois = numerosDe(novo);
   const daTabela = numerosDe(dados);
+  const citados = numerosDe(instrucao);
+  const sairam = [...antes].filter((n) => !depois.has(n));
   return {
-    faltaram: [...antes].filter((n) => !depois.has(n)),
+    faltaram: sairam.filter((n) => !citados.has(n)),
+    tirados: sairam.filter((n) => citados.has(n)),
     sobraram: [...depois].filter((n) => !antes.has(n) && !daTabela.has(n)),
   };
 }
@@ -75,7 +81,7 @@ function montar(bloco, secao, paragrafo) {
   painel.className = 'reescrita oculto';
   painel.innerHTML = `
     <div class="reescrita-pedido">
-      <p class="reescrita-rotulo">Como reescrever? Os números e as conclusões continuam os mesmos.</p>
+      <p class="reescrita-rotulo">Como reescrever? Os números e as conclusões continuam os mesmos. Para mexer só num trecho, cole o trecho no pedido.</p>
       <div class="reescrita-estilos" role="group" aria-label="Estilo">
         ${ESTILOS.map((e) => `<button type="button" class="chip-estilo" data-estilo="${e.id}" aria-pressed="false">${e.rotulo}</button>`).join('')}
       </div>
@@ -155,19 +161,23 @@ function montar(bloco, secao, paragrafo) {
       });
       const retorno = await resposta.json().catch(() => ({}));
       if (!resposta.ok) throw new Error(retorno.erro || `Erro ${resposta.status}.`);
-      const { faltaram, sobraram } = conferirNumeros(base, retorno.texto, dados);
+      const { faltaram, tirados, sobraram } = conferirNumeros(base, retorno.texto, dados, instrucao);
       if (faltaram.length || sobraram.length) {
         const partes = [
           faltaram.length ? `sumiram ${faltaram.map(escapar).join(', ')}` : '',
           sobraram.length ? `apareceram ${sobraram.map(escapar).join(', ')}` : '',
         ].filter(Boolean).join(' e ');
-        mostrarErro(`A versão da IA mudou os números (${partes}), então não vou usá-la. Tente de novo.`);
+        const dica = faltaram.length ? ' Se quer mesmo tirar um número, copie no pedido o trecho onde ele está.' : '';
+        mostrarErro(`A versão da IA mudou os números (${partes}), então não vou usá-la. Tente de novo.${dica}`);
         return;
       }
       estado.sugestao = retorno.texto;
       // O que a IA não conseguiu fazer (por exemplo, um dado que não está na análise) vem à parte,
       // nunca dentro do texto do artigo
-      const aviso = retorno.aviso ? `<p class="reescrita-aviso">${escapar(retorno.aviso)}</p>` : '';
+      const aviso = [
+        tirados.length ? `Saíram do texto, como você pediu: ${tirados.map(escapar).join(', ')}.` : '',
+        retorno.aviso ? escapar(retorno.aviso) : '',
+      ].filter(Boolean).map((t) => `<p class="reescrita-aviso">${t}</p>`).join('');
       resultado.innerHTML = `
         <p class="reescrita-rotulo">Versão da IA · números conferidos</p>
         <p class="reescrita-texto">${escapar(retorno.texto)}</p>
