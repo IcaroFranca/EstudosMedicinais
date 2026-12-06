@@ -29,7 +29,7 @@ const svg = (tag, attrs = {}) => {
 };
 
 const int = (x) => fmt(x, 0);
-const pct = (x) => fmt(x, x < 10 ? 1 : 0);
+const pct = (x) => fmt(x, 1);
 const semAcento = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const tituloProprio = (t) => t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
   .replace(/\b(D[aeo]s?|E)\b/g, (m) => m.toLowerCase());
