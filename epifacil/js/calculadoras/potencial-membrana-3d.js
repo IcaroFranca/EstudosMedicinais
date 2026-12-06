@@ -73,18 +73,27 @@ export function reagirAoPotencial(v) {
   const f = forcaMotrizK(v);
   if (!f) return null;
   const { vm, ek, forca } = f;
-  const conta = `Força motriz do K⁺: Vm − E K⁺ = (${mv(vm)}) − (${mv(ek)}) = ${mv(forca)}.`;
-  const frases = [];
+  const base = {
+    molecula: 'canal-k', titulo: 'Agora, no canal de K⁺', forca,
+    destaque: { rotulo: 'Força motriz do K⁺', valor: mv(forca) },
+    conta: `Vm ${mv(vm)} − E K⁺ ${mv(ek)}`,
+  };
   if (Math.abs(forca) < EQUILIBRIO) {
-    frases.push(`${conta} O Vm está praticamente no E K⁺: o K⁺ entra e sai na mesma medida, sem fluxo líquido pelo canal.`);
-  } else if (forca > 0) {
-    frases.push(`${conta} O Vm está acima do E K⁺, então o K⁺ tende a sair pelo canal (seta para fora).`);
-    if (v.pNa > 1) frases.push('É o que acontece no pico do potencial de ação: com o Vm lá em cima, a força para o K⁺ sair é enorme, e é a saída de K⁺ pelos canais que traz a membrana de volta para o repouso (repolarização).');
-    else if (forca < 15) frases.push('A força é pequena: com o K⁺ de fora alto, o E K⁺ sobe e chega perto do Vm. Sai menos K⁺, e a membrana fica despolarizada.');
-  } else {
-    frases.push(`${conta} O Vm está abaixo do E K⁺, então o K⁺ tende a entrar pelo canal (seta para dentro).`);
+    return {
+      ...base, selo: { texto: 'Em equilíbrio', tom: 'equilibrio' },
+      frases: ['O Vm está praticamente no E K⁺: o K⁺ entra e sai na mesma medida, sem fluxo líquido pelo canal.'],
+    };
   }
-  return { molecula: 'canal-k', titulo: 'Agora, no canal de K⁺', frases, forca };
+  if (forca > 0) {
+    const frases = ['O Vm está acima do E K⁺, então o K⁺ tende a sair pelo canal.'];
+    if (v.pNa > 1) frases.push('É o pico do potencial de ação: a força para o K⁺ sair é enorme, e é essa saída de K⁺ que traz a membrana de volta para o repouso (repolarização).');
+    else if (forca < 15) frases.push('A força é pequena: com o K⁺ de fora alto, o E K⁺ sobe e chega perto do Vm. Sai menos K⁺, e a membrana fica despolarizada.');
+    return { ...base, selo: { texto: '↑ K⁺ sai', tom: 'sai' }, frases };
+  }
+  return {
+    ...base, selo: { texto: '↓ K⁺ entra', tom: 'entra' },
+    frases: ['O Vm está abaixo do E K⁺, então o K⁺ tende a entrar pelo canal.'],
+  };
 }
 
 // Seta na boca externa do poro: para cima (fora da célula) quando o K⁺ tende a sair, para baixo
