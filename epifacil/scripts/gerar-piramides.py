@@ -9,13 +9,12 @@ Uso:  python scripts/gerar-piramides.py <pasta-de-cache>
 Baixa o que faltar na pasta de cache (arquivos grandes; não vão para o repositório).
 Precisa de openpyxl (pip install openpyxl).
 """
-import unicodedata, csv, gzip, io, json, os, re, sys, urllib.request, zipfile
+import ssl, unicodedata, csv, gzip, io, json, os, re, sys, urllib.request, zipfile
 from collections import defaultdict
 
 CACHE = sys.argv[1] if len(sys.argv) > 1 else 'cache-piramides'
 SAIDA = os.path.join(os.path.dirname(__file__), '..', 'public', 'dados', 'piramides')
 TOPO = 85                      # última faixa aberta: 85 anos ou mais
-FAIXAS = list(range(0, TOPO + 1, 5))
 ANOS_ONU = range(1950, 2051)   # estimativas até 2023, projeções depois
 PROJECAO_ONU = 2024
 
@@ -27,6 +26,10 @@ URL = {
                    '&c_age=0,1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18&measures=20100'
                    '&select=date_name,geography_name,gender_name,c_age_name,obs_value',
     'mexico': 'https://www.inegi.org.mx/contenidos/programas/ccpv/2020/tabulados/cpv2020_b_eum_01_poblacion.xlsx',
+    # O site do censo indiano não responde fora da Índia: cópia fiel do arquivo oficial (ORGI) no GitHub
+    'india': 'https://raw.githubusercontent.com/factly/janaganana-data/master/data/c-14/DDW-0000C-14.xls',
+    'china': 'https://www.stats.gov.cn/sj/pcsj/rkpc/7rp/zk/html/A0105.xls',
+    'russia': 'https://rosstat.gov.ru/storage/mediabank/Tom2_tab2_VPN-2020.xlsx',
 }
 
 PAISES = [
@@ -47,6 +50,9 @@ FONTES = {
     'canada': 'Statistics Canada, tabela 17-10-0005-01, população estimada em 1º de julho.',
     'mexico': 'INEGI, Censo de Población y Vivienda 2020 (idade não especificada fica de fora).',
     'reino-unido': 'Office for National Statistics (Nomis), estimativas de meio de ano.',
+    'india': 'Office of the Registrar General & Census Commissioner, India, Censo 2011, tabela C-14 (idade não declarada fica de fora; estados com os limites de 2011).',
+    'china': 'Escritório Nacional de Estatística da China, 7º Censo (2020), tabela 1-5 (sem os militares da ativa).',
+    'russia': 'Rosstat, Censo de 2021 (VPN-2020), tomo 2, tabela 2. Sem a Crimeia e Sebastopol, como a ONU.',
 }
 
 
@@ -56,23 +62,22 @@ def baixar(chave, nome):
         os.makedirs(CACHE, exist_ok=True)
         print('baixando', URL[chave])
         req = urllib.request.Request(URL[chave], headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req) as r, open(caminho, 'wb') as f:
+        # O certificado do Rosstat é de uma autoridade russa que o Windows não conhece
+        ctx = ssl._create_unverified_context() if chave == 'russia' else None
+        with urllib.request.urlopen(req, context=ctx) as r, open(caminho, 'wb') as f:
             f.write(r.read())
     return caminho
 
 
-def faixa_de(idade):
-    """Início da faixa de 5 anos (85 = 85 ou mais)."""
-    return min(idade // 5 * 5, TOPO)
-
-
 class Serie:
-    """Acumula pessoas por (local, ano, sexo, faixa)."""
-    def __init__(self):
-        self.v = defaultdict(lambda: [[0.0] * len(FAIXAS), [0.0] * len(FAIXAS)])
+    """Acumula pessoas por (local, ano, sexo, faixa de 5 anos; a última, `topo`, é aberta)."""
+    def __init__(self, topo=TOPO):
+        self.topo = topo
+        n = topo // 5 + 1
+        self.v = defaultdict(lambda: [[0.0] * n, [0.0] * n])
 
     def somar(self, local, ano, sexo, inicio, pessoas):
-        self.v[(local, int(ano))][sexo][FAIXAS.index(faixa_de(inicio))] += float(pessoas)
+        self.v[(local, int(ano))][sexo][min(inicio, self.topo) // 5] += float(pessoas)
 
     def locais(self):
         saida = {}
@@ -154,7 +159,70 @@ def mexico():
     return serie.locais()
 
 
-SUBDIVISOES = {'eua': eua, 'canada': canada, 'reino-unido': reino_unido, 'mexico': mexico}
+def india():
+    import xlrd
+    serie = Serie(80)  # o censo para em "80 ou mais"
+    planilha = xlrd.open_workbook(baixar('india', 'india-censo2011-c14.xls')).sheet_by_index(0)
+    for i in range(7, planilha.nrows):
+        area, idade = str(planilha.cell_value(i, 3)), str(planilha.cell_value(i, 4))
+        m = re.match(r'State - (.+) \(\d+\)$', area)
+        inicio = re.match(r'(\d+)', idade)
+        if not m or not inicio: continue  # Índia inteira, "All ages" e "Age not stated"
+        serie.somar(m.group(1), 2011, 0, int(inicio.group(1)), planilha.cell_value(i, 6))
+        serie.somar(m.group(1), 2011, 1, int(inicio.group(1)), planilha.cell_value(i, 7))
+    return serie.locais()
+
+
+def china():
+    import xlrd
+    serie = Serie()
+    planilha = xlrd.open_workbook(baixar('china', 'china-censo2020-a0105.xls')).sheet_by_index(0)
+    inicios = {}  # coluna dos homens → início da faixa ("0岁" e "1-4岁" caem na faixa 0)
+    for c in range(4, planilha.ncols, 3):
+        m = re.match(r'(\d+)', str(planilha.cell_value(3, c)))
+        if m: inicios[c] = int(m.group(1))
+    for i in range(6, planilha.nrows):
+        nome = re.sub(r'\s', '', str(planilha.cell_value(i, 0)))
+        if not nome or nome == '全国': continue
+        for c, inicio in inicios.items():
+            serie.somar(nome, 2020, 0, inicio, planilha.cell_value(i, c + 1))
+            serie.somar(nome, 2020, 1, inicio, planilha.cell_value(i, c + 2))
+    return serie.locais()
+
+
+def russia():
+    import openpyxl
+    serie = Serie()
+    linhas = list(openpyxl.load_workbook(baixar('russia', 'russia-censo2021-tom2-tab2.xlsx'), read_only=True).active.iter_rows(values_only=True))
+    limpo = lambda t: re.sub(r'\s+', ' ', str(t or '')).replace('–', '-').strip()
+    local, lendo = None, False
+    for r in linhas:
+        rotulo = limpo(r[0])
+        if r[0] and all(x is None for x in r[1:4]) and not re.search(r'населени|возраст|том числе', rotulo):
+            local, lendo = rotulo, None  # começa um território; vale o primeiro bloco dele
+            continue
+        if re.match(r'(Городское и сельское|Городское|Сельское) население', rotulo):
+            # Moscou e São Petersburgo só têm o bloco urbano; os outros começam pelo urbano e rural
+            lendo = lendo is None
+            continue
+        if not lendo or local is None: continue
+        m = re.match(r'(\d+) - \d+$|(85) и более', rotulo)
+        if m: 
+            inicio = int(m.group(1) or m.group(2))
+            serie.somar(local, 2021, 0, inicio, r[2])
+            serie.somar(local, 2021, 1, inicio, r[3])
+    fora = re.compile(r'Российская Федерация|федеральный округ|без автономн|Крым|Севастополь|^\d+\.')
+    return {k: v for k, v in serie.locais().items() if not fora.search(k)}
+
+
+SUBDIVISOES = {'eua': eua, 'canada': canada, 'reino-unido': reino_unido, 'mexico': mexico,
+               'india': india, 'china': china, 'russia': russia}
+
+
+def recortar(anos, topo):
+    """Junta as faixas de `topo` em diante (para o total do país bater com as subdivisões)."""
+    k = topo // 5
+    return {a: [h[:k] + [sum(h[k:])], m[:k] + [sum(m[k:])]] for a, (h, m) in anos.items()}
 
 # Nomes em português quando o nome original não serve
 NOMES = {
@@ -170,6 +238,70 @@ NOMES = {
         'North Dakota': 'Dakota do Norte', 'South Dakota': 'Dakota do Sul', 'Pennsylvania': 'Pensilvânia', 'West Virginia': 'Virgínia Ocidental',
         'Virginia': 'Virgínia', 'Florida': 'Flórida', 'Georgia': 'Geórgia', 'California': 'Califórnia', 'Oregon': 'Oregon',
     },
+    'india': {
+        'ANDAMAN & NICOBAR ISLANDS': 'Ilhas Andamão e Nicobar', 'ANDHRA PRADESH': 'Andhra Pradesh (com Telangana)',
+        'ARUNACHAL PRADESH': 'Arunachal Pradesh', 'ASSAM': 'Assam', 'BIHAR': 'Bihar', 'CHANDIGARH': 'Chandigarh',
+        'CHHATTISGARH': 'Chhattisgarh', 'DADRA & NAGAR HAVELI': 'Dadrá e Nagar-Aveli', 'DAMAN & DIU': 'Damão e Diu',
+        'GOA': 'Goa', 'GUJARAT': 'Gujarate', 'HARYANA': 'Haryana', 'HIMACHAL PRADESH': 'Himachal Pradesh',
+        'JAMMU & KASHMIR': 'Jammu e Caxemira (com Ladakh)', 'JHARKHAND': 'Jharkhand', 'KARNATAKA': 'Karnataka',
+        'KERALA': 'Querala', 'LAKSHADWEEP': 'Laquedivas', 'MADHYA PRADESH': 'Madhya Pradesh', 'MAHARASHTRA': 'Maharashtra',
+        'MANIPUR': 'Manipur', 'MEGHALAYA': 'Meghalaya', 'MIZORAM': 'Mizoram', 'NAGALAND': 'Nagaland',
+        'NCT OF DELHI': 'Délhi', 'ODISHA': 'Odisha', 'PUDUCHERRY': 'Puducherry', 'PUNJAB': 'Punjab',
+        'RAJASTHAN': 'Rajastão', 'SIKKIM': 'Sikkim', 'TAMIL NADU': 'Tâmil Nadu', 'TRIPURA': 'Tripura',
+        'UTTAR PRADESH': 'Uttar Pradesh', 'UTTARAKHAND': 'Uttarakhand', 'WEST BENGAL': 'Bengala Ocidental',
+    },
+    'china': {
+        '北京': 'Pequim', '天津': 'Tianjin', '河北': 'Hebei', '山西': 'Shanxi', '内蒙古': 'Mongólia Interior',
+        '辽宁': 'Liaoning', '吉林': 'Jilin', '黑龙江': 'Heilongjiang', '上海': 'Xangai', '江苏': 'Jiangsu',
+        '浙江': 'Zhejiang', '安徽': 'Anhui', '福建': 'Fujian', '江西': 'Jiangxi', '山东': 'Shandong',
+        '河南': 'Henan', '湖北': 'Hubei', '湖南': 'Hunan', '广东': 'Cantão (Guangdong)', '广西': 'Guangxi',
+        '海南': 'Hainan', '重庆': 'Chongqing', '四川': 'Sichuan', '贵州': 'Guizhou', '云南': 'Yunnan',
+        '西藏': 'Tibete', '陕西': 'Shaanxi', '甘肃': 'Gansu', '青海': 'Qinghai', '宁夏': 'Ningxia', '新疆': 'Xinjiang',
+    },
+    'russia': {
+        'Белгородская область': 'Oblast de Belgorod', 'Брянская область': 'Oblast de Briansk',
+        'Владимирская область': 'Oblast de Vladimir', 'Воронежская область': 'Oblast de Voronej',
+        'Ивановская область': 'Oblast de Ivanovo', 'Калужская область': 'Oblast de Kaluga',
+        'Костромская область': 'Oblast de Kostroma', 'Курская область': 'Oblast de Kursk',
+        'Липецкая область': 'Oblast de Lipetsk', 'Московская область': 'Oblast de Moscou',
+        'Орловская область': 'Oblast de Oriol', 'Рязанская область': 'Oblast de Riazan',
+        'Смоленская область': 'Oblast de Smolensk', 'Тамбовская область': 'Oblast de Tambov',
+        'Тверская область': 'Oblast de Tver', 'Тульская область': 'Oblast de Tula',
+        'Ярославская область': 'Oblast de Iaroslavl', 'г. Москва': 'Moscou (cidade)',
+        'Республика Карелия': 'República da Carélia', 'Республика Коми': 'República de Komi',
+        'Архангельская область': 'Oblast de Arcangel (com Nenets)', 'Ненецкий автономный округ': 'Okrug Autônomo Nenets',
+        'Вологодская область': 'Oblast de Vologda', 'Калининградская область': 'Oblast de Kaliningrado',
+        'Ленинградская область': 'Oblast de Leningrado', 'Мурманская область': 'Oblast de Murmansk',
+        'Новгородская область': 'Oblast de Novgorod', 'Псковская область': 'Oblast de Pskov',
+        'г. Санкт-Петербург': 'São Petersburgo (cidade)', 'Республика Адыгея': 'República da Adiguésia',
+        'Республика Калмыкия': 'República da Calmúquia', 'Краснодарский край': 'Krai de Krasnodar',
+        'Астраханская область': 'Oblast de Astracã', 'Волгоградская область': 'Oblast de Volgogrado',
+        'Ростовская область': 'Oblast de Rostov', 'Республика Дагестан': 'República do Daguestão',
+        'Республика Ингушетия': 'República da Inguchétia', 'Кабардино-Балкарская Республика': 'República Cabardino-Balcária',
+        'Карачаево-Черкесская Республика': 'República Carachai-Circássia', 'Республика Северная Осетия - Алания': 'República da Ossétia do Norte-Alânia',
+        'Чеченская Республика': 'República da Chechênia', 'Ставропольский край': 'Krai de Stavropol',
+        'Республика Башкортостан': 'República do Bascortostão', 'Республика Марий Эл': 'República de Mari El',
+        'Республика Мордовия': 'República da Mordóvia', 'Республика Татарстан': 'República do Tartaristão',
+        'Удмуртская Республика': 'República de Udmúrtia', 'Чувашская Республика': 'República da Chuváchia',
+        'Пермский край': 'Krai de Perm', 'Кировская область': 'Oblast de Kirov',
+        'Нижегородская область': 'Oblast de Níjni Novgorod', 'Оренбургская область': 'Oblast de Orenburg',
+        'Пензенская область': 'Oblast de Penza', 'Самарская область': 'Oblast de Samara',
+        'Саратовская область': 'Oblast de Saratov', 'Ульяновская область': 'Oblast de Ulianovsk',
+        'Курганская область': 'Oblast de Kurgan', 'Свердловская область': 'Oblast de Sverdlovsk',
+        'Тюменская область': 'Oblast de Tiumen (com os okrugs autônomos)', 'Ханты-Мансийский автономный округ - Югра': 'Okrug Autônomo Khanty-Mansi (Iugra)',
+        'Ямало-Ненецкий автономный округ': 'Okrug Autônomo Iamalo-Nenets', 'Челябинская область': 'Oblast de Tcheliabinsk',
+        'Республика Алтай': 'República de Altai', 'Республика Тыва': 'República de Tuva',
+        'Республика Хакасия': 'República da Cacássia', 'Алтайский край': 'Krai de Altai',
+        'Красноярский край': 'Krai de Krasnoiarsk', 'Иркутская область': 'Oblast de Irkutsk',
+        'Кемеровская область - Кузбасс': 'Oblast de Kemerovo (Kuzbass)', 'Новосибирская область': 'Oblast de Novosibirsk',
+        'Омская область': 'Oblast de Omsk', 'Томская область': 'Oblast de Tomsk',
+        'Республика Бурятия': 'República da Buriácia', 'Республика Саха (Якутия)': 'República de Sakha (Iacútia)',
+        'Забайкальский край': 'Krai da Transbaicália', 'Камчатский край': 'Krai de Kamtchatka',
+        'Приморский край': 'Krai do Litoral (Primorie)', 'Хабаровский край': 'Krai de Khabarovsk',
+        'Амурская область': 'Oblast de Amur', 'Магаданская область': 'Oblast de Magadan',
+        'Сахалинская область': 'Oblast de Sacalina', 'Еврейская автономная область': 'Oblast Autônomo Judaico',
+        'Чукотский автономный округ': 'Okrug Autônomo de Chukotka',
+    },
 }
 
 
@@ -177,14 +309,18 @@ def main():
     nacional = onu()
     os.makedirs(SAIDA, exist_ok=True)
     for pid, nome, iso, tipo in PAISES:
+        subdivisoes = SUBDIVISOES[pid]() if pid in SUBDIVISOES else {}
+        topo = min([len(h) * 5 - 5 for anos in subdivisoes.values() for h, _ in anos.values()] + [TOPO])
         dados = {
-            'id': pid, 'nome': nome, 'faixas': FAIXAS, 'projecaoDesde': PROJECAO_ONU,
-            'fonteNacional': FONTES['onu'], 'anos': nacional[pid if pid == 'global' else iso],
+            'id': pid, 'nome': nome, 'faixas': list(range(0, topo + 1, 5)), 'projecaoDesde': PROJECAO_ONU,
+            'fonteNacional': FONTES['onu'], 'anos': recortar(nacional[pid if pid == 'global' else iso], topo),
             'tipoSubdivisao': tipo, 'subdivisoes': [],
         }
-        if pid in SUBDIVISOES:
+        if subdivisoes:
             dados['fonteSubdivisoes'] = FONTES[pid]
-            for local, anos in SUBDIVISOES[pid]().items():
+            for local, anos in subdivisoes.items():
+                if local not in NOMES.get(pid, {}) and pid in ('india', 'china', 'russia'):
+                    raise SystemExit(f'{pid}: falta o nome em português de {local}')
                 dados['subdivisoes'].append({'nome': NOMES.get(pid, {}).get(local, local), 'anos': anos})
             dados['subdivisoes'].sort(key=lambda s: unicodedata.normalize('NFD', s['nome']).encode('ascii', 'ignore').lower())
         with open(os.path.join(SAIDA, f'{pid}.json'), 'w', encoding='utf-8') as f:
