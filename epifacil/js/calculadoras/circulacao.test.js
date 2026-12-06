@@ -1,4 +1,4 @@
-// Testes da física da circulação. Rodar com: npm run testar
+// Testes da física da circulação (bloco de Poiseuille). Rodar com: npm run testar
 // Valores de referência conferidos à mão (em SI e depois convertidos).
 
 import test from 'node:test';
@@ -6,71 +6,101 @@ import assert from 'node:assert/strict';
 
 // animacao.js lê matchMedia ao carregar; no Node não existe
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { poiseuille, regime, calcularCirculacao, graficoCirculacao, circulacao, n } = await import('./circulacao.js');
+const {
+  poiseuille, poiseuilleRelativo, viscosidadePeloHematocrito, regime, calcularCirculacao, graficoCirculacao, circulacao, n,
+} = await import('./circulacao.js');
 
 const relativo = (a, b, tol = 0.02) => assert.ok(Math.abs(a - b) <= Math.abs(b) * tol, `${a} deveria ser ${b}`);
 const exemplo = (nome) => circulacao.exemplos.find((e) => e.nome === nome).valores;
+const textos = (r) => [r.conclusao, r.detalhe, ...r.avisos, ...r.passos.flatMap((p) => [p.titulo, p.texto, ...(p.itens ?? [])])].join(' ');
 
-test('Poiseuille na carótida: resistência, pressão, velocidade e Reynolds', () => {
-  const r = poiseuille(exemplo('Carótida'));
-  // R = 8 × 0,0035 × 0,1 ÷ (π × 0,003⁴) = 1,100e7 Pa·s/m³; Q = 6,667e-6 m³/s
-  relativo(r.pressao, 0.550);           // 73,4 Pa
-  relativo(r.velocidade, 0.2358);       // m/s
-  relativo(r.reynolds, 428.4);
+test('relativo: raio pela metade, fluxo a 6,25% (16 vezes menor)', () => {
+  const r = calcularCirculacao(exemplo('Raio pela metade'));
+  relativo(r.fluxo, 1 / 16, 1e-9);
+  assert.equal(r.conclusao, 'Fluxo a 6,25% do normal');
+  assert.match(textos(r), /16 vezes menor/);
+  assert.match(textos(r), /clássico da prova/);
 });
 
-test('raio pela metade: resistência ×16, velocidade ×4, Reynolds ×2', () => {
-  const a = poiseuille(exemplo('Carótida'));
-  const b = poiseuille(exemplo('Carótida com raio pela metade'));
-  relativo(b.resistencia / a.resistencia, 16, 1e-9);
-  relativo(b.velocidade / a.velocidade, 4, 1e-9);
-  relativo(b.reynolds / a.reynolds, 2, 1e-9);
+test('relativo: 10% de vasoconstrição aumenta a resistência em 52%', () => {
+  const r = calcularCirculacao(exemplo('Vasoconstrição de 10%'));
+  relativo(r.resistencia, 1.524, 0.001);
+  relativo(r.fluxo, 0.6561, 0.001);
 });
 
-test('aorta quase não gasta pressão; na anemia o fluxo fica turbulento', () => {
-  const aorta = calcularCirculacao(exemplo('Aorta'));
-  assert.ok(aorta.pressao < 0.2);
-  relativo(aorta.reynolds, 1286, 0.01);
-  assert.equal(aorta.regime, 'bifurcacoes');
-  const anemia = calcularCirculacao(exemplo('Aorta na anemia'));
-  assert.equal(anemia.regime, 'turbulento');
-  const textos = anemia.secoes[0].passos.map((p) => p.titulo).join(' ');
-  assert.match(textos, /Viscosidade baixa/);
-  assert.match(anemia.avisos.join(' '), /Poiseuille deixa de valer/);
+test('relativo: comprimento e viscosidade entram direto, sem potência', () => {
+  relativo(poiseuilleRelativo({ raio: 1, comprimento: 2 }).fluxo, 0.5, 1e-9);
+  relativo(poiseuilleRelativo({ raio: 1, viscosidade: 3 }).resistencia, 3, 1e-9);
+  relativo(poiseuilleRelativo({ raio: 2 }).fluxo, 16, 1e-9);
 });
 
-test('arteríola e capilar: laminar, alguns mmHg, e o aviso de Fåhræus-Lindqvist', () => {
-  for (const nome of ['Arteríola', 'Capilar']) {
-    const r = calcularCirculacao(exemplo(nome));
-    assert.equal(r.regime, 'laminar', nome);
-    assert.ok(r.pressao > 3 && r.pressao < 10, `${nome}: ${r.pressao}`);
-    assert.match(r.avisos.join(' '), /Fåhræus/);
-  }
+test('viscosidade pelo hematócrito: plasma, sangue normal, policitemia e anemia', () => {
+  relativo(viscosidadePeloHematocrito(0), 1.2, 1e-9);
+  relativo(viscosidadePeloHematocrito(45), 3.5, 1e-9);
+  const policitemia = calcularCirculacao(exemplo('Policitemia'));
+  relativo(policitemia.fluxo, 0.70, 0.01); // η = 5,0 mPa·s com Ht 60%: fluxo a 70%
+  assert.match(textos(policitemia), /policitemia/);
+  const anemia = calcularCirculacao(exemplo('Anemia'));
+  assert.ok(anemia.fluxo > 1.5, `${anemia.fluxo}`);
+  assert.match(textos(anemia), /anemia/);
 });
 
-test('regime pelos limites de 200 e 2.000', () => {
-  assert.equal(regime(150), 'laminar');
-  assert.equal(regime(800), 'bifurcacoes');
-  assert.equal(regime(2500), 'turbulento');
+test('com números: carótida (Poiseuille em SI)', () => {
+  const r = poiseuille({ pressao: 0.5, raio: 3, comprimento: 10, viscosidade: 3.5 });
+  // R = 8 × 0,0035 × 0,1 ÷ (π × 0,003⁴) = 1,100e7 Pa·s/m³ = 0,001375 mmHg·min/mL
+  relativo(r.resistencia, 0.001375);
+  relativo(r.fluxo, 363.6);
+  relativo(r.reynolds, 389.5);
+  assert.equal(regime(r.reynolds), 'bifurcacoes');
 });
 
-test('números com três algarismos e o gráfico do raio', () => {
+test('com números: raio pela metade divide o fluxo por 16', () => {
+  const base = { pressao: 10, raio: 1, comprimento: 5, viscosidade: 3.5 };
+  relativo(poiseuille(base).fluxo / poiseuille({ ...base, raio: 0.5 }).fluxo, 16, 1e-9);
+});
+
+test('leito capilar: bilhões em paralelo dão conta do débito cardíaco', () => {
+  const r = calcularCirculacao(exemplo('Leito capilar'));
+  relativo(r.fluxoTotal, 4360, 0.03);
+  assert.equal(r.regime, 'laminar');
+  assert.match(textos(r), /débito cardíaco/);
+  assert.match(textos(r), /Fåhræus/);
+});
+
+test('com números: sem viscosidade nem hematócrito, usa o sangue normal', () => {
+  const r = calcularCirculacao({ modo: 'absoluto', pressao: 10, raio: 1, comprimento: 5, viscosidade: null, hematocrito: null, paralelo: null });
+  assert.equal(r.viscosidade, 3.5);
+  assert.match(r.avisos.join(' '), /sangue normal/);
+  const comHt = calcularCirculacao({ modo: 'absoluto', pressao: 10, raio: 1, comprimento: 5, viscosidade: null, hematocrito: 60, paralelo: null });
+  assert.ok(comHt.viscosidade > 5);
+});
+
+test('gráficos: r⁴ contra r² no relativo, e o fluxo ao vivo com números', () => {
+  const g = graficoCirculacao(exemplo('Raio pela metade'));
+  const em50 = (s) => g.series.find((x) => x.nome.includes(s)).pontos.find(([x]) => x === 50)[1];
+  relativo(em50('r⁴'), 6.25, 1e-9);
+  relativo(em50('r²'), 25, 1e-9);
+  relativo(g.marcador.y, 6.25, 1e-9);
+  const a = graficoCirculacao(exemplo('Carótida'));
+  assert.equal(a.x.max, 5); // 1,5 × 3 mm → teto redondo 5
+  relativo(a.marcador.y, 363.6);
+});
+
+test('números com três algarismos', () => {
   assert.equal(n(0.000000847), '0,000000847');
-  assert.equal(n(0.5503), '0,55');
-  assert.equal(n(1286.4), '1.286'); // acima de 100, o inteiro
-  const g = graficoCirculacao(exemplo('Carótida'));
-  const p50 = g.series[0].pontos.find(([x]) => x === 30); // 30% menor: ×4,16
-  relativo(p50[1] / g.marcador.y, 1 / 0.7 ** 4, 1e-9);
-  relativo(g.series[0].pontos.find(([x]) => x === 50)[1] / g.marcador.y, 16, 1e-9);
+  assert.equal(n(6.25), '6,25');
+  assert.equal(n(1286.4), '1.286'); // de 100 para cima, o inteiro
 });
 
 test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
-  const campos = circulacao.grupos.flatMap((g) => g.campos);
+  const campos = circulacao.grupos.flatMap((g) => g.campos).filter((c) => !c.escolha);
   for (const ex of circulacao.exemplos) {
     for (const [id, x] of Object.entries(ex.valores)) {
+      if (id === 'modo') continue;
       const c = campos.find((k) => k.id === id);
       assert.ok(c && x >= c.min && x <= c.max, `${ex.nome}: ${id} = ${x}`);
     }
-    assert.ok(calcularCirculacao(ex.valores).conclusao, ex.nome);
+    const valores = Object.fromEntries(campos.map((c) => [c.id, ex.valores[c.id] ?? null]));
+    assert.ok(calcularCirculacao({ ...valores, modo: ex.valores.modo }).conclusao, ex.nome);
   }
 });

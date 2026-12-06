@@ -1,7 +1,9 @@
-// Física da circulação (Biofísica, 1º ano): lei de Poiseuille (resistência de um vaso e a pressão
-// que ele gasta para manter o fluxo) e número de Reynolds (quando o fluxo deixa de ser laminar).
-// A entrada é o fluxo, e não a pressão: o corpo ajusta a pressão para manter o fluxo, e assim uma
-// estenose acelera o sangue (e aumenta o Reynolds), como acontece de verdade.
+// Física da circulação (Biofísica, 1º ano). Este é o bloco da lei de Poiseuille: a resistência de
+// um vaso, R = 8ηL / (πr⁴), e o fluxo, Q = ΔP / R. Dois modos:
+//   relativo (o principal): "raio a 50% → fluxo a 6,25%", sem unidades do SI, como a prova cobra;
+//   com números: ΔP em mmHg, raio em mm, comprimento em cm e viscosidade em mPa·s (= cP).
+// A viscosidade pode sair do hematócrito, e há vasos iguais em paralelo (o leito capilar).
+// O Reynolds fica no modo com números, porque precisa da velocidade de verdade.
 
 import { fmt } from './estrutura.js';
 
@@ -10,7 +12,15 @@ const DENSIDADE = 1060;    // kg/m³, sangue
 const RE_BIFURCACAO = 200; // a partir daqui, turbulência em bifurcações e estenoses (Guyton)
 const RE_TUBO_RETO = 2000; // a partir daqui, turbulência mesmo num tubo reto e liso
 
-// Três algarismos significativos abaixo de 100, sem zeros sobrando (0,000000847 · 0,55 · 42,7);
+// Viscosidade pelo hematócrito: η = η do plasma × e^(k × Ht), ajustada para dar 1,2 mPa·s no
+// plasma (Ht 0) e 3,5 mPa·s com Ht de 45%. É uma aproximação para vasos grandes a 37 °C.
+export const VISC_PLASMA = 1.2;
+export const VISC_NORMAL = 3.5;
+export const HT_NORMAL = 45;
+const K_HT = Math.log(VISC_NORMAL / VISC_PLASMA) / (HT_NORMAL / 100);
+export const viscosidadePeloHematocrito = (ht) => VISC_PLASMA * Math.exp(K_HT * (ht / 100));
+
+// Três algarismos significativos abaixo de 100, sem zeros sobrando (0,000000847 · 0,55 · 6,25);
 // de 100 para cima, o inteiro (1.286)
 export const n = (x) => {
   if (x === 0 || !Number.isFinite(x)) return fmt(x || 0, 0);
@@ -20,22 +30,35 @@ export const n = (x) => {
   while (c < casas && Math.abs(Number(arredondado.toFixed(c)) - arredondado) > Math.abs(arredondado) * 1e-9) c++;
   return fmt(arredondado, c);
 };
+const pct = (fracao) => `${n(fracao * 100)}%`;
+const vezes = (f) => (Math.abs(f - 1) < 1e-9 ? 'igual' : f > 1 ? `${n(f)} vezes maior` : `${n(1 / f)} vezes menor`);
+const raioTexto = (mm) => (mm < 1 ? `${n(mm * 1000)} µm` : `${n(mm)} mm`);
+const comprimentoTexto = (cm) => (cm < 1 ? `${n(cm * 10)} mm` : `${n(cm)} cm`);
 
 /**
- * Poiseuille e Reynolds. Entradas: raio em µm, comprimento em cm, viscosidade em cP (mPa·s),
- * fluxo em mL/min. Saídas em SI e nas unidades da clínica.
+ * Poiseuille com números. Entradas: ΔP em mmHg, raio em mm, comprimento em cm, viscosidade em mPa·s,
+ * paralelo (vasos iguais lado a lado, 1 se omitido). Fluxo em mL/min; resistência em mmHg·min/mL.
  */
-export function poiseuille({ raio, comprimento, viscosidade, fluxo }) {
-  const r = raio * 1e-6;
+export function poiseuille({ pressao, raio, comprimento, viscosidade, paralelo = 1 }) {
+  const r = raio * 1e-3;
   const L = comprimento * 1e-2;
   const mu = viscosidade * 1e-3;
-  const Q = (fluxo * 1e-6) / 60;                      // m³/s
-  const resistenciaSI = (8 * mu * L) / (Math.PI * r ** 4); // Pa·s/m³
-  const pressao = (Q * resistenciaSI) / MMHG;          // mmHg
-  const resistencia = (resistenciaSI / MMHG) * (1e-6 / 60); // mmHg·min/mL
-  const velocidade = Q / (Math.PI * r ** 2);           // m/s
+  const resistenciaSI = (8 * mu * L) / (Math.PI * r ** 4);       // Pa·s/m³, um vaso
+  const resistencia = (resistenciaSI / MMHG) * (1e-6 / 60);       // mmHg·min/mL
+  const Q = (pressao * MMHG) / resistenciaSI;                     // m³/s, um vaso
+  const fluxo = Q * 60 * 1e6;                                     // mL/min, um vaso
+  const velocidade = Q / (Math.PI * r ** 2);                      // m/s
   const reynolds = (DENSIDADE * velocidade * 2 * r) / mu;
-  return { pressao, resistencia, velocidade, reynolds };
+  return {
+    resistencia, fluxo, velocidade, reynolds,
+    resistenciaTotal: resistencia / paralelo, fluxoTotal: fluxo * paralelo,
+  };
+}
+
+/** Poiseuille relativo: tudo como fração do normal (1 = igual). Com a mesma ΔP, Q/Q₀ = R₀/R. */
+export function poiseuilleRelativo({ raio, comprimento = 1, viscosidade = 1 }) {
+  const resistencia = (comprimento * viscosidade) / raio ** 4;
+  return { resistencia, fluxo: 1 / resistencia };
 }
 
 /** 'laminar' (< 200), 'bifurcacoes' (200 a 2.000) ou 'turbulento' (> 2.000). */
@@ -45,53 +68,135 @@ export function regime(reynolds) {
   return 'turbulento';
 }
 
-const comprimentoTexto = (cm) => (cm < 1 ? `${n(cm * 10)} mm` : `${n(cm)} cm`);
-const raioTexto = (um) => (um >= 1000 ? `${n(um / 1000)} mm` : `${n(um)} µm`);
+// Passo da viscosidade quando ela sai do hematócrito
+function passoHematocrito(ht, eta) {
+  const comparacao = ht > 50
+    ? 'Hematócrito alto, como na policitemia: o sangue fica mais grosso, a resistência sobe e o coração trabalha mais para manter o fluxo. Também aumenta o risco de trombose.'
+    : ht < 36
+      ? 'Hematócrito baixo, como na anemia: o sangue fica mais fino e a resistência cai. O fluxo aumenta, mas cada mililitro leva menos O₂.'
+      : 'Hematócrito dentro do normal (cerca de 36% a 50%, conforme o sexo).';
+  return {
+    titulo: `Viscosidade pelo hematócrito: ${n(eta)} mPa·s`,
+    formula: `η ≈ ${fmt(VISC_PLASMA, 1)} × e^(${fmt(K_HT, 2)} × Ht)`,
+    conta: `${fmt(VISC_PLASMA, 1)} × e^(${fmt(K_HT, 2)} × ${n(ht / 100)}) = ${n(eta)} mPa·s (a água, a 37 °C: 0,7; o plasma: ${fmt(VISC_PLASMA, 1)}; o sangue normal: cerca de 3 a 4)`,
+    texto: `Quem dá a viscosidade ao sangue são as hemácias: quanto mais delas, mais grosso. ${comparacao} A fórmula é uma aproximação, ajustada ao plasma e ao sangue normal; nos vasos finos a viscosidade real é menor.`,
+  };
+}
 
-export function calcularCirculacao(v) {
-  const { raio, comprimento, viscosidade, fluxo } = v;
-  const { pressao, resistencia, velocidade, reynolds } = poiseuille(v);
-  const tipo = regime(reynolds);
-  const avisos = [];
+// Série, paralelo e por que as arteríolas, e não os capilares, mandam na resistência periférica
+function passoSerieParalelo() {
+  // Valores típicos: arteríola com 15 µm de raio e 1,5 mm; capilar com 3 µm e 0,5 mm
+  const capilarSobreArteriola = 5 ** 4 / 3;
+  return {
+    titulo: 'Resistências em série e em paralelo',
+    formula: 'Série: R = R₁ + R₂ + …  ·  Paralelo: 1/R = 1/R₁ + 1/R₂ + … (N vasos iguais: R ÷ N)',
+    texto: 'O sangue passa em série pela aorta, pelas artérias, pelas arteríolas, pelos capilares e pelas veias: as resistências de cada nível se somam. Dentro de cada nível, os vasos ficam em paralelo, e quanto mais vasos lado a lado, menor a resistência do conjunto.',
+    itens: [
+      `Um capilar sozinho resiste muito mais que uma arteríola: com 1/5 do raio e 1/3 do comprimento, são 5⁴ ÷ 3 ≈ ${fmt(Math.round(capilarSobreArteriola), 0)} vezes a resistência dela.`,
+      `Mas cada arteríola se abre em muitos capilares em paralelo. Com mais de ${fmt(Math.round(capilarSobreArteriola), 0)} capilares por arteríola, o leito capilar resiste menos que a arteríola que o alimenta, e no corpo são bilhões de capilares.`,
+      'E as arteríolas têm músculo liso: mudam o raio o tempo todo, e com o r⁴ isso pesa muito. Os capilares não têm músculo. Por isso são as arteríolas que mandam na resistência periférica e no fluxo de cada órgão.',
+    ],
+  };
+}
 
-  const passos = [
+function calcularRelativo(v) {
+  const r = v.raioRel / 100;
+  const L = (v.comprimentoRel ?? 100) / 100;
+  const ht = v.hematocrito;
+  const eta = ht != null ? viscosidadePeloHematocrito(ht) : null;
+  const etaRel = eta != null ? eta / VISC_NORMAL : 1;
+  const { resistencia, fluxo } = poiseuilleRelativo({ raio: r, comprimento: L, viscosidade: etaRel });
+
+  const passos = [];
+  if (eta != null) passos.push(passoHematocrito(ht, eta));
+  const termos = [`(${pct(L)} de comprimento)`, ...(eta != null ? [`× (${n(etaRel)} da viscosidade normal)`] : []), `÷ (${n(r)})⁴`];
+  passos.push(
     {
-      titulo: `Resistência do vaso: ${n(resistencia)} mmHg·min/mL`,
+      titulo: `Resistência: ${pct(resistencia)} da normal (${vezes(resistencia)})`,
+      formula: 'R ÷ R₀ = (L ÷ L₀) × (η ÷ η₀) ÷ (r ÷ r₀)⁴',
+      conta: `${termos.join(' ')} = ${n(resistencia)}`,
+      texto: `O raio entra elevado à quarta: com ${pct(r)} do raio, (${n(r)})⁴ = ${n(r ** 4)}. Comprimento e viscosidade entram direto, sem potência.`,
+    },
+    {
+      titulo: `Com a mesma pressão, o fluxo fica a ${pct(fluxo)} do normal`,
+      formula: 'Q ÷ Q₀ = R₀ ÷ R (Q = ΔP ÷ R)',
+      conta: `1 ÷ ${n(resistencia)} = ${n(fluxo)}`,
+      texto: `O fluxo fica ${vezes(fluxo)}. ${r === 0.5 && L === 1 && etaRel === 1 ? 'É o clássico da prova: raio pela metade, fluxo 16 vezes menor (1/2⁴ = 1/16).' : ''}`.trim(),
+    },
+    {
+      titulo: `Para manter o mesmo fluxo, a pressão teria que ficar ${vezes(resistencia)}`,
+      formula: 'ΔP ÷ ΔP₀ = R ÷ R₀',
+      texto: 'É o outro lado da mesma conta. Na hipertensão, a resistência alta das arteríolas obriga o coração a gerar mais pressão para manter o fluxo. Um aperto de só 10% no raio já aumenta a resistência em 52% (1 ÷ 0,9⁴ = 1,52).',
+    },
+    passoSerieParalelo(),
+  );
+
+  return {
+    conclusao: `Fluxo a ${pct(fluxo)} do normal`,
+    detalhe: `Com a mesma diferença de pressão: a resistência fica ${vezes(resistencia)}, e o fluxo ${vezes(fluxo)}.`,
+    avisos: [],
+    passos,
+    resistencia, fluxo,
+  };
+}
+
+function calcularAbsoluto(v) {
+  const avisos = [];
+  const passos = [];
+  let eta = v.viscosidade;
+  if (eta == null && v.hematocrito != null) {
+    eta = viscosidadePeloHematocrito(v.hematocrito);
+    passos.push(passoHematocrito(v.hematocrito, eta));
+  } else if (eta == null) {
+    eta = VISC_NORMAL;
+    avisos.push(`Sem a viscosidade nem o hematócrito, a conta usou ${fmt(VISC_NORMAL, 1)} mPa·s (sangue normal).`);
+  } else if (v.hematocrito != null) {
+    avisos.push('Foram informados a viscosidade e o hematócrito: a conta usou a viscosidade.');
+  }
+  const paralelo = v.paralelo ?? 1;
+  const entrada = { pressao: v.pressao, raio: v.raio, comprimento: v.comprimento, viscosidade: eta, paralelo };
+  const r = poiseuille(entrada);
+  const tipo = regime(r.reynolds);
+
+  passos.push(
+    {
+      titulo: `Resistência do vaso: ${n(r.resistencia)} mmHg·min/mL`,
       formula: 'R = 8 × η × L ÷ (π × r⁴)',
-      conta: `8 × ${n(viscosidade)} mPa·s × ${comprimentoTexto(comprimento)} ÷ (π × (${raioTexto(raio)})⁴) = ${n(resistencia)} mmHg·min/mL`,
+      conta: `8 × ${n(eta)} mPa·s × ${comprimentoTexto(v.comprimento)} ÷ (π × (${raioTexto(v.raio)})⁴) = ${n(r.resistencia)} mmHg·min/mL`,
       texto: 'A resistência cresce com a viscosidade (η) e com o comprimento, mas cai com a quarta potência do raio. Viscosidade e comprimento quase não mudam no corpo; o raio muda o tempo todo, pela contração do músculo liso das arteríolas.',
     },
     {
-      titulo: `Diferença de pressão para manter o fluxo: ${n(pressao)} mmHg`,
-      formula: 'ΔP = fluxo × R',
-      conta: `${n(fluxo)} mL/min × ${n(resistencia)} mmHg·min/mL = ${n(pressao)} mmHg`,
-      texto: `É a "lei de Ohm" da circulação: a pressão faz o papel da voltagem, o fluxo o da corrente. A mesma conta vale para o corpo inteiro: a pressão arterial média é o débito cardíaco vezes a resistência vascular sistêmica (Fisiologia I). ${pressao < 1
-        ? 'Aqui quase não se gasta pressão: vasos largos como este só conduzem o sangue.'
-        : pressao > 20
-          ? 'É muita pressão para um único trecho de vaso.'
-          : ''}`.trim(),
+      titulo: `Fluxo: ${n(r.fluxo)} mL/min`,
+      formula: 'Q = ΔP ÷ R',
+      conta: `${n(v.pressao)} mmHg ÷ ${n(r.resistencia)} mmHg·min/mL = ${n(r.fluxo)} mL/min`,
+      texto: 'É a "lei de Ohm" da circulação: a pressão faz o papel da voltagem, o fluxo o da corrente. A mesma conta vale para o corpo inteiro: o débito cardíaco é a pressão arterial média dividida pela resistência vascular sistêmica (Fisiologia I).',
     },
-  ];
-
-  // O peso do raio: o que acontece com metade do raio, e com 10% a menos
-  const metade = poiseuille({ ...v, raio: raio / 2 });
+  );
+  if (paralelo > 1) {
+    passos.push({
+      titulo: `${fmt(paralelo, 0)} vasos em paralelo: ${n(r.fluxoTotal)} mL/min no total`,
+      formula: 'N vasos iguais: R total = R ÷ N; Q total = N × Q',
+      conta: `${n(r.resistencia)} ÷ ${fmt(paralelo, 0)} = ${n(r.resistenciaTotal)} mmHg·min/mL · ${fmt(paralelo, 0)} × ${n(r.fluxo)} = ${n(r.fluxoTotal)} mL/min`,
+      texto: `Cada vaso sozinho leva pouco, mas lado a lado a resistência do conjunto cai na mesma proporção.${r.fluxoTotal > 2000 && r.fluxoTotal < 10000 ? ' É da ordem do débito cardíaco (cerca de 5 L/min): o leito capilar inteiro dá conta do sangue que o coração bombeia.' : ''}`,
+    });
+  }
+  const metade = poiseuille({ ...entrada, raio: v.raio / 2 });
   passos.push({
     titulo: 'O peso do raio (r⁴)',
     formula: 'Raio pela metade: R × 2⁴ = R × 16',
-    conta: `Com ${raioTexto(raio / 2)} de raio: ${n(metade.resistencia)} mmHg·min/mL`,
-    texto: 'Com o raio pela metade, a resistência fica 16 vezes maior. Se a pressão não mudar, o fluxo cai 16 vezes. Se o corpo mantiver o fluxo, a pressão precisa subir 16 vezes, e o sangue passa 4 vezes mais rápido.',
+    conta: `Com ${raioTexto(v.raio / 2)} de raio: ${n(metade.resistencia)} mmHg·min/mL`,
     itens: [
-      `Mesmo fluxo: a pressão iria de ${n(pressao)} para ${n(metade.pressao)} mmHg.`,
-      `Mesma pressão: o fluxo cairia de ${n(fluxo)} para ${n(fluxo / 16)} mL/min.`,
-      `Um aperto de só 10% no raio já aumenta a resistência em ${fmt((1 / 0.9 ** 4 - 1) * 100, 0)}%: é assim que as arteríolas controlam quanto sangue cada órgão recebe.`,
+      `Mesma pressão: o fluxo cairia de ${n(r.fluxoTotal)} para ${n(metade.fluxoTotal)} mL/min (16 vezes menos).`,
+      `Mesmo fluxo: a pressão teria que ir de ${n(v.pressao)} para ${n(v.pressao * 16)} mmHg.`,
+      'Um aperto de só 10% no raio já aumenta a resistência em 52%: é assim que as arteríolas controlam quanto sangue cada órgão recebe.',
     ],
-  });
+  }, passoSerieParalelo());
 
-  if (raio < 150) {
+  if (v.raio < 0.15) {
     avisos.push('Em vasos com menos de 300 µm de diâmetro, a viscosidade aparente do sangue cai (efeito Fåhræus-Lindqvist: as hemácias correm pelo centro e o plasma fica junto da parede). A conta com a viscosidade do sangue inteiro superestima a resistência.');
   }
 
-  // Reynolds
+  // Reynolds, com a velocidade num vaso
   const textoRegime = {
     laminar: `Abaixo de ${RE_BIFURCACAO}: fluxo laminar. O sangue corre em camadas, mais rápido no centro e parado junto à parede, e não faz barulho.`,
     bifurcacoes: `Entre ${RE_BIFURCACAO} e ${fmt(RE_TUBO_RETO, 0)}: laminar nos trechos retos, mas já pode virar turbulento nas bifurcações e logo depois de uma estenose, onde a parede muda de direção.`,
@@ -99,105 +204,145 @@ export function calcularCirculacao(v) {
   }[tipo];
   const passosReynolds = [
     {
-      titulo: `Velocidade média: ${n(velocidade * 100)} cm/s`,
-      formula: 'v = fluxo ÷ (π × r²)',
-      conta: `${n(fluxo)} mL/min ÷ (π × (${raioTexto(raio)})²) = ${n(velocidade * 100)} cm/s`,
-      texto: 'O mesmo fluxo num vaso mais estreito passa mais rápido: a velocidade cai com o quadrado do raio.',
+      titulo: `Velocidade média: ${n(r.velocidade * 100)} cm/s`,
+      formula: 'v = Q ÷ (π × r²)',
+      conta: `${n(r.fluxo)} mL/min ÷ (π × (${raioTexto(v.raio)})²) = ${n(r.velocidade * 100)} cm/s`,
     },
     {
-      titulo: `Número de Reynolds: ${n(reynolds)}`,
+      titulo: `Número de Reynolds: ${n(r.reynolds)}`,
       formula: 'Re = ρ × v × D ÷ η',
-      conta: `1.060 kg/m³ × ${n(velocidade)} m/s × ${raioTexto(2 * raio)} ÷ ${n(viscosidade)} mPa·s = ${n(reynolds)}`,
+      conta: `1.060 kg/m³ × ${n(r.velocidade)} m/s × ${raioTexto(2 * v.raio)} ÷ ${n(eta)} mPa·s = ${n(r.reynolds)}`,
       texto: `${textoRegime} O Reynolds compara a inércia do sangue, que tende a formar redemoinhos, com a viscosidade, que os amortece.`,
       tom: tipo === 'turbulento' ? 'alerta' : null,
     },
   ];
-  if (tipo !== 'laminar' && viscosidade < 2.5) {
-    passosReynolds.push({
-      titulo: 'Viscosidade baixa',
-      tom: 'alerta',
-      texto: 'Na anemia, com menos hemácias, o sangue fica menos viscoso, e o coração bate mais forte para compensar: o Reynolds sobe pelos dois lados. É a causa do sopro funcional da anemia, que some quando ela é corrigida.',
-    });
-  }
-  if (tipo === 'turbulento') {
-    avisos.push('Com fluxo turbulento, a lei de Poiseuille deixa de valer: a pressão necessária é maior do que a calculada.');
-  }
+  if (tipo === 'turbulento') avisos.push('Com fluxo turbulento, a lei de Poiseuille deixa de valer: o fluxo real é menor do que o calculado.');
 
   return {
-    conclusao: `Pressão para manter o fluxo: ${n(pressao)} mmHg`,
-    detalhe: `Resistência de ${n(resistencia)} mmHg·min/mL, fluxo ${{ laminar: 'laminar', bifurcacoes: 'laminar, com risco de turbulência nas bifurcações', turbulento: 'turbulento' }[tipo]} (Reynolds ${n(reynolds)}).`,
+    conclusao: `Fluxo: ${n(r.fluxoTotal)} mL/min`,
+    detalhe: `Resistência de ${n(r.resistenciaTotal)} mmHg·min/mL${paralelo > 1 ? ` (${fmt(paralelo, 0)} vasos em paralelo)` : ''}; fluxo ${{ laminar: 'laminar', bifurcacoes: 'laminar, com risco de turbulência nas bifurcações', turbulento: 'turbulento' }[tipo]} (Reynolds ${n(r.reynolds)}).`,
     avisos,
     passos,
-    secoes: [{ titulo: 'Laminar ou turbulento? (Reynolds)', subtitulo: 'Com a densidade do sangue, 1.060 kg/m³', passos: passosReynolds }],
-    pressao, resistencia, velocidade, reynolds, regime: tipo,
+    secoes: [{ titulo: 'Laminar ou turbulento? (Reynolds)', subtitulo: 'Num vaso, com a densidade do sangue, 1.060 kg/m³', passos: passosReynolds }],
+    ...r, viscosidade: eta, regime: tipo,
   };
 }
 
-/** Gráfico: a pressão necessária para manter o mesmo fluxo conforme o raio diminui. */
+export function calcularCirculacao(v) {
+  return v.modo === 'absoluto' ? calcularAbsoluto(v) : calcularRelativo(v);
+}
+
+// Limite redondo do eixo: 1, 2 ou 5 vezes uma potência de 10, acima de x
+function tetoRedondo(x) {
+  const pot = 10 ** Math.floor(Math.log10(x));
+  return [1, 2, 5, 10].map((m) => m * pot).find((p) => p >= x);
+}
+
+/** Gráfico: o fluxo conforme o raio, com o resto fixo. É aqui que a curva em r⁴ aparece. */
 export function graficoCirculacao(v) {
-  const { pressao } = poiseuille(v);
-  const pontos = [];
-  for (let i = 0; i <= 120; i++) {
-    const reducao = (60 * i) / 120; // 0% a 60%
-    pontos.push([reducao, pressao / (1 - reducao / 100) ** 4]);
+  if (v.modo === 'absoluto') {
+    const eta = v.viscosidade ?? (v.hematocrito != null ? viscosidadePeloHematocrito(v.hematocrito) : VISC_NORMAL);
+    const base = { pressao: v.pressao, comprimento: v.comprimento, viscosidade: eta, paralelo: v.paralelo ?? 1 };
+    const max = tetoRedondo(v.raio * 1.5);
+    const pontos = [];
+    for (let i = 0; i <= 120; i++) {
+      const raio = (max * i) / 120;
+      pontos.push([raio, i === 0 ? 0 : poiseuille({ ...base, raio }).fluxoTotal]);
+    }
+    const atual = poiseuille({ ...base, raio: v.raio }).fluxoTotal;
+    return {
+      titulo: 'Fluxo conforme o raio, com a mesma pressão',
+      descricao: 'Dobrar o raio multiplica o fluxo por 16; metade do raio divide por 16.',
+      x: { rotulo: 'Raio (mm)', min: 0, max },
+      y: { rotulo: 'Fluxo (mL/min)', unidade: 'mL/min', min: 0 },
+      series: [{ nome: 'Fluxo (Poiseuille)', pontos, tipo: 'principal' }],
+      marcador: { x: v.raio, y: atual, rotulo: `Agora: ${raioTexto(v.raio)}, ${n(atual)} mL/min` },
+      formatarX: (x) => n(x),
+      formatarY: (y) => n(y),
+    };
   }
+  const L = (v.comprimentoRel ?? 100) / 100;
+  const etaRel = v.hematocrito != null ? viscosidadePeloHematocrito(v.hematocrito) / VISC_NORMAL : 1;
+  const r4 = [];
+  const r2 = [];
+  for (let i = 0; i <= 150; i++) {
+    const r = i / 100;
+    r4.push([i, (100 * r ** 4) / (L * etaRel)]);
+    r2.push([i, (100 * r ** 2) / (L * etaRel)]);
+  }
+  const atual = poiseuilleRelativo({ raio: v.raioRel / 100, comprimento: L, viscosidade: etaRel }).fluxo;
   return {
-    titulo: 'Pressão para manter o fluxo conforme o raio diminui',
-    descricao: 'Com o raio 50% menor, a pressão precisa ser 16 vezes maior; com 60% menor, 39 vezes.',
-    x: { rotulo: 'Redução do raio (%)', min: 0, max: 60 },
-    y: { rotulo: 'Diferença de pressão (mmHg)', unidade: 'mmHg', min: 0 },
-    series: [{ nome: 'Pressão necessária', pontos, tipo: 'principal' }],
-    marcador: { x: 0, y: pressao, rotulo: `Agora: ${n(pressao)} mmHg` },
+    titulo: 'Fluxo conforme o raio, com a mesma pressão',
+    descricao: 'A curva cheia é a de Poiseuille (r⁴). A tracejada mostra como seria se o fluxo dependesse só da área (r²): o r⁴ cai muito mais rápido.',
+    x: { rotulo: 'Raio (% do normal)', min: 0, max: 150 },
+    y: { rotulo: 'Fluxo (% do normal)', unidade: '%', min: 0 },
+    series: [
+      { nome: 'Se dependesse só da área (r²)', pontos: r2, tipo: 'referencia' },
+      { nome: 'Poiseuille (r⁴)', pontos: r4, tipo: 'principal' },
+    ],
+    marcador: { x: v.raioRel, y: atual * 100, rotulo: `Agora: raio a ${n(v.raioRel)}%, fluxo a ${pct(atual)}` },
     formatarX: (x) => `${fmt(x, 0)}%`,
-    formatarY: (y) => n(y),
+    formatarY: (y) => `${n(y)}%`,
   };
 }
 
-const CAROTIDA = { raio: 3000, comprimento: 10, viscosidade: 3.5, fluxo: 400 };
+const RELATIVO = { modo: 'relativo' };
+const ABSOLUTO = { modo: 'absoluto' };
+const eModo = (valor) => ({ campo: 'modo', valor });
 
 export const circulacao = {
   id: 'circulacao',
   titulo: 'Física da circulação',
   disciplina: 'Biofísica · 1º ano',
-  descricao: 'Mexa no raio do vaso e veja a resistência, a pressão para manter o fluxo (Poiseuille) e quando o fluxo deixa de ser laminar (Reynolds).',
+  descricao: 'Mexa no raio do vaso e veja a resistência e o fluxo mudarem pela lei de Poiseuille. Comece pelo modo relativo; o modo com números serve para os exercícios.',
   icone: '<path d="M3 7c4 0 6-2 9-2s5 2 9 2M3 17c4 0 6 2 9 2s5-2 9-2"/><path d="M6 12h10m-3-3 3 3-3 3"/>',
   grupos: [
     {
-      titulo: 'O vaso',
+      campos: [{
+        id: 'modo', rotulo: 'Modo',
+        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }],
+      }],
+    },
+    {
+      titulo: 'O vaso, comparado ao normal',
+      mostrarSe: eModo('relativo'),
       campos: [
+        { id: 'raioRel', rotulo: 'Raio', unidade: '% do normal', min: 5, max: 150, dica: '50', deslizante: {} },
+        { id: 'comprimentoRel', rotulo: 'Comprimento', unidade: '% do normal', min: 10, max: 500, opcional: true, dica: '100' },
+      ],
+    },
+    {
+      titulo: 'O vaso',
+      mostrarSe: eModo('absoluto'),
+      campos: [
+        { id: 'pressao', rotulo: 'Diferença de pressão (ΔP)', unidade: 'mmHg', min: 0.001, max: 300, dica: '10', deslizante: { log: true } },
         {
           id: 'raio', rotulo: 'Raio',
-          unidades: [{ id: 'um', rotulo: 'µm' }, { id: 'mm', rotulo: 'mm', de: (x) => x / 1000, para: (x) => x * 1000 }],
-          min: 1, max: 20000, dica: '3000', dicaBase: 3000, deslizante: { log: true },
+          unidades: [{ id: 'mm', rotulo: 'mm' }, { id: 'um', rotulo: 'µm', de: (x) => x * 1000, para: (x) => x / 1000 }],
+          min: 0.001, max: 20, dica: '3', dicaBase: 3, deslizante: { log: true },
         },
         { id: 'comprimento', rotulo: 'Comprimento', unidade: 'cm', min: 0.01, max: 200, dica: '10', deslizante: { log: true } },
+        { id: 'paralelo', rotulo: 'Vasos iguais em paralelo', min: 1, max: 1e11, inteiro: true, opcional: true, dica: '1' },
       ],
     },
     {
       titulo: 'O sangue',
       campos: [
-        { id: 'viscosidade', rotulo: 'Viscosidade', unidade: 'mPa·s', min: 0.5, max: 20, dica: '3,5', deslizante: { log: true } },
-        {
-          id: 'fluxo', rotulo: 'Fluxo',
-          unidades: [
-            { id: 'mlmin', rotulo: 'mL/min' },
-            { id: 'lmin', rotulo: 'L/min', de: (x) => x / 1000, para: (x) => x * 1000 },
-            { id: 'mls', rotulo: 'mL/s', de: (x) => x / 60, para: (x) => x * 60 },
-          ],
-          min: 1e-8, max: 40000, dica: '400', dicaBase: 400, deslizante: { log: true },
-        },
+        { id: 'hematocrito', rotulo: 'Hematócrito', unidade: '%', min: 5, max: 80, opcional: true, dica: '45' },
+        { id: 'viscosidade', rotulo: 'Viscosidade', unidade: 'mPa·s', min: 0.5, max: 20, opcional: true, dica: '3,5', mostrarSe: eModo('absoluto') },
       ],
     },
   ],
-  inicial: CAROTIDA,
+  inicial: { ...RELATIVO, raioRel: 50 },
   // Resultados conferidos em circulacao.test.js
   exemplos: [
-    { nome: 'Carótida', valores: CAROTIDA },
-    { nome: 'Carótida com raio pela metade', valores: { ...CAROTIDA, raio: 1500 } },
-    { nome: 'Aorta', valores: { raio: 12500, comprimento: 40, viscosidade: 3.5, fluxo: 5000 } },
-    { nome: 'Aorta na anemia', valores: { raio: 12500, comprimento: 40, viscosidade: 2, fluxo: 8000 } },
-    { nome: 'Arteríola', valores: { raio: 15, comprimento: 0.15, viscosidade: 3.5, fluxo: 0.00021 } },
-    { nome: 'Capilar', valores: { raio: 3, comprimento: 0.05, viscosidade: 3.5, fluxo: 0.00000085 } },
+    { nome: 'Raio pela metade', valores: { ...RELATIVO, raioRel: 50 } },
+    { nome: 'Vasoconstrição de 10%', valores: { ...RELATIVO, raioRel: 90 } },
+    { nome: 'Policitemia', valores: { ...RELATIVO, raioRel: 100, hematocrito: 60 } },
+    { nome: 'Anemia', valores: { ...RELATIVO, raioRel: 100, hematocrito: 25 } },
+    { nome: 'Carótida', valores: { ...ABSOLUTO, pressao: 0.5, raio: 3, comprimento: 10, viscosidade: 3.5 } },
+    { nome: 'Arteríola', valores: { ...ABSOLUTO, pressao: 10, raio: 0.015, comprimento: 0.15, viscosidade: 3.5 } },
+    { nome: 'Leito capilar', valores: { ...ABSOLUTO, pressao: 6, raio: 0.003, comprimento: 0.05, viscosidade: 3.5, paralelo: 5e9 } },
   ],
   calcular: (valores) => calcularCirculacao(valores),
   grafico: (valores) => graficoCirculacao(valores),
