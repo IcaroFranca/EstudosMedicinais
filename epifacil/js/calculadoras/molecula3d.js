@@ -224,6 +224,7 @@ export function criarCartao3D(config) {
     ligarZoomPelaRoda();
     ligarArrasteDireito();
     ligarCursores();
+    ligarCliqueDireito();
     ligarInercia();
     viewer.setViewChangeCallback(() => posicionarEtiqueta());
     pintarFundo();
@@ -331,7 +332,9 @@ export function criarCartao3D(config) {
   let alvo = null; // { pos, chave }
   function ligarCliques(molecula) {
     esconderEtiqueta();
-    viewer.setClickable({}, true, (atomo) => {
+    viewer.setClickable({}, true, (atomo, _viewer, evento) => {
+      // O 3Dmol chama isto em qualquer clique; o do botão direito é para esconder o balão, não abrir
+      if (evento?.button === 2) return;
       const chave = `${atomo.chain}:${atomo.resi}:${atomo.resn}`;
       if (alvo?.chave === chave) return esconderEtiqueta();
       const { titulo, detalhe, nota } = nomeDoAtomo(atomo, molecula);
@@ -348,6 +351,20 @@ export function criarCartao3D(config) {
       posicionarEtiqueta();
     });
   }
+  // Clique com o botão direito (sem arrastar, que move o objeto) esconde o balão do nome
+  function ligarCliqueDireito() {
+    let inicio = null;
+    palco.addEventListener('pointerdown', (e) => {
+      inicio = e.pointerType === 'mouse' && e.button === 2 ? { x: e.clientX, y: e.clientY } : null;
+    }, true);
+    window.addEventListener('pointerup', (e) => {
+      if (!inicio || e.button !== 2) return;
+      const parado = Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < 4;
+      inicio = null;
+      if (parado) esconderEtiqueta();
+    });
+  }
+
   function esconderEtiqueta() {
     alvo = null;
     etiqueta.hidden = true;
