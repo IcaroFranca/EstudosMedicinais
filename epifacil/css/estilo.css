@@ -1153,11 +1153,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 /* Pirâmide etária (js/calculadoras/piramide.js). Cores validadas (contraste, daltonismo) nos dois temas */
 .vista-piramide { --cor-homens: #3d6db0; --cor-mulheres: #c8574b; }
 :root[data-tema-efetivo="dark"] .vista-piramide { --cor-homens: #6f9ad6; --cor-mulheres: #e07a6e; }
-.piramide-campos { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.4fr); }
-.sem-subdivisao .piramide-campos { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+.piramide-campos { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .piramide-campos > label[hidden] { display: none; }
-@media (max-width: 900px) { .piramide-campos, .sem-subdivisao .piramide-campos { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 560px) { .piramide-campos, .sem-subdivisao .piramide-campos { grid-template-columns: 1fr; } }
 .piramide-resultado.carregando .piramide-palco, .piramide-resultado.carregando .piramide-cabecalho { opacity: .45; transition: opacity .2s; }
 .piramide-cabecalho:empty { display: none; }
 .piramide-palco { position: relative; margin-top: 14px; }
