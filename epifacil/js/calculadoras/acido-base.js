@@ -287,6 +287,34 @@ function passosDoContexto(disturbios, contexto) {
 }
 
 const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Como a gasometria costuma ficar em cada distúrbio (o último item é a compensação)
+const PADRAO = {
+  acMetAG: 'pH baixo, HCO₃⁻ baixo e pCO₂ baixa (o pulmão compensa hiperventilando); ânion gap acima de 12.',
+  acMetHiper: 'pH baixo, HCO₃⁻ baixo e pCO₂ baixa (o pulmão compensa hiperventilando); ânion gap normal e cloro alto.',
+  alcMet: 'pH alto, HCO₃⁻ alto e pCO₂ alta (o pulmão compensa hipoventilando); cloro costuma estar baixo.',
+  acResp: 'pH baixo, pCO₂ alta e HCO₃⁻ alto (o rim compensa; sobe mais se for crônica).',
+  alcResp: 'pH alto, pCO₂ baixa e HCO₃⁻ baixo (o rim compensa; cai mais se for crônica).',
+};
+
+/** Sem a gasometria: diz o que cada causa informada costuma provocar. */
+function esperadoDoContexto(contexto) {
+  const doCatalogo = contexto.filter((c) => !c.livre);
+  const passos = doCatalogo.map((c) => ({
+    titulo: c.nome,
+    texto: `${c.porque}`,
+    itens: c.esperado.map((k) => `${maiuscula(NOMES_DISTURBIO[k])}: ${PADRAO[k]}`),
+  }));
+  const livres = contexto.filter((c) => c.livre);
+  if (livres.length) passos.push({ titulo: 'Texto livre', texto: `${juntarE(livres.map((l) => `“${l.nome}”`))}: não está na lista de causas, então não dá para dizer o esperado.` });
+  const chaves = [...new Set(doCatalogo.flatMap((c) => c.esperado))];
+  const conclusao = chaves.length ? `Pode causar ${juntarE(chaves.map((k) => NOMES_DISTURBIO[k]))}` : 'Sem padrão conhecido para o que foi informado';
+  return {
+    conclusao,
+    detalhe: chaves.length ? 'É o que o contexto informado costuma causar. Preencha a gasometria para conferir.' : null,
+    passos,
+  };
+}
 const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} + ${l.at(-1)}`);
 
 export const acidoBase = {
@@ -319,6 +347,7 @@ export const acidoBase = {
     buscar: buscarCausas,
     exato: causaExata,
     porId: (id) => CAUSAS.find((c) => c.id === id) ?? null,
+    semValores: esperadoDoContexto,
   },
   calcular: interpretarGasometria,
   referencias: [

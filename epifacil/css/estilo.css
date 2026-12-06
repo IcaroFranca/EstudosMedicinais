@@ -910,3 +910,4 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-contexto .ajuda { margin: 0; }
 .calc-contexto .chip-escolhido.livre { border-style: dashed; color: var(--texto-suave); }
 .calc-itens { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: .9rem; line-height: 1.55; }
+.calc-vazio-rodape { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--borda); }

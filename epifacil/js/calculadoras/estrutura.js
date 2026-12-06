@@ -8,7 +8,8 @@
 //   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, dica? }] }]
 //   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
 //   contexto? (opcional): campo de texto com sugestões para a pessoa dizer o quadro clínico
-//     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item }
+//     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
+//       semValores?(contexto) → resultado (mesmo formato de calcular), mostrado quando o contexto vem sem os valores }
 //     O que não está na lista entra como texto livre: { nome, livre: true }.
 //   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [] }
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
@@ -175,13 +176,22 @@ export function criarPaginaCalculadora(def) {
     resultado.replaceChildren();
     if (faltando || invalido) {
       const obrigatorios = campos.filter((c) => !c.opcional).map((c) => c.rotulo);
-      resultado.append(el('p', { class: 'calc-vazio' },
-        invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo${def.exemplos?.length ? ', ou escolha um exemplo' : ''}.`));
+      const aviso = el('p', { class: 'calc-vazio' },
+        invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo${def.exemplos?.length ? ', ou escolha um exemplo' : ''}.`);
+      // Só com o contexto, mostra o que ele costuma causar
+      if (!invalido && escolhidos.length && def.contexto?.semValores) {
+        mostrar(def.contexto.semValores([...escolhidos]), 'O que esperar');
+        aviso.classList.add('calc-vazio-rodape');
+        resultado.append(aviso);
+      } else resultado.append(aviso);
       return;
     }
-    const r = def.calcular(valores, [...escolhidos]);
+    mostrar(def.calcular(valores, [...escolhidos]), 'Interpretação');
+  }
+
+  function mostrar(r, rotulo) {
     resultado.append(...[
-      el('p', { class: 'calc-rotulo' }, 'Interpretação'),
+      el('p', { class: 'calc-rotulo' }, rotulo),
       el('p', { class: 'calc-conclusao' }, r.conclusao),
       r.detalhe ? el('p', { class: 'calc-detalhe' }, r.detalhe) : null,
       r.avisos?.length ? el('ul', { class: 'calc-avisos' }, r.avisos.map((a) => el('li', {}, a))) : null,
