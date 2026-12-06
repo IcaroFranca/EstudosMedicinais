@@ -9,6 +9,7 @@ import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
 import { confirmar, pedirTexto, avisar, notificar } from './dialogo.js';
+import { salvarRascunho, lerRascunho, apagarRascunho } from './rascunho.js';
 import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
 import { criarCombo } from './combo.js';
 import codigoAnalisesR from '../r/analises.R?raw';
@@ -191,6 +192,7 @@ function carregarAbas(abas, nome, tamanho) {
     if (!abas.some((a) => a.tabela.length)) throw new Error('A planilha está vazia.');
     estado.arquivo = { abas };
     estado.nomeArquivo = nome;
+    estado.tamanhoArquivo = tamanho;
     const linhas = abas.reduce((t, a) => t + a.tabela.length, 0);
     const partes = [abas.length > 1 ? `${abas.length} abas` : null, fmtLinhas(linhas), fmtTamanho(tamanho)];
     marcarAreaArquivo('carregado', nome, partes.filter(Boolean).join(' · '));
@@ -203,6 +205,7 @@ function carregarAbas(abas, nome, tamanho) {
     prepararLinhasCabecalho(null);
     $('opcoes-leitura').classList.remove('oculto');
     processarTabela();
+    agendarRascunho();
   }
 }
 
@@ -805,6 +808,7 @@ function prepararEtapaEstudo() {
   $('analisar').disabled = false;
   $('resultados').classList.add('oculto');
   atualizarNavegacao({ temDados: true, analisado: false });
+  agendarRascunho();
 }
 
 function definirRegistros(registros, nomeArquivo = '') {
@@ -2026,6 +2030,7 @@ function aplicarOpcoes(o) {
 }
 
 function guardarAnaliseAtual(ctx) {
+  agendarRascunho();
   if (estado.modo === 'comparacao') {
     // Planilhas muito grandes não cabem no armazenamento do navegador
     if (estado.registros.length > 20000) return;
@@ -2218,13 +2223,14 @@ function limparTudo() {
 
   Object.assign(estado, {
     registros: null, tabelaLonga: null, ignorados: [], ultimo: null, arquivo: null, nomeArquivo: '',
-    modo: undefined, meta: null, perfil: null, contextoColunas: null, analiseAtualId: null,
+    modo: undefined, meta: null, perfil: null, contextoColunas: null, analiseAtualId: null, tamanhoArquivo: undefined,
   });
   tn.tabela = null; tn.formulario = null;
   oms.indicador = null; oms.locais = [];
 
   marcarAreaArquivo(null);
   atualizarNavegacao({ temDados: false, analisado: false });
+  descartarRascunho();
   desenharListaAnalises();
   $('arquivo-status').textContent = 'Tela limpa. Pode começar uma nova análise.';
   $('etapa-dados').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2247,6 +2253,146 @@ $('limpar-tudo').addEventListener('click', async () => {
   });
   if (ok) limparTudo();
 });
+
+// ---------------------------------------------------------------------------
+// Rascunho: a tela é salva sozinha neste navegador e volta se a pessoa sair sem querer
+// ---------------------------------------------------------------------------
+let timerRascunho = null;
+let restaurando = false;
+
+function agendarRascunho() {
+  if (restaurando) return;
+  clearTimeout(timerRascunho);
+  timerRascunho = setTimeout(gravarRascunhoAgora, 800);
+}
+
+function descartarRascunho() {
+  clearTimeout(timerRascunho);
+  timerRascunho = null;
+  apagarRascunho();
+}
+
+// Valores escolhidos na tela de colunas. Os selects de categoria são criados na hora,
+// por isso são guardados pela coluna (data-coluna) e não pelo id.
+function lerMapeamento() {
+  const raiz = $('mapeamento');
+  return {
+    visivel: !raiz.classList.contains('oculto'),
+    modo: modoMapeamento(),
+    campos: [...raiz.querySelectorAll('select[id], input[id]')].map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]),
+    categorias: [...raiz.querySelectorAll('select[data-coluna]')].map((el) => [el.closest('[id]').id, el.dataset.coluna, el.value]),
+  };
+}
+
+function aplicarMapeamento(m) {
+  const radio = document.querySelector(`input[name="modo-dados"][value="${m.modo}"]`);
+  if (radio) radio.checked = true;
+  atualizarModoMapeamento();
+  const definir = (el, valor) => {
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = valor;
+    // Só aceita um valor que exista na lista (a planilha é a mesma, mas por garantia)
+    else if (el.tagName !== 'SELECT' || [...el.options].some((o) => o.value === valor)) el.value = valor;
+  };
+  for (const [id, valor] of m.campos) definir($(id), valor);
+  montarColunasMicrodados(); // depende da data e do local escolhidos
+  for (const [caixa, coluna, valor] of m.categorias) {
+    definir($(caixa)?.querySelector(`select[data-coluna="${coluna}"]`), valor);
+  }
+  $('mapeamento').classList.toggle('oculto', !m.visivel);
+}
+
+function montarRascunho() {
+  if (!estado.arquivo && !estado.registros) return null;
+  return {
+    arquivo: estado.arquivo ? {
+      abas: estado.arquivo.abas,
+      nome: estado.nomeArquivo,
+      tamanho: estado.tamanhoArquivo,
+      aba: $('aba').value,
+      linha: $('linha-cabecalho').value,
+      duplo: $('cabecalho-duplo').checked,
+    } : null,
+    mapeamento: estado.perfil ? lerMapeamento() : null,
+    dados: estado.registros ? {
+      modo: estado.modo,
+      registros: estado.registros,
+      meta: estado.meta,
+      nomeArquivo: estado.nomeArquivo,
+      ignorados: estado.ignorados,
+      resumo: $('resumo-dados').innerHTML,
+    } : null,
+    area: { titulo: $('arquivo-titulo').textContent, detalhe: $('arquivo-detalhe').textContent },
+    opcoes: lerOpcoes(),
+    analisado: !!estado.ultimo,
+    analiseAtualId: estado.analiseAtualId ?? null,
+  };
+}
+
+async function gravarRascunhoAgora() {
+  timerRascunho = null;
+  if (restaurando) return;
+  const r = montarRascunho();
+  if (r) await salvarRascunho(r);
+  else await apagarRascunho();
+}
+
+// Qualquer campo mexido salva (com um pequeno atraso, para não gravar a cada tecla)
+document.querySelector('main').addEventListener('input', agendarRascunho);
+document.querySelector('main').addEventListener('change', agendarRascunho);
+// Saindo da aba ou fechando: grava na hora o que estiver pendente
+addEventListener('pagehide', () => { if (timerRascunho) gravarRascunhoAgora(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && timerRascunho) gravarRascunhoAgora();
+});
+
+async function restaurarRascunho() {
+  const r = await lerRascunho();
+  if (!r || (!r.arquivo && !r.dados)) return;
+  // Se a pessoa já começou algo enquanto o rascunho carregava, não passa por cima
+  if (temAlgoNaTela()) return;
+  restaurando = true;
+  try {
+    if (r.arquivo) {
+      carregarAbas(r.arquivo.abas, r.arquivo.nome, r.arquivo.tamanho);
+      if ($('aba').value !== r.arquivo.aba || $('linha-cabecalho').value !== r.arquivo.linha || $('cabecalho-duplo').checked !== r.arquivo.duplo) {
+        $('aba').value = r.arquivo.aba;
+        prepararLinhasCabecalho(Number(r.arquivo.linha));
+        $('cabecalho-duplo').checked = r.arquivo.duplo;
+        processarTabela(Number(r.arquivo.linha));
+      }
+      if (r.mapeamento && estado.perfil) aplicarMapeamento(r.mapeamento);
+    }
+    if (r.dados) {
+      const { modo, meta, nomeArquivo } = r.dados;
+      const registros = r.dados.registros.map((x) => ({ ...x }));
+      estado.ignorados = r.dados.ignorados || [];
+      if (modo === 'comparacao') definirComparacao(registros, meta, nomeArquivo);
+      else if (modo === 'indicador') definirRegistrosIndicador(registros, meta, nomeArquivo);
+      else definirRegistros(registros, nomeArquivo);
+      $('resumo-dados').innerHTML = r.dados.resumo;
+      if (r.mapeamento) $('mapeamento').classList.toggle('oculto', !r.mapeamento.visivel);
+    }
+    aplicarOpcoes(r.opcoes || {});
+    if (r.area?.titulo) marcarAreaArquivo('carregado', r.area.titulo, r.area.detalhe);
+    if (r.analiseAtualId && listarAnalises().some((a) => a.id === r.analiseAtualId)) {
+      estado.analiseAtualId = r.analiseAtualId;
+      desenharListaAnalises();
+    }
+  } catch (e) {
+    console.warn('Não foi possível recuperar o rascunho', e);
+    restaurando = false;
+    limparTudo();
+    $('arquivo-status').textContent = '';
+    return;
+  }
+  restaurando = false;
+  const quando = new Date(r.salvoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  notificar(`Recuperei o que estava na tela (${quando}). Para começar do zero, use Nova análise.`, { duracao: 7000 });
+  if (r.dados && r.analisado) await analisar();
+}
+
+restaurarRascunho();
 
 // ---------------------------------------------------------------------------
 // Utilidades

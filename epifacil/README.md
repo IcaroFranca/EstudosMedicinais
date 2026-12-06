@@ -16,6 +16,7 @@ Outros recursos:
 
 - **Sidebar de navegação**, com o índice da análise, a seção visível em destaque e as etapas concluídas marcadas. No celular, vira um menu lateral.
 - **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
+- **Rascunho automático**: o que está na tela (planilha, colunas, filtros, opções e resultados) fica salvo neste navegador por 7 dias. Se a pessoa fechar a aba ou recarregar sem querer, a tela volta como estava. O botão Nova análise apaga o rascunho.
 - **Nova análise**: um botão limpa o arquivo, os filtros, as opções e os resultados para começar do zero, sem apagar Minhas análises.
 - **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
 - Gráficos e mapa para baixar em PNG de alta resolução, nas cores do tema da tela (claro ou escuro). O relatório em PDF sai sempre claro.
@@ -121,6 +122,7 @@ epifacil/
 │   ├── vistas.js       troca entre as abas da sidebar
 │   ├── navegacao.js    sidebar: seção ativa, andamento e menu no celular
 │   ├── historico.js    Minhas análises (localStorage)
+│   ├── rascunho.js     rascunho automático da tela (IndexedDB)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
 │   ├── textos.js       interpretações e textos do artigo
 │   ├── referencias.js  UFs, regiões, IDHM e preposições
