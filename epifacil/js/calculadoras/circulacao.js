@@ -4,6 +4,7 @@
 //   com números: ΔP em mmHg, raio em mm, comprimento em cm e viscosidade em mPa·s (= cP).
 // A viscosidade pode sair do hematócrito, e há vasos iguais em paralelo (o leito capilar).
 // O Reynolds fica no modo com números, porque precisa da velocidade de verdade.
+// O modo "laminar ou turbulento" é o do Reynolds direto (velocidade e diâmetro), com os sons de Korotkoff.
 // O modo estenose é o da continuidade (A₁v₁ = A₂v₂) e do Bernoulli simplificado (ΔP = 4v²), a conta
 // que o ecocardiograma usa para estimar o gradiente de uma estenose valvar.
 
@@ -11,8 +12,10 @@ import { fmt } from './estrutura.js';
 
 const MMHG = 133.322;      // Pa
 const DENSIDADE = 1060;    // kg/m³, sangue
-const RE_BIFURCACAO = 200; // a partir daqui, turbulência em bifurcações e estenoses (Guyton)
-const RE_TUBO_RETO = 2000; // a partir daqui, turbulência mesmo num tubo reto e liso
+// Reynolds: num trecho reto, a turbulência aparece por volta de 2.000; numa bifurcação ou no jato que
+// sai de uma estenose, começa bem antes (Guyton: 200 a 400). A conta usa 400 para esses trechos.
+export const RE_RETO = 2000;
+export const RE_JATO = 400;
 
 // Viscosidade pelo hematócrito: η = η do plasma × e^(k × Ht), ajustada para dar 1,2 mPa·s no
 // plasma (Ht 0) e 3,5 mPa·s com Ht de 45%. É uma aproximação para vasos grandes a 37 °C.
@@ -90,11 +93,21 @@ export function gravidadeAortica(vmax) {
   return 'grave';
 }
 
-/** 'laminar' (< 200), 'bifurcacoes' (200 a 2.000) ou 'turbulento' (> 2.000). */
-export function regime(reynolds) {
-  if (reynolds < RE_BIFURCACAO) return 'laminar';
-  if (reynolds <= RE_TUBO_RETO) return 'bifurcacoes';
-  return 'turbulento';
+/** 'laminar' ou 'turbulento'. local: 'reto' (limite de 2.000) ou 'jato' (bifurcação ou saída de estenose, 400). */
+export function regime(reynolds, local = 'reto') {
+  return reynolds >= (local === 'jato' ? RE_JATO : RE_RETO) ? 'turbulento' : 'laminar';
+}
+
+/** O que o Reynolds diz, em texto, para o trecho escolhido. */
+function textoDoRegime(reynolds, local) {
+  const tipo = regime(reynolds, local);
+  if (local === 'jato') {
+    return tipo === 'turbulento'
+      ? `Acima de ${RE_JATO}: numa bifurcação ou no jato que sai de uma estenose, onde a parede muda de direção, a turbulência começa bem antes dos ${fmt(RE_RETO, 0)} de um trecho reto. Aqui o fluxo fica turbulento: a vibração que ele causa na parede é o que se ouve.`
+      : `Abaixo de ${RE_JATO}: mesmo numa bifurcação ou na saída de uma estenose, o fluxo continua laminar e silencioso.`;
+  }
+  if (tipo === 'turbulento') return `Acima de ${fmt(RE_RETO, 0)}: fluxo turbulento, com redemoinhos mesmo num trecho reto. A turbulência faz vibrar a parede, e é isso que se ouve como sopro no estetoscópio.`;
+  return `Abaixo de ${fmt(RE_RETO, 0)}: fluxo laminar. O sangue corre em camadas, mais rápido no centro e parado junto à parede, e não faz barulho.${reynolds >= RE_JATO ? ` Mas, acima de ${RE_JATO}, numa bifurcação ou logo depois de uma estenose a turbulência já pode aparecer.` : ''}`;
 }
 
 // Passo da viscosidade quando ela sai do hematócrito
@@ -191,7 +204,7 @@ function calcularAbsoluto(v) {
   const paralelo = v.paralelo ?? 1;
   const entrada = { pressao: v.pressao, raio: v.raio, comprimento: v.comprimento, viscosidade: eta, paralelo };
   const r = poiseuille(entrada);
-  const tipo = regime(r.reynolds);
+  const tipo = regime(r.reynolds, 'reto');
 
   passos.push(
     {
@@ -232,11 +245,7 @@ function calcularAbsoluto(v) {
   }
 
   // Reynolds, com a velocidade num vaso
-  const textoRegime = {
-    laminar: `Abaixo de ${RE_BIFURCACAO}: fluxo laminar. O sangue corre em camadas, mais rápido no centro e parado junto à parede, e não faz barulho.`,
-    bifurcacoes: `Entre ${RE_BIFURCACAO} e ${fmt(RE_TUBO_RETO, 0)}: laminar nos trechos retos, mas já pode virar turbulento nas bifurcações e logo depois de uma estenose, onde a parede muda de direção.`,
-    turbulento: `Acima de ${fmt(RE_TUBO_RETO, 0)}: fluxo turbulento, com redemoinhos mesmo num vaso reto. A turbulência faz vibrar a parede, e é isso que se ouve como sopro no estetoscópio.`,
-  }[tipo];
+  const textoRegime = textoDoRegime(r.reynolds, 'reto');
   const passosReynolds = [
     {
       titulo: `Velocidade média: ${n(r.velocidade * 100)} cm/s`,
@@ -255,7 +264,7 @@ function calcularAbsoluto(v) {
 
   return {
     conclusao: `Fluxo: ${n(r.fluxoTotal)} mL/min`,
-    detalhe: `Resistência de ${n(r.resistenciaTotal)} mmHg·min/mL${paralelo > 1 ? ` (${fmt(paralelo, 0)} vasos em paralelo)` : ''}; fluxo ${{ laminar: 'laminar', bifurcacoes: 'laminar, com risco de turbulência nas bifurcações', turbulento: 'turbulento' }[tipo]} (Reynolds ${n(r.reynolds)}).`,
+    detalhe: `Resistência de ${n(r.resistenciaTotal)} mmHg·min/mL${paralelo > 1 ? ` (${fmt(paralelo, 0)} vasos em paralelo)` : ''}; fluxo ${tipo}${tipo === 'laminar' && r.reynolds >= RE_JATO ? ', com risco de turbulência nas bifurcações' : ''} (Reynolds ${n(r.reynolds)}).`,
     avisos,
     passos,
     secoes: [{ titulo: 'Laminar ou turbulento? (Reynolds)', subtitulo: 'Num vaso, com a densidade do sangue, 1.060 kg/m³', passos: passosReynolds }],
@@ -316,7 +325,80 @@ function calcularEstenose(v) {
   };
 }
 
+/** Reynolds com velocidade em m/s, diâmetro em mm e viscosidade em mPa·s. */
+export const reynoldsDe = (velocidade, diametro, viscosidade) => (DENSIDADE * velocidade * (diametro / 1000)) / (viscosidade / 1000);
+
+// Viscosidade informada, pelo hematócrito ou a do sangue normal (com o passo ou o aviso de cada caso)
+function viscosidadeDe(v) {
+  if (v.viscosidade != null) {
+    return { eta: v.viscosidade, aviso: v.hematocrito != null ? 'Foram informados a viscosidade e o hematócrito: a conta usou a viscosidade.' : null };
+  }
+  if (v.hematocrito != null) {
+    const eta = viscosidadePeloHematocrito(v.hematocrito);
+    return { eta, passo: passoHematocrito(v.hematocrito, eta) };
+  }
+  return { eta: VISC_NORMAL, aviso: `Sem a viscosidade nem o hematócrito, a conta usou ${fmt(VISC_NORMAL, 1)} mPa·s (sangue normal).` };
+}
+
+const PASSO_KOROTKOFF = {
+  titulo: 'Na medida da pressão: os sons de Korotkoff',
+  texto: 'O manguito aperta a artéria do braço, e o estetoscópio escuta logo abaixo dele, enquanto o manguito esvazia:',
+  itens: [
+    'Manguito acima da pressão sistólica: a artéria fica fechada, sem fluxo e sem som.',
+    'Entre a sistólica e a diastólica: a artéria só abre no pico de cada batimento, e o sangue passa em jato pelo trecho apertado. É a saída de uma estenose: o Reynolds do jato passa do limite, o fluxo vira turbulento e a parede vibra. O primeiro som marca a sistólica.',
+    'Abaixo da diastólica: a artéria fica aberta o tempo todo, o fluxo volta a ser laminar e o som some. O ponto em que ele some marca a diastólica.',
+    'Sem o manguito, o fluxo na artéria do braço é laminar, com Reynolds na casa das centenas: por isso o estetoscópio não ouve nada. A parede que se abre de repente também contribui para o som; a turbulência é a parte que o Reynolds explica.',
+  ],
+};
+
+function calcularReynolds(v) {
+  const velocidade = v.velocidadeRe;
+  const diametro = v.diametroRe;
+  const local = v.local ?? 'reto';
+  const { eta, passo, aviso } = viscosidadeDe(v);
+  const re = reynoldsDe(velocidade, diametro, eta);
+  const tipo = regime(re, local);
+  const limite = local === 'jato' ? RE_JATO : RE_RETO;
+  const passos = [];
+  if (passo) passos.push(passo);
+  passos.push({
+    titulo: `Número de Reynolds: ${n(re)}`,
+    formula: 'Re = ρ × v × D ÷ η',
+    conta: `1.060 kg/m³ × ${n(velocidade)} m/s × ${n(diametro)} mm ÷ ${n(eta)} mPa·s = ${n(re)}`,
+    texto: 'O Reynolds compara a inércia do sangue, que tende a formar redemoinhos, com a viscosidade, que os amortece. Não tem unidade: densidade e viscosidade em SI, velocidade em m/s e diâmetro em m.',
+  }, {
+    titulo: tipo === 'turbulento' ? 'Fluxo turbulento' : 'Fluxo laminar',
+    formula: `Limite ${local === 'jato' ? 'numa bifurcação ou saída de estenose' : 'num trecho reto'}: ${fmt(limite, 0)}`,
+    texto: textoDoRegime(re, local),
+    tom: tipo === 'turbulento' ? 'alerta' : null,
+  });
+  // O que deixa o Reynolds alto: velocidade e diâmetro em cima, viscosidade embaixo
+  if (tipo === 'turbulento' && eta < 2.5) {
+    passos.push({
+      titulo: 'Sopro funcional da anemia',
+      tom: 'alerta',
+      texto: 'Com menos hemácias, o sangue fica menos viscoso; e o coração bombeia mais para compensar o O₂ que falta, então o sangue corre mais rápido. O Reynolds sobe pelos dois lados e aparece um sopro sem nenhuma lesão na valva, que some quando a anemia é corrigida.',
+    });
+  } else if (tipo === 'turbulento' && local === 'jato') {
+    passos.push({
+      titulo: 'O sopro da estenose',
+      tom: 'alerta',
+      texto: 'O jato que sai do trecho estreito é rápido (continuidade) e se desfaz em redemoinhos logo depois: é o sopro de uma estenose de valva ou de artéria, como o sopro carotídeo da placa na carótida, ou o som que se ouve logo abaixo do manguito (veja os sons de Korotkoff, abaixo). Veja o modo Estenose para a velocidade do jato e o gradiente.',
+    });
+  }
+  passos.push(PASSO_KOROTKOFF);
+
+  return {
+    conclusao: `Reynolds ${n(re)}: fluxo ${tipo}`,
+    detalhe: `${local === 'jato' ? 'Numa bifurcação ou saída de estenose' : 'Num trecho reto'}, a turbulência começa por volta de ${fmt(limite, 0)}.`,
+    avisos: aviso ? [aviso] : [],
+    passos,
+    reynolds: re, regime: tipo, viscosidade: eta,
+  };
+}
+
 export function calcularCirculacao(v) {
+  if (v.modo === 'reynolds') return calcularReynolds(v);
   if (v.modo === 'estenose') return calcularEstenose(v);
   return v.modo === 'absoluto' ? calcularAbsoluto(v) : calcularRelativo(v);
 }
@@ -329,6 +411,32 @@ function tetoRedondo(x) {
 
 /** Gráfico: o fluxo conforme o raio, com o resto fixo. É aqui que a curva em r⁴ aparece. */
 export function graficoCirculacao(v) {
+  if (v.modo === 'reynolds') {
+    const eta = v.viscosidade ?? (v.hematocrito != null ? viscosidadePeloHematocrito(v.hematocrito) : VISC_NORMAL);
+    const limite = v.local === 'jato' ? RE_JATO : RE_RETO;
+    // Até a velocidade que leva ao limite (ou um pouco além da de agora), para a linha do limite aparecer
+    const vLimite = (limite * (eta / 1000)) / (DENSIDADE * (v.diametroRe / 1000));
+    const max = tetoRedondo(Math.max(v.velocidadeRe, vLimite) * 1.3);
+    const pontos = [];
+    for (let i = 0; i <= 60; i++) {
+      const vel = (max * i) / 60;
+      pontos.push([vel, reynoldsDe(vel, v.diametroRe, eta)]);
+    }
+    const agora = reynoldsDe(v.velocidadeRe, v.diametroRe, eta);
+    return {
+      titulo: 'Reynolds conforme a velocidade, com o mesmo vaso e o mesmo sangue',
+      descricao: 'O Reynolds cresce em linha reta com a velocidade. Onde a reta cruza o limite, o fluxo deixa de ser laminar.',
+      x: { rotulo: 'Velocidade (m/s)', min: 0, max },
+      y: { rotulo: 'Reynolds', min: 0 },
+      series: [
+        { nome: `Limite da turbulência (${fmt(limite, 0)})`, pontos: [[0, limite], [max, limite]], tipo: 'referencia' },
+        { nome: 'Reynolds', pontos, tipo: 'principal' },
+      ],
+      marcador: { x: v.velocidadeRe, y: agora, rotulo: `Agora: ${n(v.velocidadeRe)} m/s, Reynolds ${n(agora)}` },
+      formatarX: (x) => n(x),
+      formatarY: (y) => n(y),
+    };
+  }
   if (v.modo === 'estenose') {
     // Até 60% de redução (gradiente 39 vezes o de antes), ou um pouco além da estenose de agora
     const reducaoAgora = 100 * (1 - v.diametroEstreito / v.diametro);
@@ -410,7 +518,7 @@ export const circulacao = {
     {
       campos: [{
         id: 'modo', rotulo: 'Modo',
-        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }, { id: 'estenose', rotulo: 'Estenose' }],
+        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }, { id: 'estenose', rotulo: 'Estenose' }, { id: 'reynolds', rotulo: 'Laminar ou turbulento' }],
       }],
     },
     {
@@ -445,11 +553,24 @@ export const circulacao = {
       ],
     },
     {
+      titulo: 'O trecho',
+      mostrarSe: eModo('reynolds'),
+      campos: [
+        {
+          id: 'velocidadeRe', rotulo: 'Velocidade',
+          unidades: [{ id: 'ms', rotulo: 'm/s' }, { id: 'cms', rotulo: 'cm/s', de: (x) => x * 100, para: (x) => x / 100 }],
+          min: 0.001, max: 10, dica: '0,2', dicaBase: 0.2, deslizante: { log: true },
+        },
+        { id: 'diametroRe', rotulo: 'Diâmetro', unidade: 'mm', min: 0.005, max: 40, dica: '25', deslizante: { log: true } },
+        { id: 'local', rotulo: 'Onde', escolha: [{ id: 'reto', rotulo: 'Trecho reto' }, { id: 'jato', rotulo: 'Bifurcação ou saída de estenose' }] },
+      ],
+    },
+    {
       titulo: 'O sangue',
-      mostrarSe: eModo(['relativo', 'absoluto']),
+      mostrarSe: eModo(['relativo', 'absoluto', 'reynolds']),
       campos: [
         { id: 'hematocrito', rotulo: 'Hematócrito', unidade: '%', min: 5, max: 80, opcional: true, dica: '45' },
-        { id: 'viscosidade', rotulo: 'Viscosidade', unidade: 'mPa·s', min: 0.5, max: 20, opcional: true, dica: '3,5', mostrarSe: eModo('absoluto') },
+        { id: 'viscosidade', rotulo: 'Viscosidade', unidade: 'mPa·s', min: 0.5, max: 20, opcional: true, dica: '3,5', mostrarSe: eModo(['absoluto', 'reynolds']) },
       ],
     },
   ],
@@ -467,6 +588,14 @@ export const circulacao = {
     // Moderada: 3,4 m/s e 1,13 cm²; grave: 4,9 m/s e 0,64 cm² (as duas coerentes pela velocidade e pela área)
     { nome: 'Estenose aórtica moderada', valores: { modo: 'estenose', velocidade: 1.1, diametro: 21, diametroEstreito: 12 } },
     { nome: 'Estenose aórtica grave', valores: { modo: 'estenose', velocidade: 1, diametro: 20, diametroEstreito: 9 } },
+    // Reynolds: velocidades médias (na aorta, o pico da sístole passa de 2.000 por um instante curto demais
+    // para a turbulência se formar). A medida da pressão é ilustrativa: um jato de cerca de 2 m/s por uma
+    // luz de 2 mm, com o manguito entre a sistólica e a diastólica.
+    { nome: 'Aorta em repouso', valores: { modo: 'reynolds', velocidadeRe: 0.2, diametroRe: 25, local: 'reto', viscosidade: 3.5 } },
+    { nome: 'Sopro da anemia', valores: { modo: 'reynolds', velocidadeRe: 0.35, diametroRe: 25, local: 'reto', hematocrito: 20 } },
+    { nome: 'Estenose de carótida', valores: { modo: 'reynolds', velocidadeRe: 2.5, diametroRe: 3, local: 'jato', viscosidade: 3.5 } },
+    { nome: 'Braquial sem manguito', valores: { modo: 'reynolds', velocidadeRe: 0.12, diametroRe: 4, local: 'reto', viscosidade: 3.5 } },
+    { nome: 'Medida da pressão', valores: { modo: 'reynolds', velocidadeRe: 2.2, diametroRe: 2, local: 'jato', viscosidade: 3.5 } },
   ],
   calcular: (valores) => calcularCirculacao(valores),
   grafico: (valores) => graficoCirculacao(valores),

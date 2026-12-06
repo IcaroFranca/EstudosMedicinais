@@ -51,7 +51,8 @@ test('com números: carótida (Poiseuille em SI)', () => {
   relativo(r.resistencia, 0.001375);
   relativo(r.fluxo, 363.6);
   relativo(r.reynolds, 389.5);
-  assert.equal(regime(r.reynolds), 'bifurcacoes');
+  assert.equal(regime(r.reynolds), 'laminar');          // num trecho reto, abaixo de 2.000
+  assert.equal(regime(r.reynolds, 'jato'), 'laminar');  // e abaixo de 400 mesmo numa bifurcação
 });
 
 test('com números: raio pela metade divide o fluxo por 16', () => {
@@ -96,12 +97,13 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
   const campos = circulacao.grupos.flatMap((g) => g.campos).filter((c) => !c.escolha);
   for (const ex of circulacao.exemplos) {
     for (const [id, x] of Object.entries(ex.valores)) {
-      if (id === 'modo') continue;
+      if (id === 'modo' || id === 'local') continue;
       const c = campos.find((k) => k.id === id);
       assert.ok(c && x >= c.min && x <= c.max, `${ex.nome}: ${id} = ${x}`);
     }
+    const escolhas = Object.fromEntries(circulacao.grupos.flatMap((g) => g.campos).filter((c) => c.escolha).map((c) => [c.id, ex.valores[c.id] ?? c.escolha[0].id]));
     const valores = Object.fromEntries(campos.map((c) => [c.id, ex.valores[c.id] ?? null]));
-    assert.ok(calcularCirculacao({ ...valores, modo: ex.valores.modo }).conclusao, ex.nome);
+    assert.ok(calcularCirculacao({ ...valores, ...escolhas }).conclusao, ex.nome);
   }
 });
 
@@ -148,4 +150,41 @@ test('gráfico da estenose: o gradiente dispara com o aperto', () => {
   relativo(em(50), 64, 1e-9);     // diâmetro pela metade
   relativo(g.marcador.x, 55, 1e-9);
   assert.equal(g.x.max, 60); // 55% + 5 → 60; o gradiente não passa de ~160 mmHg no gráfico
+});
+
+test('regime: 2.000 num trecho reto, 400 numa bifurcação ou saída de estenose', () => {
+  assert.equal(regime(1999), 'laminar');
+  assert.equal(regime(2000), 'turbulento');
+  assert.equal(regime(399, 'jato'), 'laminar');
+  assert.equal(regime(400, 'jato'), 'turbulento');
+});
+
+test('laminar ou turbulento: os exemplos clínicos', () => {
+  const calc = (nome) => calcularCirculacao({ viscosidade: null, hematocrito: null, ...exemplo(nome) });
+  const aorta = calc('Aorta em repouso');
+  relativo(aorta.reynolds, 1514, 0.01);
+  assert.equal(aorta.regime, 'laminar');
+  assert.match(textos(aorta), /bifurcação ou logo depois de uma estenose/);
+  const anemia = calc('Sopro da anemia');
+  assert.equal(anemia.regime, 'turbulento');
+  assert.ok(anemia.viscosidade < 2.1);
+  assert.match(textos(anemia), /Sopro funcional da anemia/);
+  const carotida = calc('Estenose de carótida');
+  relativo(carotida.reynolds, 2271, 0.01);
+  assert.match(textos(carotida), /sopro carotídeo/);
+  const braquial = calc('Braquial sem manguito');
+  assert.equal(braquial.regime, 'laminar');
+  assert.ok(braquial.reynolds < 200);
+  const pressao = calc('Medida da pressão');
+  relativo(pressao.reynolds, 1333, 0.01);
+  assert.equal(pressao.regime, 'turbulento'); // jato: acima de 400
+  assert.match(textos(pressao), /Korotkoff/);
+});
+
+test('gráfico do Reynolds: reta pela velocidade e a linha do limite', () => {
+  const g = graficoCirculacao(exemplo('Aorta em repouso'));
+  const limite = g.series.find((x) => x.tipo === 'referencia');
+  assert.equal(limite.pontos[0][1], 2000);
+  assert.ok(g.x.max >= 0.264); // passa da velocidade que leva a 2.000
+  relativo(g.marcador.y, 1514, 0.01);
 });
