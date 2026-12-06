@@ -24,7 +24,7 @@ const intervalo = (centro, folga) => `${n(centro - folga)} a ${n(centro + folga)
  * na, cl e albumina podem ser null. contexto: causas do catálogo ou { nome, livre: true };
  * null pula a comparação com o contexto.
  */
-export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, albumina = null }, contexto = []) {
+export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, albumina = null, pao2 = null }, contexto = []) {
   const passos = [];
   const avisos = [];
   const disturbios = []; // em ordem: o primário primeiro, depois os associados
@@ -235,6 +235,22 @@ export function interpretarGasometria({ ph, pco2, hco3, na = null, cl = null, al
     avisos.push('Informe sódio e cloro para calcular o ânion gap e saber o tipo da acidose metabólica.');
   }
 
+  // Oxigenação: a PaO₂ não entra no ácido-base, mas é da mesma gasometria; vai para a respiratória
+  if (pao2 != null) {
+    const hipox = pao2 < 60 ? 'insuficiência respiratória (abaixo de 60)' : pao2 < 80 ? 'hipoxemia leve' : null;
+    passos.push({
+      titulo: `Oxigenação: PaO₂ ${n(pao2)} mmHg`,
+      texto: `A PaO₂ não muda a interpretação ácido-base: ela diz como o pulmão passa O₂ para o sangue. ${hipox ? `Em ar ambiente, seria ${hipox}.` : 'Em ar ambiente, está normal (80 a 100).'} Para saber se o problema é do pulmão ou da ventilação, leve a pCO₂ e a PaO₂ para a calculadora respiratória (gradiente alvéolo-arterial e PaO₂/FiO₂).`,
+      tom: hipox ? 'alerta' : null,
+      acao: {
+        rotulo: 'Levar esta gasometria',
+        para: 'respiratorio',
+        valores: { pco2, pao2 },
+        origem: `PaCO₂ e PaO₂ trazidas do ácido-base (pH ${fmt(ph, 2)}${estado === 'normal' ? '' : `, ${estado}`}). Informe a FiO₂ se a pessoa estiver com O₂.`,
+      },
+    });
+  }
+
   // Conclusão
   const lista = [...new Set(disturbios)];
   let conclusao;
@@ -388,6 +404,12 @@ export const acidoBase = {
         { id: 'albumina', rotulo: 'Albumina', unidade: 'g/dL', min: 0.5, max: 6, opcional: true, dica: '4,0' },
       ],
     },
+    {
+      titulo: 'Oxigenação (para a calculadora respiratória)',
+      campos: [
+        { id: 'pao2', rotulo: 'PaO₂', unidade: 'mmHg', min: 15, max: 700, opcional: true, dica: '95' },
+      ],
+    },
   ],
   // Valores coerentes pela equação de Henderson-Hasselbalch; o resultado de cada um é conferido em acido-base.test.js
   exemplos: [
@@ -395,8 +417,8 @@ export const acidoBase = {
     { nome: 'Metanol', valores: { ph: 7.15, pco2: 18, hco3: 6, na: 140, cl: 102 }, contexto: ['metanol'] },
     { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, contexto: ['diarreia'] },
     { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 }, contexto: ['vomitos'] },
-    { nome: 'DPOC crônico', valores: { ph: 7.36, pco2: 60, hco3: 33 }, contexto: ['dpoc'] },
-    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21 }, contexto: ['ansiedade'] },
+    { nome: 'DPOC crônico', valores: { ph: 7.36, pco2: 60, hco3: 33, pao2: 58 }, contexto: ['dpoc'] },
+    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21, pao2: 105 }, contexto: ['ansiedade'] },
     { nome: 'Intoxicação por AAS (misto)', valores: { ph: 7.43, pco2: 22, hco3: 14, na: 140, cl: 103 }, contexto: ['salicilatos'] },
   ],
   contexto: {

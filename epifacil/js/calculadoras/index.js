@@ -7,10 +7,11 @@ import { potencialMembrana } from './potencial-membrana.js';
 import { osmolaridade } from './osmolaridade.js';
 import { circulacao } from './circulacao.js';
 import { cardiovascular } from './cardiovascular.js';
+import { respiratorio } from './respiratorio.js';
 import { indicadores } from './indicadores.js';
 import { piramide } from './piramide.js';
 
-export const CALCULADORAS = [acidoBase, potencialMembrana, osmolaridade, circulacao, cardiovascular, indicadores, piramide];
+export const CALCULADORAS = [acidoBase, potencialMembrana, osmolaridade, circulacao, cardiovascular, respiratorio, indicadores, piramide];
 
 export function iniciarCalculadoras() {
   const nav = document.querySelector('#sidebar nav');

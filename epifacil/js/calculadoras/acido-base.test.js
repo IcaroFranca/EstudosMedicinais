@@ -124,3 +124,19 @@ test('ânion gap alto: passo que leva o sódio para o gap osmolar', () => {
   const diarreia = interpretarGasometria({ ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, null);
   assert.ok(!diarreia.passos.some((p) => p.acao));
 });
+
+test('PaO₂: passo de oxigenação que leva a gasometria para a respiratória', async () => {
+  const { interpretarGasometria, acidoBase } = await import('./acido-base.js');
+  const { calcularRespiratorio } = await import('./respiratorio.js');
+  assert.ok(!interpretarGasometria({ ph: 7.4, pco2: 40, hco3: 24 }).passos.some((p) => p.acao?.para === 'respiratorio'));
+  const dpoc = acidoBase.exemplos.find((e) => e.nome === 'DPOC crônico');
+  const r = interpretarGasometria(dpoc.valores, null);
+  const passo = r.passos.find((p) => p.acao?.para === 'respiratorio');
+  assert.match(passo.texto, /insuficiência respiratória/);
+  assert.deepEqual(passo.acao.valores, { pco2: 60, pao2: 58 });
+  assert.match(passo.acao.origem, /pH 7,36/);
+  // A PaO₂ não muda a interpretação ácido-base
+  assert.equal(r.conclusao, interpretarGasometria({ ...dpoc.valores, pao2: null }, null).conclusao);
+  // E chega coerente na respiratória
+  assert.ok(calcularRespiratorio({ ...passo.acao.valores }).gradiente > 0);
+});
