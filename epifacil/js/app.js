@@ -8,7 +8,7 @@ import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
-import { confirmar, pedirTexto, avisar } from './dialogo.js';
+import { confirmar, pedirTexto, avisar, notificar } from './dialogo.js';
 import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
 import { criarCombo } from './combo.js';
 import codigoAnalisesR from '../r/analises.R?raw';
@@ -2235,16 +2235,17 @@ $('limpar-tudo').addEventListener('click', async () => {
     await avisar({ titulo: 'Análise em andamento', mensagem: 'Espere a análise terminar para começar uma nova.' });
     return;
   }
-  if (temAlgoNaTela()) {
-    const ok = await confirmar({
-      titulo: 'Começar uma nova análise?',
-      mensagem: 'O arquivo, os filtros, as opções e os resultados saem da tela. As análises em <strong>Minhas análises</strong> continuam salvas.',
-      textoConfirmar: 'Limpar tudo',
-      perigo: true,
-    });
-    if (!ok) return;
+  if (!temAlgoNaTela()) {
+    notificar('Não há nenhum arquivo nem filtro para limpar.');
+    return;
   }
-  limparTudo();
+  const ok = await confirmar({
+    titulo: 'Começar uma nova análise?',
+    mensagem: 'O arquivo, os filtros, as opções e os resultados saem da tela. As análises em <strong>Minhas análises</strong> continuam salvas.',
+    textoConfirmar: 'Limpar tudo',
+    perigo: true,
+  });
+  if (ok) limparTudo();
 });
 
 // ---------------------------------------------------------------------------

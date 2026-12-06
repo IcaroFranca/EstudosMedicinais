@@ -70,3 +70,24 @@ export function pedirTexto({ titulo, rotulo, valor = '', textoConfirmar = 'Salva
 export function avisar({ titulo, mensagem }) {
   return abrir({ titulo, mensagem, botoes: [{ valor: 'ok', texto: 'Entendi', classe: 'principal', foco: true }] });
 }
+
+// Aviso rápido no canto inferior direito, que some sozinho (padrão: 3 segundos).
+// Um aviso novo substitui o anterior em vez de empilhar.
+let avisoRapido = null;
+export function notificar(mensagem, { duracao = 3000 } = {}) {
+  if (!avisoRapido) {
+    avisoRapido = document.createElement('div');
+    avisoRapido.className = 'aviso-rapido';
+    avisoRapido.setAttribute('role', 'status');
+    avisoRapido.setAttribute('aria-live', 'polite');
+    document.body.appendChild(avisoRapido);
+  }
+  const el = avisoRapido;
+  clearTimeout(el._timer);
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><span>${escapar(mensagem)}</span>`;
+  // Força o recálculo para a entrada animar também quando o aviso reaparece
+  el.classList.remove('visivel');
+  void el.offsetWidth;
+  el.classList.add('visivel');
+  el._timer = setTimeout(() => el.classList.remove('visivel'), duracao);
+}
