@@ -841,10 +841,12 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
    Ferramentas da sidebar: Análise ecológica × Assistente (js/vistas.js)
    =========================================================================== */
 .vista-assistente, .vista-minhas { display: none; }
+/* As etapas de "Nesta análise" só aparecem na tela da análise */
+:root[data-vista="assistente"] .titulo-etapas, :root[data-vista="assistente"] .sidebar-etapas,
+:root[data-vista="minhas"] .titulo-etapas, :root[data-vista="minhas"] .sidebar-etapas { display: none !important; }
 :root[data-vista="minhas"] .vista-minhas { display: block; }
 :root[data-vista="minhas"] .coluna-principal > .cabecalho-pagina,
 :root[data-vista="minhas"] main { display: none; }
-:root[data-vista="minhas"] .sidebar-etapas { opacity: .6; }
 
 /* Minhas análises em página cheia */
 .minhas-conteudo { width: 100%; max-width: 960px; margin: 0 auto 0 0; padding: 20px 32px 32px; }
@@ -865,7 +867,5 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista="assistente"] .vista-assistente { display: block; }
 :root[data-vista="assistente"] .cabecalho-pagina,
 :root[data-vista="assistente"] main { display: none; }
-/* No chat, as etapas da análise ficam esmaecidas (clicar nelas volta para a análise) */
-:root[data-vista="assistente"] .sidebar-etapas { opacity: .6; }
 
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
