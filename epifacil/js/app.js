@@ -124,8 +124,29 @@ function marcarAreaArquivo(situacao, titulo = '', detalhe = '') {
 
 const area = $('area-arquivo');
 area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('arrastando'); });
-// Só sai do modo "arrastando" quando o ponteiro deixa a área (e não ao passar por um filho dela)
-area.addEventListener('dragleave', (e) => { if (!area.contains(e.relatedTarget)) area.classList.remove('arrastando'); });
+// Só sai do modo "arrastando" quando o ponteiro deixa a área de fato. O Chrome nem sempre diz
+// para onde o ponteiro foi (relatedTarget vazio), então confere pela posição.
+area.addEventListener('dragleave', (e) => {
+  if (e.relatedTarget && area.contains(e.relatedTarget)) return;
+  const r = area.getBoundingClientRect();
+  const dentro = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+  if (!dentro) area.classList.remove('arrastando');
+});
+// Arquivo solto fora da área: sem isto o navegador abriria o arquivo no lugar do site,
+// e o trabalho em andamento se perderia. Fora da área o cursor mostra que não dá para soltar.
+const arrastandoArquivo = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+// (Quem aceita arquivos, como esta área e o chat do Assistente, já chamou preventDefault antes.)
+window.addEventListener('dragover', (e) => {
+  if (!arrastandoArquivo(e) || e.defaultPrevented) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'none';
+});
+window.addEventListener('drop', (e) => {
+  area.classList.remove('arrastando');
+  if (arrastandoArquivo(e) && !e.defaultPrevented) e.preventDefault();
+});
+// Arrasto cancelado (Esc)
+window.addEventListener('dragend', () => area.classList.remove('arrastando'));
 area.addEventListener('drop', (e) => {
   e.preventDefault();
   area.classList.remove('arrastando');
