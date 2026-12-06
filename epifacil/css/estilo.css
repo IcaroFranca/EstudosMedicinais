@@ -860,6 +860,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .vista-minhas .item-analise .acao svg { width: 16px; height: 16px; }
 .vista-minhas .item-analise.atual { box-shadow: inset 3px 0 0 var(--primaria); }
 :root[data-vista="assistente"] .vista-assistente { display: block; }
+/* Rodapé alinhado à coluna do chat (900 px, src/assistente/estilo.css) */
+:root[data-vista="assistente"] .rodape { max-width: calc(900px + 64px); }
 :root[data-vista="assistente"] .cabecalho-pagina,
 :root[data-vista="assistente"] main { display: none; }
 
