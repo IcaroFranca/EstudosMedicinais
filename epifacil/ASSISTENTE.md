@@ -37,6 +37,7 @@ Sem as variáveis do Supabase, o login fica desligado (aparece "login desligado"
 3. **Código por e-mail:** em *Authentication → Emails → Magic Link*, troque o texto do e-mail para mostrar o código. Por exemplo: `Seu código de acesso ao assistente: {{ .Token }}`. Sem isso, o Supabase manda um link em vez do código.
    - O envio de e-mails embutido no Supabase tem limite baixo (poucos por hora), suficiente para testar. Para o site público, configure um SMTP próprio (Resend, Brevo…) em *Authentication → Emails → SMTP Settings*.
 4. **Google:** no [Google Cloud Console](https://console.cloud.google.com), em *APIs e serviços → Credenciais*, crie um **ID do cliente OAuth** do tipo *Aplicativo da Web*, com o URI de redirecionamento `https://<seu-projeto>.supabase.co/auth/v1/callback`. Depois cole o ID e a chave secreta do cliente em *Authentication → Sign In / Providers → Google*, no Supabase.
+5. **Minhas análises na nuvem:** no *SQL Editor*, rode o arquivo [`supabase/analises.sql`](supabase/analises.sql). Ele cria a tabela `analises` com as regras de acesso (cada conta só vê as próprias análises). O mesmo login vale para o Assistente e para Minhas análises.
 
 ## Administradores
 

@@ -1,6 +1,6 @@
 /* Estilo do assistente (aba de chat). Tudo fica dentro de #assistente-raiz para não mexer no
    resto do EpiFácil, e as cores vêm das variáveis do tema do EpiFácil (claro e escuro). */
-#assistente-raiz {
+#assistente-raiz, .janela-login {
   --erro-fundo: color-mix(in srgb, var(--erro) 12%, transparent);
 
   .assistente { position: relative; max-width: 900px; margin: 0 auto; padding: 8px 0 0; }
@@ -167,6 +167,10 @@
     .boas-vindas h2 { font-size: 22px; }
     .balao-usuario { max-width: 92%; }
   }
+
+  /* Na janela de login de Minhas análises, o popup já é o cartão */
+  &.janela-login .login { padding: 0; }
+  &.janela-login .login-cartao { width: 100%; border: 0; box-shadow: none; background: none; }
 }
 
 @keyframes assistente-girar { to { transform: rotate(360deg); } }

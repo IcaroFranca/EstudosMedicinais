@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { supabase } from './supabase.ts';
 
 // Entrar sem senha: com a conta Google ou com um código de 6 dígitos enviado por e-mail
-export function TelaLogin() {
+// Usada no Assistente (tela cheia) e na janela de login de Minhas análises
+export function TelaLogin({
+  titulo = 'Entrar no assistente',
+  nota = 'Sem senha: entre com a sua conta Google ou receba um código por e-mail.',
+}: { titulo?: string; nota?: string } = {}) {
   const [email, setEmail] = useState('');
   const [codigo, setCodigo] = useState('');
   const [etapa, setEtapa] = useState<'email' | 'codigo'>('email');
@@ -62,8 +66,8 @@ export function TelaLogin() {
     <div className="login">
       <div className="login-cartao">
         <img src="/favicon.svg" alt="" width={36} height={36} />
-        <h1>Entrar no assistente</h1>
-        <p className="nota">Sem senha: entre com a sua conta Google ou receba um código por e-mail.</p>
+        <h1>{titulo}</h1>
+        <p className="nota">{nota}</p>
 
         <button type="button" className="botao-google" onClick={entrarComGoogle} disabled={ocupado}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>

@@ -7,7 +7,8 @@ import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
 import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
-import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise } from './historico.js';
+import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise, vaiParaNuvem } from './historico.js';
+import { nuvemLigada, situacaoNuvem, sair as sairDaConta } from './nuvem.js';
 import { confirmar, pedirTexto, avisar, notificar } from './dialogo.js';
 import { salvarRascunho, lerRascunho, apagarRascunho } from './rascunho.js';
 import { carregarIndicadores, buscarIndicadores, carregarLocais, buscarLocais, buscarDados } from './oms.js';
@@ -2075,19 +2076,23 @@ function guardarAnaliseAtual(ctx) {
 const ICONE_LAPIS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 
+const logado = () => !!situacaoNuvem().email;
+
 function desenharListaAnalises() {
   const el = $('lista-analises');
   const lista = listarAnalises();
+  if (estado.analiseAtualId && !lista.some((a) => a.id === estado.analiseAtualId)) estado.analiseAtualId = null;
   if (!lista.length) {
     el.innerHTML = estado.falhaAoSalvar
       ? '<p class="vazio">Este navegador não deixou salvar as análises.</p>'
-      : '<p class="vazio">Suas análises aparecem aqui depois de clicar em Analisar. Ficam salvas só neste navegador.</p>';
+      : `<p class="vazio">Suas análises aparecem aqui depois de clicar em Analisar.${nuvemLigada ? '' : ' Ficam salvas só neste navegador.'}</p>`;
     return;
   }
   el.innerHTML = lista.map((a) => {
     const data = new Date(a.atualizadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const soAqui = logado() && !vaiParaNuvem(a) ? ' · só aqui' : '';
     return `<div class="item-analise${a.id === estado.analiseAtualId ? ' atual' : ''}" data-id="${a.id}">
-      <button type="button" class="abrir" title="Abrir esta análise"><strong>${escapar(a.nome)}</strong><span>${data} · ${a.locais} ${a.locais === 1 ? 'local' : 'locais'}</span></button>
+      <button type="button" class="abrir" title="${soAqui ? 'Comparações de grupos têm dados por pessoa e ficam só neste navegador' : 'Abrir esta análise'}"><strong>${escapar(a.nome)}</strong><span>${data} · ${a.locais} ${a.locais === 1 ? 'local' : 'locais'}${soAqui}</span></button>
       <button type="button" class="acao renomear" aria-label="Renomear ${escapar(a.nome)}" title="Renomear">${ICONE_LAPIS}</button>
       <button type="button" class="acao excluir" aria-label="Excluir ${escapar(a.nome)}" title="Excluir">${ICONE_LIXEIRA}</button>
     </div>`;
@@ -2105,7 +2110,7 @@ $('lista-analises').addEventListener('click', async (e) => {
   } else if (e.target.closest('.excluir')) {
     const ok = await confirmar({
       titulo: 'Excluir análise?',
-      mensagem: `<strong>${escapar(analise.nome)}</strong> será apagada deste navegador. Não dá para desfazer.`,
+      mensagem: `<strong>${escapar(analise.nome)}</strong> será apagada ${logado() && vaiParaNuvem(analise) ? 'deste navegador e da sua conta' : 'deste navegador'}. Não dá para desfazer.`,
       textoConfirmar: 'Excluir',
       perigo: true,
     });
@@ -2135,6 +2140,42 @@ function abrirAnaliseSalva(analise) {
 }
 
 desenharListaAnalises();
+
+// Conta e nuvem: aviso acima da lista (entrar, sincronizando, sem conexão…)
+const ICONE_NUVEM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3 3 0 0 0 6 19z"/></svg>';
+const TEXTOS_NUVEM = {
+  sincronizando: 'Sincronizando…',
+  ok: 'Na sua conta',
+  offline: 'Sem conexão: ficam aqui e vão para a conta quando a internet voltar',
+  'sem-tabela': 'A nuvem ainda não está configurada (falta a tabela no Supabase)',
+  erro: 'Não consegui sincronizar agora. Ficam aqui e tento de novo',
+};
+function desenharConta() {
+  const el = $('conta-nuvem');
+  const { situacao, email } = situacaoNuvem();
+  el.classList.toggle('oculto', situacao === 'desligada' || situacao === 'conferindo');
+  if (situacao === 'fora') {
+    el.innerHTML = `<p>Ficam só neste navegador. <button type="button" class="link-acao" id="entrar-nuvem">Entre</button> para guardar na sua conta e abrir em outros aparelhos.</p>`;
+  } else if (email) {
+    const alerta = ['offline', 'sem-tabela', 'erro'].includes(situacao);
+    el.innerHTML = `<p class="${alerta ? 'nuvem-alerta' : ''}">${ICONE_NUVEM}<span>${escapar(TEXTOS_NUVEM[situacao] || '')}</span></p>
+      <p class="conta-linha"><span title="${escapar(email)}">${escapar(email)}</span><button type="button" class="link-acao" id="sair-nuvem">Sair</button></p>`;
+  }
+}
+$('conta-nuvem').addEventListener('click', async (e) => {
+  if (e.target.id === 'entrar-nuvem') (await import('../src/conta/login.tsx')).abrirLogin();
+  if (e.target.id === 'sair-nuvem') {
+    const ok = await confirmar({
+      titulo: 'Sair da conta?',
+      mensagem: 'As análises da sua conta saem deste navegador e continuam guardadas na nuvem. Entre de novo para vê-las.',
+      textoConfirmar: 'Sair',
+    });
+    if (ok) sairDaConta();
+  }
+});
+window.addEventListener('epifacil:nuvem', () => { desenharConta(); desenharListaAnalises(); });
+window.addEventListener('epifacil:analises', (e) => { if (e.detail?.origem === 'nuvem') desenharListaAnalises(); });
+desenharConta();
 
 // ---------------------------------------------------------------------------
 // Tema claro/escuro

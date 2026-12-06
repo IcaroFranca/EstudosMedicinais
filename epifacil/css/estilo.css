@@ -215,6 +215,18 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 
 /* Minhas análises */
 .lista-analises { display: flex; flex-direction: column; gap: 1px; }
+.conta-nuvem { margin: 0 0 6px; padding: 0 8px; font-size: 12px; line-height: 1.5; color: var(--texto-suave); }
+.conta-nuvem p { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.conta-nuvem p:has(#entrar-nuvem) { display: block; }
+.conta-nuvem svg { width: 14px; height: 14px; flex: none; }
+.conta-nuvem .nuvem-alerta { color: var(--texto); align-items: flex-start; }
+.conta-nuvem .nuvem-alerta svg { color: var(--alerta-borda); margin-top: 2px; }
+.conta-nuvem .conta-linha { justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.conta-nuvem .conta-linha span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--fonte-mono); font-size: 11px; }
+.janela-login { width: min(420px, calc(100vw - 32px)); padding: 0; }
+.fechar-login { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--texto-suave); cursor: pointer; }
+.fechar-login:hover { color: var(--texto); background: var(--ativo-fundo); }
+.fechar-login svg { width: 16px; height: 16px; }
 .lista-analises .vazio { margin: 0; padding: 0 8px; font-size: 12px; line-height: 1.5; color: var(--texto-suave); }
 .item-analise { display: flex; align-items: center; gap: 2px; border-radius: var(--raio); transition: background .15s; }
 .item-analise:hover, .item-analise.atual { background: var(--ativo-fundo); }
@@ -247,6 +259,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 :root[data-sidebar="recolhida"] .sidebar-em-breve,
 :root[data-sidebar="recolhida"] .sidebar-subitens,
 :root[data-sidebar="recolhida"] .lista-analises,
+:root[data-sidebar="recolhida"] .conta-nuvem,
 :root[data-sidebar="recolhida"] .botao-recolher span { display: none; }
 :root[data-sidebar="recolhida"] .sidebar nav { padding: 12px 8px; gap: 4px; }
 :root[data-sidebar="recolhida"] .sidebar-ferramenta,
@@ -647,7 +660,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   :root[data-sidebar="recolhida"] .sidebar-titulo,
   :root[data-sidebar="recolhida"] .sidebar-em-breve,
   :root[data-sidebar="recolhida"] .sidebar-subitens,
-  :root[data-sidebar="recolhida"] .lista-analises { display: revert; }
+  :root[data-sidebar="recolhida"] .lista-analises,
+  :root[data-sidebar="recolhida"] .conta-nuvem:not(.oculto) { display: revert; }
   :root[data-sidebar="recolhida"] .sidebar-marca { justify-content: flex-start; padding: 0 14px; }
   :root[data-sidebar="recolhida"] .sidebar-ferramenta,
   :root[data-sidebar="recolhida"] .sidebar-etapas > li > a { justify-content: flex-start; padding: 0 8px; min-height: 32px; }

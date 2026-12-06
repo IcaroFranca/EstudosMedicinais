@@ -15,7 +15,7 @@ Você envia a planilha (exportação do TabNet ou Excel) e a ferramenta:
 Outros recursos:
 
 - **Sidebar de navegação**, com o índice da análise, a seção visível em destaque e as etapas concluídas marcadas. No celular, vira um menu lateral.
-- **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
+- **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída. Quem entra na conta (Google ou código por e-mail) tem as análises guardadas também na nuvem (Supabase) e pode abri-las em outros aparelhos. Comparações de grupos têm uma linha por pessoa e ficam só no navegador. Veja [Minhas análises na nuvem](#minhas-análises-na-nuvem).
 - **Rascunho automático**: o que está na tela (planilha, colunas, filtros, opções e resultados) fica salvo neste navegador por 7 dias. Se a pessoa fechar a aba ou recarregar sem querer, a tela volta como estava. O botão Nova análise apaga o rascunho.
 - **Nova análise**: um botão limpa o arquivo, os filtros, as opções e os resultados para começar do zero, sem apagar Minhas análises.
 - **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
@@ -121,7 +121,8 @@ epifacil/
 │   ├── app.js          fluxo da página, webR, gráficos, mapa e relatório
 │   ├── vistas.js       troca entre as abas da sidebar
 │   ├── navegacao.js    sidebar: seção ativa, andamento e menu no celular
-│   ├── historico.js    Minhas análises (localStorage)
+│   ├── historico.js    Minhas análises (localStorage, a primeira cópia)
+│   ├── nuvem.js        sincroniza Minhas análises com o Supabase (com login)
 │   ├── rascunho.js     rascunho automático da tela (IndexedDB)
 │   ├── dados.js        leitura de planilhas e APIs do IBGE
 │   ├── textos.js       interpretações e textos do artigo
@@ -131,6 +132,8 @@ epifacil/
 │   ├── combo.js        caixa de busca com sugestões
 │   └── dialogo.js      popups (confirmar, renomear, avisos)
 ├── src/assistente/     aba Assistente (React): chat, ferramentas, login
+├── src/conta/login.tsx janela de login aberta por Minhas análises
+├── supabase/analises.sql  tabela e regras de acesso de Minhas análises
 ├── api/
 │   ├── oms.js          intermediário da OMS
 │   ├── tabnet.js       intermediário do TabNet
@@ -140,6 +143,20 @@ epifacil/
 ├── r/analises.R        funções estatísticas (só R base)
 └── public/exemplos/    planilha de exemplo com dados fictícios
 ```
+
+## Minhas análises na nuvem
+
+Sem login, tudo fica no navegador, como antes. Com login, `js/nuvem.js` sincroniza a lista com a tabela `analises` do Supabase:
+
+- O navegador continua sendo a primeira cópia: salva na hora e manda para a nuvem logo depois. Sem internet, guarda e envia quando a conexão voltar.
+- No primeiro login, as análises feitas sem conta neste navegador passam para a conta.
+- Ao voltar para a aba, busca o que mudou em outros aparelhos. Se a mesma análise mudou nos dois lugares, vale a mudança mais recente.
+- Excluir apaga também na nuvem e nos outros aparelhos.
+- Ao sair da conta, as análises dela saem deste navegador (útil em computador compartilhado). As que ainda não tinham sido enviadas ficam guardadas até a mesma conta entrar de novo.
+- Só vão para a nuvem dados agregados (ano, local, casos ou valores) e as opções. **Comparações de grupos** (uma linha por pessoa) ficam só no navegador, por causa da LGPD.
+- Cada conta só vê as próprias análises: quem garante é o RLS do Supabase, não a tela.
+
+**Configurar:** com o login já configurado (veja [ASSISTENTE.md](ASSISTENTE.md)), abra o *SQL Editor* do Supabase, cole o conteúdo de [`supabase/analises.sql`](supabase/analises.sql) e clique em *Run*. Não precisa de nenhuma variável nova. Enquanto a tabela não existir, a lista avisa que a nuvem não está configurada e tudo continua salvo no navegador.
 
 ## Validação
 
