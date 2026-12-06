@@ -764,7 +764,7 @@ const eFormato = (valor) => ({ campo: 'formato', valor });
 export const circulacao = {
   id: 'circulacao',
   titulo: 'Física da circulação',
-  disciplina: 'Biofísica · 1º ano',
+  disciplina: 'Biofísica',
   descricao: 'Mexa no raio do vaso e veja a resistência e o fluxo mudarem pela lei de Poiseuille. Comece pelo modo relativo; o modo com números serve para os exercícios.',
   icone: '<path d="M3 7c4 0 6-2 9-2s5 2 9 2M3 17c4 0 6 2 9 2s5-2 9-2"/><path d="M6 12h10m-3-3 3 3-3 3"/>',
   grupos: [

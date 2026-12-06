@@ -538,7 +538,7 @@ function criarPagina(def) {
 export const piramide = {
   id: 'piramide',
   titulo: 'Pirâmide etária',
-  disciplina: 'Saúde Coletiva · 1º ano',
+  disciplina: 'Saúde Coletiva',
   descricao: 'Escolha o Brasil, uma UF ou um município e o ano: a população por idade e sexo vem do TabNet e vira a pirâmide, com os indicadores demográficos.',
   icone: '<path d="M12 3v18"/><path d="M12 5H8M12 9H6M12 13H5M12 17H4M12 5h3M12 9h5M12 13h6M12 17h7"/>',
   criarPagina,

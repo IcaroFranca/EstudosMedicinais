@@ -237,7 +237,7 @@ const contagem = (id, rotulo, dica, unidade) => ({ id, rotulo, unidade, dica, mi
 export const indicadores = {
   id: 'indicadores',
   titulo: 'Indicadores de saúde',
-  disciplina: 'Saúde Coletiva · 1º ano',
+  disciplina: 'Saúde Coletiva',
   descricao: 'Preencha o que tiver: a calculadora mostra cada indicador que os dados permitem, com a conta, o intervalo de confiança e o que o número quer dizer. Considera o período de um ano.',
   icone: '<path d="M3 21h18"/><path d="M6 17v-5M11 17V7M16 17v-8M21 17V4"/>',
   grupos: [

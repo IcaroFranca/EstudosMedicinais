@@ -4,7 +4,7 @@
 // js/calculadoras/index.js.
 //
 // Definição:
-//   id, titulo, disciplina ('Biofísica · 1º ano'), descricao, icone (o miolo de um <svg> 24×24)
+//   id, titulo, disciplina ('Biofísica'; sem ano: cada faculdade ordena as disciplinas de um jeito), descricao, icone (o miolo de um <svg> 24×24)
 //   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, inteiro?, dica? }] }]
 //     (inteiro: contagens como população e óbitos; aceita ponto de milhar, "250.000")
 //     unidades?: [{ id, rotulo, de?(base), para?(x) }] troca o texto da unidade por um seletor; o valor

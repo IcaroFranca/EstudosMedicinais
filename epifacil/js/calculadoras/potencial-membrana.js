@@ -129,7 +129,7 @@ const concentracao = (id, rotulo, min, max, dica, log = false) => ({ id, rotulo,
 export const potencialMembrana = {
   id: 'potencial-membrana',
   titulo: 'Potencial de membrana',
-  disciplina: 'Biofísica · 1º ano',
+  disciplina: 'Biofísica',
   descricao: 'Mexa nas concentrações e nas permeabilidades e veja o potencial de equilíbrio de cada íon (Nernst) e o potencial da membrana (Goldman) mudarem na hora.',
   icone: '<path d="M2 12h3l2-6 3 12 3-9 2 3h7"/>',
   grupos: [

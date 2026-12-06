@@ -369,7 +369,7 @@ const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')}
 export const acidoBase = {
   id: 'acido-base',
   titulo: 'Ácido-base',
-  disciplina: 'Biofísica · 1º ano',
+  disciplina: 'Biofísica',
   descricao: 'Digite a gasometria arterial e veja a interpretação passo a passo: coerência dos valores, distúrbio primário, compensação, ânion gap e delta/delta.',
   icone: '<path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/><path d="M7 15h10"/>',
   grupos: [
