@@ -165,7 +165,7 @@ export function criarPaginaCalculadora(def) {
   const naBase = (c, x) => (x == null || Number.isNaN(x) ? x : unidadeDe(c)?.para?.(x) ?? x);
   const naTela = (c, base) => unidadeDe(c)?.de?.(base) ?? base;
   const textoNaTela = (c, base) => {
-    const x = Number(naTela(c, base).toFixed(2));
+    const x = arredondarParaTela(naTela(c, base));
     return fmt(x, c.inteiro ? 0 : casasDe(x));
   };
   // Escreve no campo um valor que está na base
@@ -438,12 +438,21 @@ export function criarPaginaCalculadora(def) {
 function tresAlgarismos(x) {
   if (x === 0) return 0;
   const casas = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(x))));
-  return Number(x.toFixed(Math.min(casas, 8)));
+  return Number(x.toFixed(Math.min(casas, 12)));
 }
 
-function casasDe(x) {
-  const s = String(x);
-  return s.includes('.') ? s.split('.')[1].length : 0;
+// Para escrever no campo: duas casas a partir de 1 (37,5 · 310,15); abaixo de 1, três algarismos
+// significativos, senão 0,0001 virava 0 (Ca²⁺ de dentro da célula, fluxo num capilar)
+export function arredondarParaTela(x) {
+  if (x === 0 || Math.abs(x) >= 1) return Number(x.toFixed(2));
+  return Number(x.toPrecision(3));
+}
+
+// Casas decimais de um número já arredondado (também os bem pequenos, que o String escreve como 1e-7)
+export function casasDe(x) {
+  if (x === 0 || !Number.isFinite(x)) return 0;
+  for (let casas = 0; casas <= 12; casas++) if (Math.abs(Number(x.toFixed(casas)) - x) < Math.abs(x) * 1e-9) return casas;
+  return 12;
 }
 
 function juntar(lista) {
