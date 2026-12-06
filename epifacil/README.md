@@ -16,6 +16,7 @@ Outros recursos:
 
 - **Sidebar de navegação**, com o índice da análise, a seção visível em destaque e as etapas concluídas marcadas. No celular, vira um menu lateral.
 - **Minhas análises**: cada análise fica salva neste navegador e pode ser reaberta, renomeada ou excluída.
+- **Nova análise**: um botão limpa o arquivo, os filtros, as opções e os resultados para começar do zero, sem apagar Minhas análises.
 - **Gráfico de tendência por local**, com os pontos de cada ano e a reta da regressão.
 - Gráficos e mapa para baixar em PNG de alta resolução, nas cores do tema da tela (claro ou escuro). O relatório em PDF sai sempre claro.
 - Tema claro ou escuro: abre no tema do sistema e um botão (sol/lua) alterna entre os dois.

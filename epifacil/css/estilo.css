@@ -300,6 +300,13 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .cabecalho-pagina { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .cabecalho-pagina h1 { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.025em; }
 .cabecalho-pagina p { margin: 4px 0 0; color: var(--texto-suave); font-size: .93rem; }
+/* Nova análise: limpa a tela para começar de novo */
+.botao.botao-limpar {
+  flex: none; width: auto; gap: 8px; margin: 0; padding: 0 14px;
+  background: var(--cartao); color: var(--texto); border-color: var(--borda); box-shadow: var(--sombra);
+}
+.botao.botao-limpar:hover { background: var(--ativo-fundo); }
+.botao.botao-limpar svg { width: 16px; height: 16px; }
 
 /* Conteúdo centralizado na área à direita da sidebar */
 main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; }

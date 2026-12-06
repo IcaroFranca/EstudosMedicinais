@@ -2180,6 +2180,74 @@ consultaEscuro.addEventListener('change', aplicarTema);
 aplicarTema();
 
 // ---------------------------------------------------------------------------
+// Nova análise: limpa arquivo, filtros, opções e resultados (Minhas análises fica intacto)
+// ---------------------------------------------------------------------------
+// Fotografa a tela como ela é ao abrir o site e, ao limpar, volta para essa foto. Assim qualquer
+// campo novo entra na limpeza sem precisar lembrar de incluí-lo aqui.
+const telaInicial = (() => {
+  const raiz = document.querySelector('main');
+  const elementos = [...raiz.querySelectorAll('[id]')];
+  return {
+    classes: elementos.map((el) => [el, el.className, el.disabled]),
+    // Só o conteúdo de "folhas" (sem nenhum elemento com id dentro), que é o que o código preenche;
+    // os ouvintes de eventos ficam presos a elementos com id, que assim não são recriados.
+    conteudos: elementos.filter((el) => !el.querySelector('[id]')).map((el) => [el, el.innerHTML]),
+    campos: [...raiz.querySelectorAll('input, select, textarea')].map((el) => [el, el.value, el.checked]),
+    atributos: [...raiz.querySelectorAll('[aria-expanded]')].map((el) => [el, el.getAttribute('aria-expanded')]),
+  };
+})();
+
+const temAlgoNaTela = () => !!(estado.arquivo || estado.registros || tn.tabela || oms.indicador
+  || [...document.querySelectorAll('main input[type="text"]')].some((i) => i.value.trim()));
+
+function limparTudo() {
+  // Gráficos primeiro: o Chart.js fica preso aos canvas que vão ser limpos
+  for (const chave of Object.keys(graficos)) { graficos[chave]?.destroy(); graficos[chave] = null; }
+
+  for (const [el, html] of telaInicial.conteudos) if (el.innerHTML !== html) el.innerHTML = html;
+  for (const [el, classe, desativado] of telaInicial.classes) {
+    el.className = classe;
+    if ('disabled' in el) el.disabled = desativado;
+  }
+  for (const [el, valor, marcado] of telaInicial.campos) {
+    if (el.type === 'file') el.value = '';
+    else if (el.type === 'checkbox' || el.type === 'radio') el.checked = marcado;
+    else el.value = valor;
+  }
+  for (const [el, valor] of telaInicial.atributos) el.setAttribute('aria-expanded', valor);
+
+  Object.assign(estado, {
+    registros: null, tabelaLonga: null, ignorados: [], ultimo: null, arquivo: null, nomeArquivo: '',
+    modo: undefined, meta: null, perfil: null, contextoColunas: null, analiseAtualId: null,
+  });
+  tn.tabela = null; tn.formulario = null;
+  oms.indicador = null; oms.locais = [];
+
+  marcarAreaArquivo(null);
+  atualizarNavegacao({ temDados: false, analisado: false });
+  desenharListaAnalises();
+  $('arquivo-status').textContent = 'Tela limpa. Pode começar uma nova análise.';
+  $('etapa-dados').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('limpar-tudo').addEventListener('click', async () => {
+  if (/…$/.test($('analisar').textContent)) {
+    await avisar({ titulo: 'Análise em andamento', mensagem: 'Espere a análise terminar para começar uma nova.' });
+    return;
+  }
+  if (temAlgoNaTela()) {
+    const ok = await confirmar({
+      titulo: 'Começar uma nova análise?',
+      mensagem: 'O arquivo, os filtros, as opções e os resultados saem da tela. As análises em <strong>Minhas análises</strong> continuam salvas.',
+      textoConfirmar: 'Limpar tudo',
+      perigo: true,
+    });
+    if (!ok) return;
+  }
+  limparTudo();
+});
+
+// ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------
 function agrupar(lista, chave) {
