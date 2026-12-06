@@ -10,6 +10,7 @@
 // que o ecocardiograma usa para estimar o gradiente de uma estenose valvar.
 
 import { fmt } from './estrutura.js';
+import { criarTubo2D } from './tubo2d.js';
 
 const MMHG = 133.322;      // Pa
 const DENSIDADE = 1060;    // kg/m³, sangue
@@ -686,6 +687,59 @@ export function graficoCirculacao(v) {
   };
 }
 
+// ---- Tubo animado (tubo2d.js) ----
+// No modo relativo, a animação mostra o estreitamento num trecho só, como numa artéria média com
+// Reynolds de 200 antes dele: o jato passa de 400 (turbulência na saída) com o raio pela metade.
+const RE_ARTERIA_MEDIA = 200;
+
+/** O que o tubo animado mostra em cada modo. null esconde o tubo (no modo Laplace). */
+export function tuboCirculacao(v, r) {
+  const base = {
+    titulo: 'O fluxo no tubo',
+    descricao: 'Visto de lado. As setas mostram o perfil de velocidade: rápido no centro, quase parado junto à parede.',
+  };
+  const limitar = (x) => Math.max(0.15, Math.min(1.5, x));
+  if (v.modo === 'laplace') return null;
+  if (v.modo === 'relativo') {
+    const f = limitar(v.raioRel / 100);
+    if (f >= 0.999 && f <= 1.001) return { ...base, estreitamento: 1, turbulencia: 'nenhuma', legenda: 'Sem estreitamento: o sangue corre em camadas, com o perfil parabólico. É o fluxo laminar.' };
+    if (f > 1) return { ...base, estreitamento: f, turbulencia: 'nenhuma', legenda: `No trecho dilatado, com o raio a ${pct(f)}, a área é maior e o sangue passa ${n(f ** 2)} vezes mais devagar.` };
+    const turbulento = RE_ARTERIA_MEDIA / f >= RE_JATO;
+    return {
+      ...base, estreitamento: f, turbulencia: turbulento ? 'depois' : 'nenhuma',
+      legenda: `Aqui o estreitamento aparece num trecho só, como uma estenose. Com o raio a ${pct(f)}, a área cai a ${pct(f ** 2)} e o sangue passa ${n(1 / f ** 2)} vezes mais rápido nele (continuidade). ${turbulento ? 'Logo depois, o jato se desfaz em redemoinhos: é o sopro.' : 'O fluxo continua laminar.'} (Ilustrativo: uma artéria média, com Reynolds de 200 antes do estreitamento.)`,
+    };
+  }
+  if (v.modo === 'estenose') {
+    const f = limitar(v.diametroEstreito / v.diametro);
+    const reJato = reynoldsDe(r.velocidadeEstreita, v.diametroEstreito, VISC_NORMAL);
+    const turbulento = reJato >= RE_JATO;
+    return {
+      ...base, estreitamento: f, turbulencia: turbulento ? 'depois' : 'nenhuma',
+      legenda: `No trecho estreito, o sangue passa de ${n(v.velocidade)} para ${n(r.velocidadeEstreita)} m/s. ${turbulento ? `O jato, com Reynolds de ${n(reJato)}, se desfaz em redemoinhos logo depois: é o sopro.` : 'O jato ainda é lento demais para virar turbulento.'}${f < 1 / 3 ? ' (Na animação, a aceleração foi limitada a 9 vezes.)' : ''}`,
+    };
+  }
+  if (v.modo === 'reynolds') {
+    const turbulento = r.regime === 'turbulento';
+    if ((v.local ?? 'reto') === 'jato') {
+      return {
+        ...base, estreitamento: 0.5, turbulencia: turbulento ? 'depois' : 'nenhuma',
+        legenda: turbulento ? `Reynolds de ${n(r.reynolds)} na saída do estreitamento: acima de ${RE_JATO}, o jato se desfaz em redemoinhos.` : `Reynolds de ${n(r.reynolds)}: abaixo de ${RE_JATO}, mesmo na saída do estreitamento o fluxo continua laminar.`,
+      };
+    }
+    return {
+      ...base, estreitamento: 1, turbulencia: turbulento ? 'toda' : 'nenhuma',
+      legenda: turbulento ? `Reynolds de ${n(r.reynolds)}: acima de ${fmt(RE_RETO, 0)}, o fluxo fica turbulento mesmo no trecho reto, e o perfil achata.` : `Reynolds de ${n(r.reynolds)}: abaixo de ${fmt(RE_RETO, 0)}, o fluxo é laminar, em camadas.`,
+    };
+  }
+  // Com números: um vaso reto
+  const turbulento = r.regime === 'turbulento';
+  return {
+    ...base, estreitamento: 1, turbulencia: turbulento ? 'toda' : 'nenhuma',
+    legenda: turbulento ? `Reynolds de ${n(r.reynolds)}: o fluxo fica turbulento no vaso inteiro.` : `Reynolds de ${n(r.reynolds)}: fluxo laminar, com o perfil parabólico da lei de Poiseuille.`,
+  };
+}
+
 const RELATIVO = { modo: 'relativo' };
 const ABSOLUTO = { modo: 'absoluto' };
 const eModo = (valor) => ({ campo: 'modo', valor });
@@ -804,6 +858,7 @@ export const circulacao = {
   ],
   calcular: (valores) => calcularCirculacao(valores),
   grafico: (valores) => graficoCirculacao(valores),
+  visual: { criar: criarTubo2D, spec: (valores, resultado) => tuboCirculacao(valores, resultado) },
   referencias: [
     'Hall JE, Hall ME. Guyton e Hall: tratado de fisiologia médica. 14. ed. Rio de Janeiro: Guanabara Koogan; 2021. Cap. 14.',
     'Pries AR, Neuhaus D, Gaehtgens P. Blood viscosity in tube flow: dependence on diameter and hematocrit. Am J Physiol. 1992;263(6 Pt 2):H1770-8.',

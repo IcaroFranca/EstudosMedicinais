@@ -230,3 +230,22 @@ test('gráficos do Laplace', () => {
   const vaso = graficoCirculacao(exemplo('Aneurisma de aorta'));
   assert.equal(vaso.x.max, 50); // 1,5 × 30 → 50
 });
+
+test('tubo animado: o que cada modo mostra', async () => {
+  const { tuboCirculacao } = await import('./circulacao.js');
+  const tubo = (nome) => { const v = { viscosidade: null, hematocrito: null, local: 'reto', ...exemplo(nome) }; return tuboCirculacao(v, calcularCirculacao(v)); };
+  // Relativo: raio pela metade → estreitamento 0,5 com turbulência depois (200 ÷ 0,5 = 400)
+  const metade = tubo('Raio pela metade');
+  assert.equal(metade.estreitamento, 0.5);
+  assert.equal(metade.turbulencia, 'depois');
+  assert.equal(tubo('Vasoconstrição de 10%').turbulencia, 'nenhuma');
+  // Estenose aórtica: jato turbulento depois da valva
+  assert.equal(tubo('Estenose aórtica grave').turbulencia, 'depois');
+  // Reynolds: anemia turbulenta no trecho reto; braquial laminar; medida da pressão no jato
+  assert.equal(tubo('Sopro da anemia').turbulencia, 'toda');
+  assert.equal(tubo('Braquial sem manguito').turbulencia, 'nenhuma');
+  assert.equal(tubo('Medida da pressão').estreitamento, 0.5);
+  // Com números: vaso reto; Laplace: sem tubo
+  assert.equal(tubo('Carótida').estreitamento, 1);
+  assert.equal(tubo('Aorta normal'), null);
+});
