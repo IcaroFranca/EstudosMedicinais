@@ -126,9 +126,15 @@ export function criarCartao3D(config) {
   const palco = el('div', { class: 'mol-palco', role: 'img' });
   const aviso = el('p', { class: 'mol-aviso' }, 'Carregando o modelo 3D…');
   const botaoTelaCheia = el('button', { type: 'button', class: 'mol-tela-cheia', onclick: () => alternarTelaCheia() });
+  // Volta à orientação com que a molécula abriu (depois de girar, mover ou aproximar)
+  const botaoReorientar = el('button', {
+    type: 'button', class: 'mol-tela-cheia mol-reorientar', 'aria-label': 'Voltar à orientação original', title: 'Voltar à orientação original',
+    onclick: () => reorientar(),
+  });
+  botaoReorientar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
   const moldura = el('div', { class: 'mol-moldura' }, palco, aviso,
     el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · botão direito move · clique para ver o nome'),
-    botaoTelaCheia);
+    botaoReorientar, botaoTelaCheia);
   const etiqueta = el('div', { class: 'mol-etiqueta', hidden: true, role: 'status' });
   moldura.append(etiqueta);
 
@@ -432,6 +438,7 @@ export function criarCartao3D(config) {
       else {
         viewer.zoomTo();
         if (molecula.afastar) viewer.zoom(molecula.afastar);
+        vistaInicial = viewer.getView();
       }
       viewer.render();
       antes?.();
@@ -476,7 +483,7 @@ export function criarCartao3D(config) {
           : null,
         molecula.vistas?.length
           ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Vista'),
-            seletor('Vista', molecula.vistas, (v) => focar(v)))
+            (seletorVista = seletor('Vista', molecula.vistas, (v) => focar(v))))
           : null,
       ].filter(Boolean));
       legenda.replaceChildren(...molecula.legenda.map((l) => el('li', {},
@@ -529,6 +536,32 @@ export function criarCartao3D(config) {
 
   let reacao = null;
   let seletorEstado = null;
+  let seletorVista = null;
+  let vistaInicial = null;
+
+  // Desliza a câmera de volta à vista com que a molécula abriu: posição e zoom em linha reta, giro
+  // pelo caminho mais curto (quaternion normalizado)
+  function reorientar() {
+    if (!viewer || !vistaInicial) return;
+    pararInercia();
+    seletorVista?.marcar(0);
+    const de = viewer.getView();
+    const para = [...vistaInicial];
+    if (de[4] * para[4] + de[5] * para[5] + de[6] * para[6] + de[7] * para[7] < 0) for (let i = 4; i < 8; i++) para[i] = -para[i];
+    if (devagar()) { viewer.setView(para); viewer.render(); return; }
+    const inicio = performance.now();
+    const quadro = (agora) => {
+      const t = Math.min(1, (agora - inicio) / 550);
+      const e = 1 - (1 - t) ** 3;
+      const v = de.map((x, i) => x + (para[i] - x) * e);
+      const n = Math.hypot(v[4], v[5], v[6], v[7]) || 1;
+      for (let i = 4; i < 8; i++) v[i] /= n;
+      viewer.setView(v);
+      viewer.render();
+      if (t < 1) requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+  }
   let iniciado = false;
   const alvoDe = (r) => (r ? `${r.molecula}:${r.estado ?? ''}` : '');
   function reagir(valores, contexto) {

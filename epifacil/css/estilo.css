@@ -1201,3 +1201,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-unidade-escolha:hover { border-color: var(--borda-forte); }
 .calc-unidade-escolha:focus-visible { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px var(--anel); }
 @supports (appearance: base-select) { .calc-unidade-escolha { padding: 0 6px 0 8px; gap: 4px; } }
+/* Voltar à orientação original: ao lado do botão de tela cheia */
+.mol-tela-cheia.mol-reorientar { right: 48px; }
+.mol-moldura:fullscreen .mol-tela-cheia.mol-reorientar, .mol-moldura.cobrindo .mol-tela-cheia.mol-reorientar { right: 56px; }
+.mol-dica { max-width: calc(100% - 104px); }
