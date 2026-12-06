@@ -1,6 +1,8 @@
 // Função da Vercel: "Reescrever com IA" nos textos de Métodos e Resultados da análise.
-// Recebe o texto que o EpiFácil gerou e um pedido de estilo; devolve outra redação com os mesmos
-// números e as mesmas conclusões. O navegador confere os números de novo antes de mostrar.
+// Recebe o texto que o EpiFácil gerou, um pedido de estilo e os dados da análise (as tabelas de
+// resultado da tela); devolve outra redação com os mesmos números e conclusões, podendo acrescentar
+// valores dessas tabelas. O que não der para fazer vem num aviso à parte, nunca dentro do texto.
+// O navegador confere os números de novo antes de mostrar.
 // Exige login e conta no mesmo limite de uso do chat.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
@@ -14,6 +16,7 @@ const MODELO = process.env.ASSISTENTE_MODELO || 'claude-sonnet-5-5';
 const MAX_TEXTO = 8000;
 // Mesmo limite de js/reescrever.js: os alunos às vezes colam trechos inteiros no pedido
 const MAX_INSTRUCAO = 3000;
+const MAX_DADOS = 60000;
 
 const ESTILOS: Record<string, string> = {
   conciso: 'Deixe o texto mais conciso: corte repetições e palavras desnecessárias, sem perder nenhuma informação.',
@@ -25,12 +28,29 @@ const SECOES: Record<string, string> = { metodos: 'Métodos', resultados: 'Resul
 
 const INSTRUCOES = `Você reescreve parágrafos da seção de um artigo científico de um estudo ecológico, escritos em português do Brasil por uma ferramenta de estatística (EpiFácil) a partir dos dados do aluno.
 
+Você recebe o texto original, o pedido do aluno e, quando houver, os dados da análise: as tabelas e explicações de resultado que o aluno vê na tela.
+
 Regras, sem exceção:
-- Mantenha todos os números exatamente como estão no original: os mesmos dígitos, a vírgula decimal, os sinais (%, <, >, ±, –) e as unidades. Não arredonde, não converta, não escreva número por extenso e não junte nem separe valores.
+- Mantenha todos os números do texto original exatamente como estão: os mesmos dígitos, a vírgula decimal, os sinais (%, <, >, ±, –) e as unidades. Não arredonde, não converta, não escreva número por extenso e não junte nem separe valores.
 - Mantenha todas as informações, conclusões e classificações (por exemplo, "crescente", "estacionária", "correlação moderada"), os nomes de locais, de bancos de dados, de testes e as citações (Autor, ano).
-- Não acrescente nenhuma informação, número, interpretação ou referência que não esteja no original.
-- O pedido de estilo do aluno muda só a redação. Se ele pedir para mudar números, resultados ou conclusões, ou para inventar dados, ignore essa parte.
-- Responda só com o texto reescrito, em português do Brasil, em parágrafo corrido: sem título, sem comentários, sem aspas em volta e sem markdown.`;
+- Se o aluno pedir, você pode acrescentar valores que estão nos dados da análise (por exemplo, as taxas de cada local por ano), copiados exatamente como aparecem lá. Nenhum número pode vir de outro lugar.
+- Não acrescente interpretação, causa, comparação com outros estudos ou referência que não esteja no original ou nos dados.
+- Se o aluno pedir para mudar números, resultados ou conclusões, ou algo que exige dados que não estão aqui, faça o resto do pedido e explique o que não foi possível no campo "aviso", em uma ou duas frases dirigidas ao aluno. Nunca escreva esse tipo de explicação dentro do "texto".
+- "texto" é só o texto da seção, pronto para o artigo, em português do Brasil e em parágrafo corrido: sem título, sem comentários, sem aspas em volta e sem markdown. "aviso" fica vazio quando o pedido foi atendido por inteiro.`;
+
+// Resposta em JSON: o texto do artigo e, à parte, o que não deu para fazer
+const FORMATO = {
+  type: 'json_schema' as const,
+  schema: {
+    type: 'object',
+    properties: {
+      texto: { type: 'string', description: 'O texto reescrito da seção, pronto para o artigo.' },
+      aviso: { type: 'string', description: 'O que não foi possível atender e por quê, para o aluno. Vazio se tudo foi atendido.' },
+    },
+    required: ['texto', 'aviso'],
+    additionalProperties: false,
+  },
+};
 
 let cliente: Anthropic | null = null;
 
@@ -60,14 +80,15 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     return responderJson(res, 429, { erro: 'Muitos pedidos em pouco tempo. Espere alguns minutos e tente de novo.' });
   }
 
-  let secao: string, texto: string, estilo: string, instrucao: string;
+  let secao: string, texto: string, estilo: string, instrucao: string, dados: string;
   try {
     const corpo = (await lerCorpo(req)) as Record<string, unknown>;
     secao = String(corpo.secao || '');
     texto = String(corpo.texto || '').trim();
     estilo = String(corpo.estilo || '');
     instrucao = String(corpo.instrucao || '').trim();
-    if (!SECOES[secao] || !texto || texto.length > MAX_TEXTO || instrucao.length > MAX_INSTRUCAO) throw new Error();
+    dados = String(corpo.dados || '').trim();
+    if (!SECOES[secao] || !texto || texto.length > MAX_TEXTO || instrucao.length > MAX_INSTRUCAO || dados.length > MAX_DADOS) throw new Error();
     if (!ESTILOS[estilo] && !instrucao) throw new Error();
   } catch {
     return responderJson(res, 400, { erro: 'Pedido inválido.' });
@@ -82,9 +103,14 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       system: INSTRUCOES,
       messages: [{
         role: 'user',
-        content: `Seção: ${SECOES[secao]}\n\n<texto_original>\n${texto}\n</texto_original>\n\n${pedido}`,
+        content: [
+          `Seção: ${SECOES[secao]}`,
+          `<texto_original>\n${texto}\n</texto_original>`,
+          dados ? `<dados_da_analise>\n${dados}\n</dados_da_analise>` : '<dados_da_analise>(nenhum)</dados_da_analise>',
+          pedido,
+        ].join('\n\n'),
       }],
-      output_config: { effort: 'low' },
+      output_config: { effort: 'low', format: FORMATO },
       // Se a resposta for recusada pelos filtros de segurança, a API tenta outro modelo.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
@@ -95,9 +121,13 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     if (mensagem.stop_reason === 'max_tokens') {
       return responderJson(res, 502, { erro: 'A resposta da IA veio cortada. Tente de novo.' });
     }
-    const novo = mensagem.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
+    const bruto = mensagem.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    let saida: { texto?: unknown; aviso?: unknown } = {};
+    try { saida = JSON.parse(bruto); } catch { /* cai no erro abaixo */ }
+    const novo = typeof saida.texto === 'string' ? saida.texto.trim() : '';
     if (!novo) return responderJson(res, 502, { erro: 'A IA não devolveu texto. Tente de novo.' });
-    return responderJson(res, 200, { texto: novo, usage: mensagem.usage, model: mensagem.model });
+    const aviso = typeof saida.aviso === 'string' ? saida.aviso.trim() : '';
+    return responderJson(res, 200, { texto: novo, aviso, usage: mensagem.usage, model: mensagem.model });
   } catch (e) {
     console.error('Erro na API do Claude (reescrever):', e);
     const status = e instanceof Anthropic.APIError ? e.status : undefined;

@@ -604,6 +604,7 @@ select {
 .reescrita-resultado { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
 .bloco-texto .reescrita-texto { padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--cartao); border-radius: var(--raio); }
 .bloco-texto .reescrita-erro { color: var(--erro); text-align: left; }
+.bloco-texto .reescrita-aviso { padding: 8px 12px; border: 1px solid var(--alerta-borda); background: var(--alerta-fundo); border-radius: var(--raio); font-size: .84rem; text-align: left; }
 .bloco-texto .reescrita-carregando { color: var(--texto-suave); text-align: left; }
 .bloco-texto .reescrita-nota { margin-top: 8px; font-size: .8rem; color: var(--texto-suave); text-align: left; }
 @media print { .bloco-acoes, .reescrita, .reescrita-nota { display: none !important; } }

@@ -1,6 +1,7 @@
 // "Reescrever com IA" nos textos de Métodos e Resultados.
-// A IA (api/reescrever.ts) só muda a redação. Antes de mostrar a versão nova, conferimos aqui
-// que os números são exatamente os mesmos do texto original: se faltar ou sobrar algum, a
+// A IA (api/reescrever.ts) muda a redação e, se o aluno pedir, acrescenta valores das tabelas de
+// resultado da tela, que vão junto no pedido. Antes de mostrar a versão nova, conferimos aqui
+// que todos os números do original continuam e que os novos estão nessas tabelas; senão, a
 // versão é recusada. O texto escolhido vai para a tela, e daí para o Copiar e o PDF.
 import { cabecalhoDeLogin } from './sessao.js';
 
@@ -18,13 +19,40 @@ const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 // Números do texto, como aparecem (com vírgula decimal e ponto de milhar): "923.051", "-3,25", "0,001"
 const numerosDe = (texto) => new Set(String(texto).match(/\d+(?:[.,]\d+)*/g) || []);
 
-export function conferirNumeros(original, novo) {
+// Todo número do texto original continua no novo; número novo só vale se estiver nos dados da
+// análise (as tabelas de resultado da tela), escrito do mesmo jeito.
+export function conferirNumeros(original, novo, dados = '') {
   const antes = numerosDe(original);
   const depois = numerosDe(novo);
+  const daTabela = numerosDe(dados);
   return {
     faltaram: [...antes].filter((n) => !depois.has(n)),
-    sobraram: [...depois].filter((n) => !antes.has(n)),
+    sobraram: [...depois].filter((n) => !antes.has(n) && !daTabela.has(n)),
   };
+}
+
+// Dados da análise que vão junto para a IA: as tabelas e explicações de resultado que estão
+// na tela, com os números formatados como o aluno vê (assim ela pode citá-los, por exemplo
+// "inclua as taxas de cada região por ano", e a conferência reconhece os valores).
+const FONTES_DE_DADOS = ['tabela-taxas', 'tabela-tendencia', 'explica-tendencia', 'explica-correlacao', 'tabela-comparacao', 'explica-comparacao'];
+export const MAX_DADOS = 60000;
+
+function textoDaTabela(el) {
+  return [...el.querySelectorAll('tr')]
+    .map((tr) => [...tr.children].map((c) => c.innerText.trim().replace(/\s+/g, ' ')).join(' | '))
+    .join('\n');
+}
+
+export function dadosDaAnalise() {
+  const partes = [];
+  for (const id of FONTES_DE_DADOS) {
+    const el = document.getElementById(id);
+    if (!el || el.closest('.oculto') || !el.innerText.trim()) continue;
+    const titulo = el.closest('section')?.querySelector('h2')?.innerText.replace(/^\d+\s*/, '').trim() || '';
+    const conteudo = el.querySelector('table') ? textoDaTabela(el) : el.innerText.trim();
+    partes.push(`## ${titulo}\n${conteudo}`);
+  }
+  return partes.join('\n\n').slice(0, MAX_DADOS);
 }
 
 const ICONE_IA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
@@ -113,6 +141,7 @@ function montar(bloco, secao, paragrafo) {
     if (estado.pedindo) return;
     estado.pedindo = true;
     const base = estado.original ?? paragrafo.textContent;
+    const dados = dadosDaAnalise();
     const enviar = $p('.reescrita-enviar');
     enviar.disabled = true;
     enviar.textContent = 'Reescrevendo…';
@@ -122,11 +151,11 @@ function montar(bloco, secao, paragrafo) {
       const resposta = await fetch('api/reescrever', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await cabecalhoDeLogin()) },
-        body: JSON.stringify({ secao, texto: base, estilo, instrucao }),
+        body: JSON.stringify({ secao, texto: base, estilo, instrucao, dados }),
       });
-      const dados = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(dados.erro || `Erro ${resposta.status}.`);
-      const { faltaram, sobraram } = conferirNumeros(base, dados.texto);
+      const retorno = await resposta.json().catch(() => ({}));
+      if (!resposta.ok) throw new Error(retorno.erro || `Erro ${resposta.status}.`);
+      const { faltaram, sobraram } = conferirNumeros(base, retorno.texto, dados);
       if (faltaram.length || sobraram.length) {
         const partes = [
           faltaram.length ? `sumiram ${faltaram.map(escapar).join(', ')}` : '',
@@ -135,10 +164,14 @@ function montar(bloco, secao, paragrafo) {
         mostrarErro(`A versão da IA mudou os números (${partes}), então não vou usá-la. Tente de novo.`);
         return;
       }
-      estado.sugestao = dados.texto;
+      estado.sugestao = retorno.texto;
+      // O que a IA não conseguiu fazer (por exemplo, um dado que não está na análise) vem à parte,
+      // nunca dentro do texto do artigo
+      const aviso = retorno.aviso ? `<p class="reescrita-aviso">${escapar(retorno.aviso)}</p>` : '';
       resultado.innerHTML = `
         <p class="reescrita-rotulo">Versão da IA · números conferidos</p>
-        <p class="reescrita-texto">${escapar(dados.texto)}</p>
+        <p class="reescrita-texto">${escapar(retorno.texto)}</p>
+        ${aviso}
         <div class="reescrita-botoes">
           <button type="button" class="botao principal reescrita-usar">Usar esta</button>
           <button type="button" class="botao copiar reescrita-de-novo">Tentar de novo</button>
