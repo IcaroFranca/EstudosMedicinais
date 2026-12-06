@@ -4,6 +4,8 @@
 //   com números: ΔP em mmHg, raio em mm, comprimento em cm e viscosidade em mPa·s (= cP).
 // A viscosidade pode sair do hematócrito, e há vasos iguais em paralelo (o leito capilar).
 // O Reynolds fica no modo com números, porque precisa da velocidade de verdade.
+// O modo estenose é o da continuidade (A₁v₁ = A₂v₂) e do Bernoulli simplificado (ΔP = 4v²), a conta
+// que o ecocardiograma usa para estimar o gradiente de uma estenose valvar.
 
 import { fmt } from './estrutura.js';
 
@@ -59,6 +61,33 @@ export function poiseuille({ pressao, raio, comprimento, viscosidade, paralelo =
 export function poiseuilleRelativo({ raio, comprimento = 1, viscosidade = 1 }) {
   const resistencia = (comprimento * viscosidade) / raio ** 4;
   return { resistencia, fluxo: 1 / resistencia };
+}
+
+// Bernoulli: ΔP = ½ρv². Com ρ = 1.060 kg/m³ e v em m/s, ½ρ ÷ 133,3 Pa/mmHg = 3,98: daí o "4"
+export const MEIO_RHO_MMHG = (0.5 * DENSIDADE) / MMHG;
+
+/**
+ * Continuidade e Bernoulli numa estenose. Entradas: velocidade antes (m/s), diâmetros antes e no
+ * trecho estreito (mm). Áreas em cm²; gradientes em mmHg.
+ */
+export function estenose({ velocidade, diametro, diametroEstreito }) {
+  const area = Math.PI * (diametro / 20) ** 2;          // cm² (mm ÷ 10 ÷ 2)
+  const areaEstreita = Math.PI * (diametroEstreito / 20) ** 2;
+  const velocidadeEstreita = (velocidade * area) / areaEstreita;
+  return {
+    area, areaEstreita, velocidadeEstreita,
+    gradienteSimples: 4 * velocidadeEstreita ** 2,
+    gradienteCompleto: 4 * (velocidadeEstreita ** 2 - velocidade ** 2),
+    reynoldsVezes: diametro / diametroEstreito,         // Re ∝ v × D ∝ 1/D com o mesmo fluxo
+  };
+}
+
+/** Estenose aórtica pela velocidade máxima do jato (ACC/AHA 2020). */
+export function gravidadeAortica(vmax) {
+  if (vmax < 2) return null;
+  if (vmax < 3) return 'leve';
+  if (vmax < 4) return 'moderada';
+  return 'grave';
 }
 
 /** 'laminar' (< 200), 'bifurcacoes' (200 a 2.000) ou 'turbulento' (> 2.000). */
@@ -127,6 +156,12 @@ function calcularRelativo(v) {
       titulo: `Para manter o mesmo fluxo, a pressão teria que ficar ${vezes(resistencia)}`,
       formula: 'ΔP ÷ ΔP₀ = R ÷ R₀',
       texto: 'É o outro lado da mesma conta. Na hipertensão, a resistência alta das arteríolas obriga o coração a gerar mais pressão para manter o fluxo. Um aperto de só 10% no raio já aumenta a resistência em 52% (1 ÷ 0,9⁴ = 1,52).',
+    },
+    {
+      titulo: 'Se o estreitamento for só num trecho (uma estenose)',
+      formula: 'Continuidade: A₁ × v₁ = A₂ × v₂, com A = π × r²',
+      conta: `Área a (${n(r)})² = ${pct(r ** 2)} · velocidade ${vezes(1 / r ** 2)} · Reynolds ${vezes(1 / r)}`,
+      texto: 'Aqui a conta muda de pergunta: o fluxo que chega é o mesmo, e ele precisa passar pelo trecho estreito. Com menos área, o sangue passa mais rápido; e a velocidade alta, com o Reynolds maior, faz o jato se desfazer em redemoinhos logo depois do estreitamento, que é o sopro. O modo Estenose faz essa conta com números, e o Bernoulli dá a queda de pressão.',
     },
     passoSerieParalelo(),
   );
@@ -228,7 +263,61 @@ function calcularAbsoluto(v) {
   };
 }
 
+function calcularEstenose(v) {
+  const { velocidade, diametro, diametroEstreito } = v;
+  const avisos = [];
+  if (diametroEstreito >= diametro) {
+    avisos.push('O trecho estreito não é mais estreito que o vaso: confira os diâmetros.');
+  }
+  const e = estenose(v);
+  const reducao = 1 - diametroEstreito / diametro;
+  const passos = [
+    {
+      titulo: `Áreas: ${n(e.area)} cm² antes, ${n(e.areaEstreita)} cm² no trecho estreito`,
+      formula: 'A = π × (D ÷ 2)²',
+      conta: `π × (${n(diametro / 10)} cm ÷ 2)² = ${n(e.area)} cm² · π × (${n(diametroEstreito / 10)} cm ÷ 2)² = ${n(e.areaEstreita)} cm²`,
+      texto: `O diâmetro ficou ${pct(reducao)} menor, mas a área cai com o quadrado: ficou a ${pct(e.areaEstreita / e.area)} da original.`,
+    },
+    {
+      titulo: `Velocidade no trecho estreito: ${n(e.velocidadeEstreita)} m/s`,
+      formula: 'Continuidade: A₁ × v₁ = A₂ × v₂  →  v₂ = v₁ × A₁ ÷ A₂',
+      conta: `${n(velocidade)} m/s × ${n(e.area)} ÷ ${n(e.areaEstreita)} = ${n(e.velocidadeEstreita)} m/s`,
+      texto: `O mesmo sangue que passa antes precisa passar pelo trecho estreito no mesmo tempo, então ele acelera: passa ${n(e.velocidadeEstreita / velocidade)} vezes mais rápido. É o que liga Poiseuille ao Reynolds: com o raio pela metade, a área cai a ¼ e a velocidade quadruplica.`,
+    },
+    {
+      titulo: `Gradiente de pressão: ${n(e.gradienteSimples)} mmHg`,
+      formula: 'Bernoulli simplificado: ΔP = 4 × v² (v em m/s, ΔP em mmHg)',
+      conta: `4 × ${n(e.velocidadeEstreita)}² = ${n(e.gradienteSimples)} mmHg · descontando a velocidade de antes: 4 × (${n(e.velocidadeEstreita)}² − ${n(velocidade)}²) = ${n(e.gradienteCompleto)} mmHg`,
+      texto: `Para acelerar, o sangue gasta pressão: a energia de pressão vira energia de movimento. O "4" vem de ½ × densidade do sangue (½ × 1.060 kg/m³) convertido para mmHg: ${fmt(MEIO_RHO_MMHG, 2)}. É a conta do ecocardiograma: o Doppler mede a velocidade do jato, e ela dá a diferença de pressão entre os dois lados da valva, sem cateter. Quando a velocidade de antes passa de 1,5 m/s, ela não pode ser ignorada.`,
+    },
+    {
+      titulo: `Reynolds no trecho estreito: ${vezes(e.reynoldsVezes)}`,
+      formula: 'Re = ρ × v × D ÷ η; com o mesmo fluxo, v × D cresce como 1 ÷ D',
+      conta: `${n(diametro)} mm ÷ ${n(diametroEstreito)} mm = ${n(e.reynoldsVezes)}`,
+      texto: 'A velocidade sobe com o quadrado e o diâmetro cai uma vez só: o Reynolds sobe na proporção do estreitamento. O jato rápido que sai da estenose se desfaz em redemoinhos, e a turbulência faz vibrar a parede: é o sopro, e às vezes o frêmito que se sente com a mão.',
+    },
+  ];
+  const gravidade = gravidadeAortica(e.velocidadeEstreita);
+  passos.push({
+    titulo: 'Se o trecho estreito for a valva aórtica',
+    tom: gravidade === 'grave' ? 'alerta' : null,
+    texto: gravidade
+      ? `Velocidade máxima de ${n(e.velocidadeEstreita)} m/s e área de ${n(e.areaEstreita)} cm²: estenose aórtica ${gravidade} pela velocidade (ACC/AHA 2020: leve de 2 a 2,9 m/s; moderada de 3 a 3,9; grave a partir de 4, em geral com área de até 1 cm²). O sopro é sistólico, em diamante, e irradia para o pescoço.`
+      : `Velocidade máxima de ${n(e.velocidadeEstreita)} m/s: abaixo de 2 m/s, a valva aórtica não tem estenose que importe (ACC/AHA 2020).`,
+    itens: ['O gradiente aqui é o de pico. A diretriz também usa o gradiente médio, que o eco calcula ao longo da sístole (grave a partir de 40 mmHg).'],
+  });
+
+  return {
+    conclusao: `Velocidade no estreito: ${n(e.velocidadeEstreita)} m/s · gradiente de ${n(e.gradienteSimples)} mmHg`,
+    detalhe: `A área caiu a ${pct(e.areaEstreita / e.area)}, e o sangue passa ${n(e.velocidadeEstreita / velocidade)} vezes mais rápido no trecho estreito.`,
+    avisos,
+    passos,
+    ...e,
+  };
+}
+
 export function calcularCirculacao(v) {
+  if (v.modo === 'estenose') return calcularEstenose(v);
   return v.modo === 'absoluto' ? calcularAbsoluto(v) : calcularRelativo(v);
 }
 
@@ -240,6 +329,27 @@ function tetoRedondo(x) {
 
 /** Gráfico: o fluxo conforme o raio, com o resto fixo. É aqui que a curva em r⁴ aparece. */
 export function graficoCirculacao(v) {
+  if (v.modo === 'estenose') {
+    // Até 60% de redução (gradiente 39 vezes o de antes), ou um pouco além da estenose de agora
+    const reducaoAgora = 100 * (1 - v.diametroEstreito / v.diametro);
+    const max = Math.min(90, Math.max(60, Math.ceil((reducaoAgora + 5) / 10 - 1e-9) * 10));
+    const pontos = [];
+    for (let i = 0; i <= 120; i++) {
+      const reducao = (max * i) / 120;
+      pontos.push([reducao, estenose({ ...v, diametroEstreito: v.diametro * (1 - reducao / 100) }).gradienteSimples]);
+    }
+    const agora = estenose(v);
+    return {
+      titulo: 'Gradiente de pressão conforme a estenose aperta',
+      descricao: 'Com o mesmo fluxo, a velocidade cresce com o inverso do quadrado do diâmetro, e o gradiente com o quadrado da velocidade: no começo quase nada muda, depois o gradiente dispara.',
+      x: { rotulo: 'Redução do diâmetro (%)', min: 0, max },
+      y: { rotulo: 'Gradiente (mmHg)', unidade: 'mmHg', min: 0 },
+      series: [{ nome: 'Bernoulli (4v²)', pontos, tipo: 'principal' }],
+      marcador: { x: Math.min(max, Math.max(0, reducaoAgora)), y: agora.gradienteSimples, rotulo: `Agora: ${n(agora.velocidadeEstreita)} m/s, ${n(agora.gradienteSimples)} mmHg` },
+      formatarX: (x) => `${fmt(x, 0)}%`,
+      formatarY: (y) => n(y),
+    };
+  }
   if (v.modo === 'absoluto') {
     const eta = v.viscosidade ?? (v.hematocrito != null ? viscosidadePeloHematocrito(v.hematocrito) : VISC_NORMAL);
     const base = { pressao: v.pressao, comprimento: v.comprimento, viscosidade: eta, paralelo: v.paralelo ?? 1 };
@@ -300,7 +410,7 @@ export const circulacao = {
     {
       campos: [{
         id: 'modo', rotulo: 'Modo',
-        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }],
+        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }, { id: 'estenose', rotulo: 'Estenose' }],
       }],
     },
     {
@@ -326,7 +436,17 @@ export const circulacao = {
       ],
     },
     {
+      titulo: 'A estenose',
+      mostrarSe: eModo('estenose'),
+      campos: [
+        { id: 'velocidade', rotulo: 'Velocidade antes do estreitamento', unidade: 'm/s', min: 0.05, max: 3, dica: '1', deslizante: {} },
+        { id: 'diametro', rotulo: 'Diâmetro antes', unidade: 'mm', min: 1, max: 40, dica: '20' },
+        { id: 'diametroEstreito', rotulo: 'Diâmetro no trecho estreito', unidade: 'mm', min: 0.5, max: 40, dica: '10', deslizante: { log: true } },
+      ],
+    },
+    {
       titulo: 'O sangue',
+      mostrarSe: eModo(['relativo', 'absoluto']),
       campos: [
         { id: 'hematocrito', rotulo: 'Hematócrito', unidade: '%', min: 5, max: 80, opcional: true, dica: '45' },
         { id: 'viscosidade', rotulo: 'Viscosidade', unidade: 'mPa·s', min: 0.5, max: 20, opcional: true, dica: '3,5', mostrarSe: eModo('absoluto') },
@@ -343,6 +463,10 @@ export const circulacao = {
     { nome: 'Carótida', valores: { ...ABSOLUTO, pressao: 0.5, raio: 3, comprimento: 10, viscosidade: 3.5 } },
     { nome: 'Arteríola', valores: { ...ABSOLUTO, pressao: 10, raio: 0.015, comprimento: 0.15, viscosidade: 3.5 } },
     { nome: 'Leito capilar', valores: { ...ABSOLUTO, pressao: 6, raio: 0.003, comprimento: 0.05, viscosidade: 3.5, paralelo: 5e9 } },
+    // A via de saída do ventrículo esquerdo tem uns 20 mm, com o sangue a cerca de 1 m/s no pico da sístole.
+    // Moderada: 3,4 m/s e 1,13 cm²; grave: 4,9 m/s e 0,64 cm² (as duas coerentes pela velocidade e pela área)
+    { nome: 'Estenose aórtica moderada', valores: { modo: 'estenose', velocidade: 1.1, diametro: 21, diametroEstreito: 12 } },
+    { nome: 'Estenose aórtica grave', valores: { modo: 'estenose', velocidade: 1, diametro: 20, diametroEstreito: 9 } },
   ],
   calcular: (valores) => calcularCirculacao(valores),
   grafico: (valores) => graficoCirculacao(valores),
@@ -350,6 +474,7 @@ export const circulacao = {
     'Hall JE, Hall ME. Guyton e Hall: tratado de fisiologia médica. 14. ed. Rio de Janeiro: Guanabara Koogan; 2021. Cap. 14.',
     'Pries AR, Neuhaus D, Gaehtgens P. Blood viscosity in tube flow: dependence on diameter and hematocrit. Am J Physiol. 1992;263(6 Pt 2):H1770-8.',
     'Ku DN. Blood flow in arteries. Annu Rev Fluid Mech. 1997;29:399-434.',
+    'Otto CM, Nishimura RA, Bonow RO, et al. 2020 ACC/AHA guideline for the management of patients with valvular heart disease. Circulation. 2021;143(5):e72-e227.',
     'Klabunde RE. Cardiovascular physiology concepts. 3. ed. Filadélfia: Wolters Kluwer; 2021.',
   ],
 };

@@ -104,3 +104,48 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
     assert.ok(calcularCirculacao({ ...valores, modo: ex.valores.modo }).conclusao, ex.nome);
   }
 });
+
+test('estenose: continuidade, Bernoulli e o "4" que vem da densidade do sangue', async () => {
+  const { estenose, gravidadeAortica, MEIO_RHO_MMHG } = await import('./circulacao.js');
+  relativo(MEIO_RHO_MMHG, 3.975, 0.001);
+  // Diâmetro pela metade: área a ¼, velocidade ×4, Reynolds ×2
+  const e = estenose({ velocidade: 1, diametro: 20, diametroEstreito: 10 });
+  relativo(e.areaEstreita / e.area, 0.25, 1e-9);
+  relativo(e.velocidadeEstreita, 4, 1e-9);
+  relativo(e.gradienteSimples, 64, 1e-9);
+  relativo(e.gradienteCompleto, 60, 1e-9);
+  relativo(e.reynoldsVezes, 2, 1e-9);
+  assert.equal(gravidadeAortica(1.5), null);
+  assert.equal(gravidadeAortica(2.5), 'leve');
+  assert.equal(gravidadeAortica(3.4), 'moderada');
+  assert.equal(gravidadeAortica(4), 'grave');
+});
+
+test('estenose: exemplos moderado e grave, coerentes pela velocidade e pela área', () => {
+  const moderada = calcularCirculacao(exemplo('Estenose aórtica moderada'));
+  relativo(moderada.velocidadeEstreita, 3.369, 0.01);
+  assert.ok(moderada.areaEstreita > 1 && moderada.areaEstreita < 1.5);
+  assert.match(textos(moderada), /estenose aórtica moderada/);
+  const grave = calcularCirculacao(exemplo('Estenose aórtica grave'));
+  relativo(grave.velocidadeEstreita, 4.938, 0.01);
+  assert.ok(grave.areaEstreita < 1);
+  assert.match(textos(grave), /estenose aórtica grave/);
+  assert.match(grave.conclusao, /4,94 m\/s · gradiente de 97,5 mmHg/);
+  // Diâmetros trocados: aviso
+  assert.match(calcularCirculacao({ modo: 'estenose', velocidade: 1, diametro: 10, diametroEstreito: 12 }).avisos.join(' '), /confira os diâmetros/);
+});
+
+test('relativo: o passo da estenose (área a ¼, velocidade ×4, Reynolds ×2)', () => {
+  const r = calcularCirculacao(exemplo('Raio pela metade'));
+  const passo = r.passos.find((p) => p.titulo.startsWith('Se o estreitamento'));
+  assert.match(passo.conta, /25%.*4 vezes maior.*2 vezes maior/);
+});
+
+test('gráfico da estenose: o gradiente dispara com o aperto', () => {
+  const g = graficoCirculacao(exemplo('Estenose aórtica grave'));
+  const em = (x) => g.series[0].pontos.find(([p]) => Math.abs(p - x) < 1e-9)[1];
+  relativo(em(0), 4, 1e-9);       // sem estenose: 4 × 1²
+  relativo(em(50), 64, 1e-9);     // diâmetro pela metade
+  relativo(g.marcador.x, 55, 1e-9);
+  assert.equal(g.x.max, 60); // 55% + 5 → 60; o gradiente não passa de ~160 mmHg no gráfico
+});
