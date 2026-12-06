@@ -245,7 +245,7 @@ function criarPagina(def) {
       el('label', { for: 'piramide-ano' }, el('span', { class: 'calc-rotulo-campo' }, 'Ano'), selAno),
       el('label', { for: 'piramide-comparar' }, el('span', { class: 'calc-rotulo-campo' }, 'Comparar com'), selComparar)),
     el('div', { class: 'calc-acoes' },
-      el('div', { class: 'calc-exemplos', role: 'group', 'aria-label': 'Escala' }, el('span', { class: 'calc-exemplos-titulo' }, 'Escala'), chips)));
+      el('div', { class: 'calc-exemplos', role: 'group', 'aria-label': 'Escala' }, el('span', { class: 'calc-exemplos-titulo' }, 'Escala'), el('div', { class: 'seletor-segmentado' }, chips))));
 
   const estado = el('p', { class: 'calc-vazio', 'aria-live': 'polite' }, 'Carregando a tabela de população do TabNet…');
   const cabecalho = el('div', { class: 'piramide-cabecalho' });

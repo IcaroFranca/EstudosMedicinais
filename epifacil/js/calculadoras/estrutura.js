@@ -179,7 +179,7 @@ export function criarPaginaCalculadora(def) {
     }, o.rotulo));
     return el('div', { class: 'calc-escolha' },
       el('span', { class: 'calc-rotulo-campo', id: `calc-${def.id}-${c.id}-rotulo` }, c.rotulo),
-      el('div', { class: 'calc-escolha-opcoes', role: 'group', 'aria-labelledby': `calc-${def.id}-${c.id}-rotulo` }, botoesEscolha[c.id]));
+      el('div', { class: 'calc-escolha-opcoes seletor-segmentado', role: 'group', 'aria-labelledby': `calc-${def.id}-${c.id}-rotulo` }, botoesEscolha[c.id]));
   };
   // Grupos e campos que só aparecem com uma escolha (mostrarSe)
   const aparece = (item) => {

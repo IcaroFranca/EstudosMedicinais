@@ -118,7 +118,7 @@ function seletor(rotulo, opcoes, aoEscolher, inicial = 0) {
     type: 'button', class: 'chip-estilo', 'aria-pressed': String(i === inicial),
     onclick: () => { marcar(i); aoEscolher(o, i); },
   }, o.rotulo ?? o.nome));
-  const grupo = el('div', { class: 'mol-seletor', role: 'group', 'aria-label': rotulo }, botoes);
+  const grupo = el('div', { class: 'mol-seletor seletor-segmentado', role: 'group', 'aria-label': rotulo }, botoes);
   grupo.marcar = marcar;
   return grupo;
 }
