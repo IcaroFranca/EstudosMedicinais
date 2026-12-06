@@ -229,8 +229,10 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .item-analise .acao svg { width: 14px; height: 14px; }
 
 .sidebar-rodape { flex: none; padding: 8px; border-top: 1px solid var(--borda); }
+/* Mesmo tamanho e mesma posição do ícone com a barra expandida ou recolhida:
+   16px de recuo deixam o ícone no centro da faixa recolhida (64px), então nada pula ao alternar. */
 .botao-recolher {
-  width: 100%; display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px;
+  width: 100%; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px;
   font: inherit; font-size: 13px; font-weight: 500; color: var(--texto-nav);
   background: none; border: 0; border-radius: var(--raio); cursor: pointer; white-space: nowrap;
 }
@@ -248,8 +250,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 :root[data-sidebar="recolhida"] .botao-recolher span { display: none; }
 :root[data-sidebar="recolhida"] .sidebar nav { padding: 12px 8px; gap: 4px; }
 :root[data-sidebar="recolhida"] .sidebar-ferramenta,
-:root[data-sidebar="recolhida"] .sidebar-etapas > li > a,
-:root[data-sidebar="recolhida"] .botao-recolher { justify-content: center; padding: 0; min-height: 40px; }
+:root[data-sidebar="recolhida"] .sidebar-etapas > li > a { justify-content: center; padding: 0; min-height: 40px; }
 :root[data-sidebar="recolhida"] .sidebar-ferramenta { margin-bottom: 10px; }
 :root[data-sidebar="recolhida"] .botao-recolher svg { transform: scaleX(-1); }
 
