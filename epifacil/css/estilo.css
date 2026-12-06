@@ -238,7 +238,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .item-analise .acao.excluir:hover { color: var(--erro); }
 .item-analise .acao svg { width: 14px; height: 14px; }
 
-.sidebar-rodape { flex: none; padding: 8px; border-top: 1px solid var(--borda); }
+.sidebar-rodape { flex: none; padding: 8px; }
 /* Mesmo tamanho e mesma posição do ícone com a barra expandida ou recolhida:
    16px de recuo deixam o ícone no centro da faixa recolhida (64px), então nada pula ao alternar. */
 .botao-recolher {
@@ -250,7 +250,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .botao-recolher svg { width: 16px; height: 16px; flex: none; transition: transform .2s; }
 
 /* Pessoa logada (igual ao portal de chamados) */
-.perfil-conta { display: flex; align-items: center; gap: 4px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--borda); }
+.perfil-conta { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .perfil-pessoa {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 4px;
   font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--raio); cursor: pointer;
@@ -746,7 +746,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   /* Na gaveta não há o que recolher: o rodapé fica só com a pessoa */
   .botao-recolher { display: none; }
   .sidebar-rodape:not(:has(.perfil-conta:not(.oculto))) { display: none; }
-  .perfil-conta { margin-top: 0; padding-top: 0; border-top: 0; }
+  .perfil-conta { margin-top: 0; }
   :root[data-sidebar="recolhida"] .perfil-pessoa { display: flex; }
   :root[data-sidebar="recolhida"] .botao-sair { width: 32px; }
   /* Na gaveta, sempre mostra tudo */
