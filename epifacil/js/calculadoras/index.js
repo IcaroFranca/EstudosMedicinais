@@ -3,8 +3,9 @@
 
 import { criarLinkSidebar, criarPaginaCalculadora } from './estrutura.js';
 import { acidoBase } from './acido-base.js';
+import { indicadores } from './indicadores.js';
 
-export const CALCULADORAS = [acidoBase];
+export const CALCULADORAS = [acidoBase, indicadores];
 
 export function iniciarCalculadoras() {
   const nav = document.querySelector('#sidebar nav');
