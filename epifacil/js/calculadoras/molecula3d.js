@@ -14,6 +14,9 @@
 //       vistas?: [{ rotulo, foco (seleção do 3Dmol) | null para a molécula inteira }]
 //       legenda: [{ cor, texto }]
 //       desenhar(viewer, estado) → texto extra do estado (medidas etc.) ou nada
+//       afastar?: fator de zoom depois de enquadrar a molécula (0,8 = um pouco mais longe; para caber setas e rótulos)
+//       aoReagir?(viewer, reacao, estado): redesenha o que depende dos valores (chamado a cada mudança
+//         e depois de desenhar; reacao é o que config.reagir devolveu, ou null)
 //       texto: parágrafos que explicam a molécula
 //       credito: fonte da estrutura
 //   }] }
@@ -362,8 +365,12 @@ export function criarCartao3D(config) {
       viewer.addModel(texto, 'pdb');
       const extra = molecula.desenhar(viewer, estado, lib);
       ligarCliques(molecula);
+      molecula.aoReagir?.(viewer, reacao, estado);
       if (camera) viewer.setView(camera);
-      else viewer.zoomTo();
+      else {
+        viewer.zoomTo();
+        if (molecula.afastar) viewer.zoom(molecula.afastar);
+      }
       viewer.render();
       antes?.();
       atual = { molecula, estado };
@@ -434,6 +441,11 @@ export function criarCartao3D(config) {
     if (nova) {
       caixaReacao.replaceChildren(el('p', { class: 'calc-rotulo' }, nova.titulo ?? 'Nesta gasometria'),
         ...nova.frases.map((f) => el('p', {}, f)));
+    }
+    // A molécula aberta pode redesenhar o que depende dos valores (uma seta, uma medida) sem recarregar
+    if (viewer && atual?.molecula.aoReagir) {
+      atual.molecula.aoReagir(viewer, nova, atual.estado);
+      viewer.render();
     }
     if (!iniciado || !nova || !mudouAlvo) return;
     const molecula = config.moleculas.find((m) => m.id === nova.molecula);
