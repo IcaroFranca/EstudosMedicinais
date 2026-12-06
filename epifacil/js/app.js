@@ -2148,6 +2148,7 @@ const TEXTOS_NUVEM = {
   ok: 'Na sua conta',
   offline: 'Sem conexão: ficam aqui e vão para a conta quando a internet voltar',
   'sem-tabela': 'A nuvem ainda não está configurada (falta a tabela no Supabase)',
+  'sem-permissao': 'A nuvem ainda não está configurada (falta a permissão da tabela no Supabase)',
   erro: 'Não consegui sincronizar agora. Ficam aqui e tento de novo',
 };
 function desenharConta() {
@@ -2157,7 +2158,7 @@ function desenharConta() {
   if (situacao === 'fora') {
     el.innerHTML = `<p>Ficam só neste navegador. <button type="button" class="link-acao" id="entrar-nuvem">Entre</button> para guardar na sua conta e abrir em outros aparelhos.</p>`;
   } else if (email) {
-    const alerta = ['offline', 'sem-tabela', 'erro'].includes(situacao);
+    const alerta = ['offline', 'sem-tabela', 'sem-permissao', 'erro'].includes(situacao);
     el.innerHTML = `<p class="${alerta ? 'nuvem-alerta' : ''}">${ICONE_NUVEM}<span>${escapar(TEXTOS_NUVEM[situacao] || '')}</span></p>
       <p class="conta-linha"><span title="${escapar(email)}">${escapar(email)}</span><button type="button" class="link-acao" id="sair-nuvem">Sair</button></p>`;
   }

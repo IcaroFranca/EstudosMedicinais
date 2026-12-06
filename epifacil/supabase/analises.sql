@@ -35,5 +35,9 @@ create policy "dono altera" on public.analises for update to authenticated
 create policy "dono apaga" on public.analises for delete to authenticated
   using ((select auth.uid()) = user_id);
 
+-- Quem está logado pode usar a tabela (o RLS acima limita às próprias linhas).
+-- Projetos novos do Supabase não dão essa permissão sozinhos às tabelas criadas por SQL.
+grant select, insert, update, delete on public.analises to authenticated;
+
 -- Quem não está logado não tem acesso nenhum
 revoke all on public.analises from anon;

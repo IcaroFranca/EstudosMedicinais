@@ -46,6 +46,7 @@ function deLinha(l, uid) {
 function classificarErro(erro) {
   const msg = `${erro?.code || ''} ${erro?.message || ''}`;
   if (/42P01|PGRST205|does not exist|Could not find the table/i.test(msg)) return 'sem-tabela';
+  if (/42501|permission denied/i.test(msg)) return 'sem-permissao';
   if (erro instanceof TypeError || /fetch|network|Failed to fetch/i.test(msg) || !navigator.onLine) return 'offline';
   return 'erro';
 }
