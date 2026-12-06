@@ -908,15 +908,10 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-rotulo { margin: 0 0 4px; font-family: var(--fonte-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--texto-suave); }
 .calc-conclusao { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; color: var(--texto); }
 .calc-detalhe { margin: 4px 0 0; color: var(--texto-suave); font-size: .9rem; }
-.calc-avisos { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.calc-avisos > li {
-  position: relative; padding: 10px 14px 10px 42px; border: 1px solid var(--alerta-borda); border-left: 3px solid var(--alerta-icone);
-  background: var(--alerta-fundo); border-radius: var(--raio); font-size: .86rem; line-height: 1.55; color: var(--texto); text-wrap: pretty;
-}
-.calc-avisos > li::before {
-  content: ''; position: absolute; left: 14px; top: 11px; width: 17px; height: 17px; background: var(--alerta-icone);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
-}
+.calc-avisos { list-style: none; margin: 16px 0 0; padding: 12px 16px 13px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); }
+.calc-avisos::before { content: 'Atenção'; display: block; margin-bottom: 6px; font-family: var(--fonte-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--alerta-icone); }
+.calc-avisos > li { max-width: 78ch; font-size: .86rem; line-height: 1.6; color: var(--texto-suave); text-wrap: pretty; }
+.calc-avisos > li + li { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda); }
 .calc-passos { list-style: none; counter-reset: passo; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
 .calc-passos > li { counter-increment: passo; position: relative; padding: 14px 0 14px 38px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
 .calc-passos > li::before {

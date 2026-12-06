@@ -193,7 +193,7 @@ function calcularAbsoluto(v) {
   }, passoSerieParalelo());
 
   if (v.raio < 0.15) {
-    avisos.push('Em vasos com menos de 300 µm de diâmetro, a viscosidade aparente do sangue cai (efeito Fåhræus-Lindqvist: as hemácias correm pelo centro e o plasma fica junto da parede). A conta com a viscosidade do sangue inteiro superestima a resistência.');
+    avisos.push('Abaixo de 300 µm de diâmetro, o sangue se comporta como menos viscoso: as hemácias correm pelo centro e deixam uma camada de plasma junto à parede (efeito Fåhræus-Lindqvist). Com a viscosidade do sangue inteiro, a resistência calculada sai maior do que a real.');
   }
 
   // Reynolds, com a velocidade num vaso
