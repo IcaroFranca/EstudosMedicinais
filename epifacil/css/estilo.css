@@ -277,23 +277,19 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 @keyframes pulsar { 50% { opacity: .3; } }
 
 /* Seletor de tema: claro / escuro / sistema */
-/* Botão de tema: um ícone só, com o tema para o qual vai mudar */
+/* Botão de tema: só o ícone do tema para o qual vai mudar (sol no escuro, lua no claro) */
 .botao-tema {
   width: 32px; height: 32px; display: grid; place-items: center; padding: 0;
-  border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--cartao);
-  color: var(--texto-suave); cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+  border: 0; border-radius: var(--raio); background: none; color: var(--texto-suave); cursor: pointer;
 }
-.botao-tema svg { width: 16px; height: 16px; grid-area: 1 / 1; transition: transform .25s; }
+.botao-tema svg { width: 18px; height: 18px; grid-area: 1 / 1; }
 .botao-tema .icone-sol { display: none; }
 :root[data-tema-efetivo="dark"] .botao-tema .icone-sol { display: block; }
 :root[data-tema-efetivo="dark"] .botao-tema .icone-lua { display: none; }
-.botao-tema:focus-visible { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px var(--anel); }
+.botao-tema:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 /* Sol amarelo e lua roxa ao passar o mouse */
-.botao-tema:hover .icone-sol { color: #f5b301; transform: rotate(45deg); }
-:root[data-tema-efetivo="dark"] .botao-tema:hover { background: rgba(245, 179, 1, .12); border-color: rgba(245, 179, 1, .45); }
-.botao-tema:hover .icone-lua { color: #7c3aed; transform: rotate(-15deg); }
-:root[data-tema-efetivo="light"] .botao-tema:hover { background: rgba(124, 58, 237, .08); border-color: rgba(124, 58, 237, .35); }
-@media (prefers-reduced-motion: reduce) { .botao-tema svg { transition: none; } .botao-tema:hover svg { transform: none; } }
+.botao-tema:hover .icone-sol { color: #f5b301; }
+.botao-tema:hover .icone-lua { color: #7c3aed; }
 
 .botao-menu { display: none; width: 36px; height: 36px; flex: none; place-items: center; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--cartao); color: var(--texto); cursor: pointer; }
 .botao-menu svg { width: 18px; height: 18px; }
