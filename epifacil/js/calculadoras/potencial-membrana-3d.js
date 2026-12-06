@@ -44,11 +44,12 @@ const canal = {
     viewer.rotate(-90, 'x');
     return null;
   },
-  aoReagir: desenharSeta,
+  aoReagir: desenharFluxo,
   afastar: 0.8, // a câmera abre um pouco mais longe, para caber a seta acima do poro
   texto: [
     'Em repouso, a membrana deixa passar muito mais K⁺ do que Na⁺, e é por canais como este que o K⁺ vaza para fora. Por isso o potencial de repouso fica perto do E K⁺ calculado pela equação de Nernst.',
     'O canal escolhe o K⁺ e barra o Na⁺, que é menor. No filtro de seletividade, os oxigênios das carbonilas da sequência TVGYG ficam na distância certa para substituir a água que envolve o K⁺; o Na⁺ não encaixa e não perde a água tão fácil.',
+    'A animação dos íons atravessando o poro é ilustrativa: mostra a direção e, pela velocidade, o tamanho da força motriz. Os íons de verdade passam muito mais rápido, perto de cem milhões por segundo em cada canal.',
     'Este é o KcsA, de uma bactéria, o primeiro canal de K⁺ com a estrutura resolvida, que deu o Nobel de Química de 2003 a Roderick MacKinnon. Os canais de K⁺ humanos têm o mesmo filtro.',
   ],
   credito: 'Estrutura PDB 1K4C: Zhou Y et al., Nature. 2001;414:43-8. Dados do Protein Data Bank (rcsb.org), domínio público.',
@@ -124,6 +125,70 @@ function desenharSeta(viewer, reacao) {
     forma: viewer.addArrow({ start: { x, y, z: de }, end: { x, y, z: ate }, radius: 0.9, radiusRatio: 2, mid: 0.75, color: COR.ion }),
     rotulo: viewer.addLabel(`${forca > 0 ? 'K⁺ sai' : 'K⁺ entra'} · ${mv(forca)}`, { ...estilo, position: { x: x + 6, y, z: topo + comprimento / 2 } }),
   });
+}
+
+// Fluxo animado: íons K⁺ atravessando o poro em loop, de dentro para fora quando o K⁺ tende a sair
+// e de fora para dentro quando tende a entrar, mais rápidos quanto maior a força motriz. Aparecem e
+// somem aos poucos nas pontas do caminho. É ilustração: os íons reais passam milhões de vezes mais
+// rápido. Com "reduzir movimento", fica a seta parada.
+const fluxo = { quadro: 0, viewer: null, esferas: [], rotulo: null, caminho: null, forca: 0, inicio: 0 };
+const ESFERAS = 4;
+
+function limparFluxo(viewer) {
+  for (const s of fluxo.esferas) { try { viewer.removeShape(s); } catch { /* saiu com o modelo */ } }
+  fluxo.esferas = [];
+  if (fluxo.rotulo) { try { viewer.removeLabel(fluxo.rotulo); } catch { /* idem */ } fluxo.rotulo = null; }
+}
+
+function desenharFluxo(viewer, reacao) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { desenharSeta(viewer, reacao); return; }
+  limparFluxo(viewer);
+  desenharSeta(viewer, null); // tira a seta, se tinha
+  fluxo.viewer = viewer;
+  const ions = viewer.getModel()?.selectedAtoms({ resn: 'K' }) ?? [];
+  if (!reacao || reacao.forca == null || !ions.length) { pararFluxo(); return; }
+  const x = ions.reduce((s, a) => s + a.x, 0) / ions.length;
+  const y = ions.reduce((s, a) => s + a.y, 0) / ions.length;
+  const zs = ions.map((a) => a.z);
+  // Da cavidade, abaixo do filtro (dentro da célula), até um pouco acima da boca externa (fora)
+  fluxo.caminho = { x, y, dentro: Math.min(...zs) - 6, fora: Math.max(...zs) + 18 };
+  fluxo.forca = reacao.forca;
+  const estilo = { fontSize: 12, fontColor: 'white', backgroundColor: '#0a1830', backgroundOpacity: 0.8, borderThickness: 0, inFront: true };
+  const equilibrio = Math.abs(reacao.forca) < EQUILIBRIO;
+  fluxo.rotulo = viewer.addLabel(equilibrio ? 'K⁺ em equilíbrio' : `${reacao.forca > 0 ? 'K⁺ sai' : 'K⁺ entra'} · ${mv(reacao.forca)}`,
+    { ...estilo, position: { x: x + 6, y, z: fluxo.caminho.fora - 4 } });
+  if (equilibrio) { pararFluxo(); return; }
+  if (!fluxo.quadro) { fluxo.inicio = performance.now(); fluxo.quadro = requestAnimationFrame(passoDoFluxo); }
+}
+
+function pararFluxo() {
+  cancelAnimationFrame(fluxo.quadro);
+  fluxo.quadro = 0;
+  for (const s of fluxo.esferas) { try { fluxo.viewer?.removeShape(s); } catch { /* saiu com o modelo */ } }
+  fluxo.esferas = [];
+}
+
+function passoDoFluxo(agora) {
+  fluxo.quadro = requestAnimationFrame(passoDoFluxo);
+  const { viewer, caminho, forca } = fluxo;
+  if (!viewer || !caminho) return;
+  // Só desenha com o 3D na tela (a página da calculadora aberta e o quadro visível)
+  const tela = viewer.getCanvas?.();
+  const r = tela?.getBoundingClientRect();
+  if (!r || !r.width || r.bottom < 0 || r.top > innerHeight) return;
+  // Uma volta a cada 4 s com força pequena, até 1,2 s com 150 mV ou mais
+  const volta = 4000 - 2800 * Math.min(1, Math.abs(forca) / 150);
+  const fase = ((agora - fluxo.inicio) / volta) % 1;
+  for (const s of fluxo.esferas) { try { viewer.removeShape(s); } catch { /* saiu com o modelo */ } }
+  fluxo.esferas = [];
+  for (let i = 0; i < ESFERAS; i++) {
+    const p = (fase + i / ESFERAS) % 1;
+    const [de, ate] = forca > 0 ? [caminho.dentro, caminho.fora] : [caminho.fora, caminho.dentro];
+    const z = de + (ate - de) * p;
+    const alfa = Math.min(1, p / 0.15, (1 - p) / 0.15); // aparece e some nas pontas
+    fluxo.esferas.push(viewer.addSphere({ center: { x: caminho.x, y: caminho.y, z }, radius: 1.1, color: COR.ion, alpha: alfa }));
+  }
+  viewer.render();
 }
 
 export const moleculasPotencial = {
