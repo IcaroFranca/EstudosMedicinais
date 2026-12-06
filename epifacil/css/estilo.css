@@ -651,8 +651,9 @@ select {
 }
 .seletor-segmentado .chip-estilo {
   padding: 6px 13px; border: 0; border-radius: var(--raio); background: none;
-  color: var(--texto-suave); font-weight: 500; transition: color .15s, background-color .15s;
+  flex: 1 1 auto; color: var(--texto-suave); font-weight: 500; transition: color .15s, background-color .15s;
 }
+/* flex 1 1 auto: se as opções quebram linha, cada linha se estica até a borda do trilho, sem sobrar vão */
 .seletor-segmentado .chip-estilo:hover { color: var(--texto); }
 .seletor-segmentado .chip-estilo[aria-pressed="true"] {
   background: color-mix(in srgb, var(--texto) 14%, var(--superficie)); color: var(--texto);
@@ -1022,6 +1023,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-controles { display: flex; flex-direction: column; gap: 12px; }
 .mol-controles:empty { display: none; }
 .mol-grupo { display: flex; flex-direction: column; gap: 6px; }
+/* O seletor ocupa só a largura das opções (sem trilho vazio à direita) */
+.mol-grupo > .seletor-segmentado { align-self: flex-start; }
 .mol-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: .84rem; }
 .mol-legenda li { display: flex; align-items: center; gap: 8px; }
 .mol-cor { flex: none; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
