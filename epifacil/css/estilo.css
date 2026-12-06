@@ -200,7 +200,12 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
   font-size: 13px; font-weight: 500; white-space: nowrap;
 }
 .sidebar-ferramenta svg { width: 16px; height: 16px; flex: none; }
-.sidebar-ferramenta { background: var(--ativo-fundo); color: var(--texto) !important; }
+.sidebar-ferramenta[aria-current="page"] { background: var(--ativo-fundo); color: var(--texto) !important; }
+.sidebar-ferramenta .contador {
+  margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; text-align: center;
+  font-family: var(--fonte-mono); font-size: 10.5px; line-height: 18px; color: var(--texto-suave); background: var(--ativo-fundo);
+}
+.sidebar-ferramenta[aria-current="page"] .contador { background: var(--cartao); }
 .sidebar-em-breve { margin: 4px 0 0; padding: 0 8px; font-size: 12px; color: var(--texto-suave); white-space: nowrap; }
 
 .sidebar-etapas .marcador {
@@ -284,8 +289,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 :root[data-sidebar="recolhida"] .sidebar-titulo,
 :root[data-sidebar="recolhida"] .sidebar-em-breve,
 :root[data-sidebar="recolhida"] .sidebar-subitens,
-:root[data-sidebar="recolhida"] .lista-analises,
-:root[data-sidebar="recolhida"] .conta-nuvem,
+:root[data-sidebar="recolhida"] .sidebar-ferramenta .contador,
 :root[data-sidebar="recolhida"] .botao-recolher span { display: none; }
 :root[data-sidebar="recolhida"] .sidebar nav { padding: 12px 8px; gap: 4px; }
 :root[data-sidebar="recolhida"] .sidebar-ferramenta,
@@ -764,14 +768,14 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   :root[data-sidebar="recolhida"] .sidebar-titulo,
   :root[data-sidebar="recolhida"] .sidebar-em-breve,
   :root[data-sidebar="recolhida"] .sidebar-subitens,
-  :root[data-sidebar="recolhida"] .lista-analises,
-  :root[data-sidebar="recolhida"] .conta-nuvem:not(.oculto) { display: revert; }
+  :root[data-sidebar="recolhida"] .sidebar-ferramenta .contador:not([hidden]) { display: revert; }
   :root[data-sidebar="recolhida"] .sidebar-marca { justify-content: flex-start; padding: 0 14px; }
   :root[data-sidebar="recolhida"] .sidebar-ferramenta,
   :root[data-sidebar="recolhida"] .sidebar-etapas > li > a { justify-content: flex-start; padding: 0 8px; min-height: 32px; }
   .item-analise .acao { opacity: 1; }
   .topo { padding: 0 16px; }
   .cabecalho-pagina { padding: 20px 16px 0; }
+  .minhas-conteudo { padding: 16px 16px 24px; }
   main { padding: 16px 16px 24px; }
   .rodape { padding: 0 16px 24px; }
 }
@@ -836,7 +840,28 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 /* ===========================================================================
    Ferramentas da sidebar: Análise ecológica × Assistente (js/vistas.js)
    =========================================================================== */
-.vista-assistente { display: none; }
+.vista-assistente, .vista-minhas { display: none; }
+:root[data-vista="minhas"] .vista-minhas { display: block; }
+:root[data-vista="minhas"] .coluna-principal > .cabecalho-pagina,
+:root[data-vista="minhas"] main { display: none; }
+:root[data-vista="minhas"] .sidebar-etapas { opacity: .6; }
+
+/* Minhas análises em página cheia */
+.minhas-conteudo { width: 100%; max-width: 960px; margin: 0 auto 0 0; padding: 20px 32px 32px; }
+.vista-minhas .conta-nuvem { margin: 0 0 12px; padding: 10px 14px; font-size: 13px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--cartao); }
+.vista-minhas .conta-nuvem svg { width: 16px; height: 16px; }
+.vista-minhas .lista-analises { gap: 0; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio-grande); box-shadow: var(--sombra); overflow: hidden; }
+.vista-minhas .lista-analises:has(> .vazio) { background: none; border: 0; box-shadow: none; }
+.vista-minhas .lista-analises .vazio { padding: 0; font-size: .93rem; }
+.vista-minhas .lista-analises .vazio a { color: var(--destaque); }
+.vista-minhas .item-analise { border-radius: 0; padding: 0 10px 0 0; gap: 4px; }
+.vista-minhas .item-analise + .item-analise { border-top: 1px solid var(--borda); }
+.vista-minhas .item-analise .abrir { padding: 14px 8px 14px 18px; border-radius: 0; }
+.vista-minhas .item-analise .abrir strong { font-size: .95rem; font-weight: 600; color: var(--texto); }
+.vista-minhas .item-analise .abrir span { margin-top: 3px; font-size: 12px; white-space: normal; }
+.vista-minhas .item-analise .acao { width: 32px; height: 32px; opacity: 1; }
+.vista-minhas .item-analise .acao svg { width: 16px; height: 16px; }
+.vista-minhas .item-analise.atual { box-shadow: inset 3px 0 0 var(--primaria); }
 :root[data-vista="assistente"] .vista-assistente { display: block; }
 :root[data-vista="assistente"] .cabecalho-pagina,
 :root[data-vista="assistente"] main { display: none; }

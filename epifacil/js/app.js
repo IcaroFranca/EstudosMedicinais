@@ -2080,21 +2080,25 @@ const ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 
 const logado = () => !!situacaoNuvem().email;
 
+const TIPO_ANALISE = { contagens: 'Casos', indicador: 'Indicador', comparacao: 'Comparação de grupos' };
 function desenharListaAnalises() {
   const el = $('lista-analises');
   const lista = listarAnalises();
   if (estado.analiseAtualId && !lista.some((a) => a.id === estado.analiseAtualId)) estado.analiseAtualId = null;
+  const contador = $('contador-analises');
+  contador.textContent = lista.length;
+  contador.hidden = !lista.length;
   if (!lista.length) {
     el.innerHTML = estado.falhaAoSalvar
       ? '<p class="vazio">Este navegador não deixou salvar as análises.</p>'
-      : `<p class="vazio">Suas análises aparecem aqui depois de clicar em Analisar.${nuvemLigada ? '' : ' Ficam salvas só neste navegador.'}</p>`;
+      : `<p class="vazio">Nenhuma análise ainda. Elas aparecem aqui depois de clicar em Analisar, na <a href="#analise">Análise ecológica</a>.${nuvemLigada ? '' : ' Ficam salvas só neste navegador.'}</p>`;
     return;
   }
   el.innerHTML = lista.map((a) => {
-    const data = new Date(a.atualizadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const soAqui = logado() && !vaiParaNuvem(a) ? ' · só aqui' : '';
+    const data = new Date(a.atualizadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const soAqui = logado() && !vaiParaNuvem(a) ? ' · só neste navegador' : '';
     return `<div class="item-analise${a.id === estado.analiseAtualId ? ' atual' : ''}" data-id="${a.id}">
-      <button type="button" class="abrir" title="${soAqui ? 'Comparações de grupos têm dados por pessoa e ficam só neste navegador' : 'Abrir esta análise'}"><strong>${escapar(a.nome)}</strong><span>${data} · ${a.locais} ${a.locais === 1 ? 'local' : 'locais'}${soAqui}</span></button>
+      <button type="button" class="abrir" title="${soAqui ? 'Comparações de grupos têm dados por pessoa e ficam só neste navegador' : 'Abrir esta análise'}"><strong>${escapar(a.nome)}</strong><span>${TIPO_ANALISE[a.modo] || 'Análise'} · ${a.locais} ${a.locais === 1 ? 'local' : 'locais'} · ${data}${soAqui}</span></button>
       <button type="button" class="acao renomear" aria-label="Renomear ${escapar(a.nome)}" title="Renomear">${ICONE_LAPIS}</button>
       <button type="button" class="acao excluir" aria-label="Excluir ${escapar(a.nome)}" title="Excluir">${ICONE_LIXEIRA}</button>
     </div>`;
@@ -2122,6 +2126,8 @@ $('lista-analises').addEventListener('click', async (e) => {
       desenharListaAnalises();
     }
   } else if (e.target.closest('.abrir')) {
+    // Abre na tela da análise (a lista fica em Minhas análises)
+    if (location.hash !== '#analise') location.hash = 'analise';
     abrirAnaliseSalva(analise);
   }
 });

@@ -1,14 +1,15 @@
-// Troca entre as ferramentas da sidebar: "Análise ecológica" (as etapas da página) e "Assistente" (o chat).
-// A ferramenta aberta fica no endereço (#assistente), então o botão Voltar e os links funcionam.
+// Troca entre as ferramentas da sidebar: "Análise ecológica" (as etapas da página), "Assistente"
+// (o chat) e "Minhas análises" (a lista das salvas). A aberta fica no endereço (#assistente,
+// #minhas), então o botão Voltar e os links funcionam.
 
-const NOMES = { analise: 'Análise ecológica', assistente: 'Assistente' };
+const NOMES = { analise: 'Análise ecológica', assistente: 'Assistente', minhas: 'Minhas análises' };
 
 export function iniciarVistas() {
   const raiz = document.documentElement;
 
   const aplicar = () => {
     const alvo = location.hash.slice(1);
-    const vista = alvo === 'assistente' ? 'assistente' : 'analise';
+    const vista = alvo === 'assistente' || alvo === 'minhas' ? alvo : 'analise';
     const mudou = raiz.dataset.vista !== vista;
     raiz.dataset.vista = vista;
     document.querySelectorAll('.sidebar-ferramenta[data-vista]').forEach((a) => {
@@ -17,7 +18,7 @@ export function iniciarVistas() {
     });
     const caminho = document.getElementById('caminho-atual');
     if (caminho) caminho.textContent = NOMES[vista];
-    document.title = vista === 'assistente' ? 'Assistente · EpiFácil' : 'EpiFácil';
+    document.title = vista === 'analise' ? 'EpiFácil' : `${NOMES[vista]} · EpiFácil`;
     if (!mudou) return;
     // Voltando para a análise por um link de etapa (#etapa-dados…), rola até ela; senão, para o topo
     const secao = vista === 'analise' && alvo && alvo !== 'analise' ? document.getElementById(alvo) : null;

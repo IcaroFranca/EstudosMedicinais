@@ -58,6 +58,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
         <span class="rotulo">Assistente</span>
       </a>
+      <a class="sidebar-ferramenta" href="#minhas" data-vista="minhas" title="Minhas análises">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-7.9a1 1 0 0 1-.8-.4L10 5H4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1z"/></svg>
+        <span class="rotulo">Minhas análises</span>
+        <span class="contador" id="contador-analises" hidden></span>
+      </a>
 
       <p class="sidebar-titulo">Nesta análise</p>
       <ol class="sidebar-etapas" id="sidebar-etapas">
@@ -75,10 +80,6 @@
           </ul>
         </li>
       </ol>
-
-      <p class="sidebar-titulo">Minhas análises</p>
-      <div id="conta-nuvem" class="conta-nuvem oculto" aria-live="polite"></div>
-      <div id="lista-analises" class="lista-analises"></div>
     </nav>
     <div class="sidebar-rodape">
       <button type="button" class="botao-recolher" id="botao-recolher" aria-label="Recolher a barra lateral" aria-controls="sidebar" aria-expanded="true">
@@ -422,6 +423,20 @@
       </section>
     </section>
   </main>
+
+  <!-- Minhas análises: a lista das análises salvas (js/app.js, desenharListaAnalises) -->
+  <section class="vista-minhas" id="vista-minhas" aria-labelledby="minhas-titulo">
+    <div class="cabecalho-pagina">
+      <div>
+        <h1 id="minhas-titulo">Minhas análises</h1>
+        <p>As análises que você já fez. Clique numa delas para abrir de novo, com os mesmos dados e opções.</p>
+      </div>
+    </div>
+    <div class="minhas-conteudo">
+      <div id="conta-nuvem" class="conta-nuvem oculto" aria-live="polite"></div>
+      <div id="lista-analises" class="lista-analises"></div>
+    </div>
+  </section>
 
   <!-- Aba do assistente (chat), feita em React: src/assistente/ -->
   <section class="vista-assistente" id="vista-assistente" aria-label="Assistente">
