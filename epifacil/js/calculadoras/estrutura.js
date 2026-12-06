@@ -427,13 +427,18 @@ export function criarPaginaCalculadora(def) {
         aviso.classList.add('calc-vazio-rodape');
         trocarConteudo(resultado, [...pecasDoResultado(def.contexto.semValores([...escolhidos]), 'O que esperar'), aviso]);
       } else trocarConteudo(resultado, [aviso]);
-      // Com um valor errado no meio da digitação, o gráfico fica como estava; sem valores, some
-      if (!invalido) grafico?.desenhar(null);
+      // Com um valor errado no meio da digitação, o gráfico e a faixa ao vivo ficam como estavam; sem
+      // valores (ao limpar ou trocar de modo), somem, para não mostrar o resultado de antes
+      if (!invalido) {
+        grafico?.desenhar(null);
+        if (aoVivo) aoVivo.textContent = '';
+      }
       return;
     }
     const r = def.calcular(valores, [...escolhidos]);
     if (!r) {
       trocarConteudo(resultado, [el('p', { class: 'calc-vazio' }, def.vazio ?? 'Preencha os valores para ver o resultado.')]);
+      if (aoVivo) aoVivo.textContent = '';
       grafico?.desenhar(null);
       return;
     }
