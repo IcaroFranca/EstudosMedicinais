@@ -121,7 +121,7 @@ Bases abertas: **Z-Anatomy** (corpo inteiro, já em Blender, CC BY-SA 4.0) e **B
 ## Ordem sugerida
 
 1. **Biofísica: ácido-base.** ✅ Pronta, com a hemoglobina (efeito Bohr) e a anidrase carbônica em 3D. A biblioteca escolhida foi o 3Dmol.js, e o cartão "Em 3D" (`js/calculadoras/molecula3d.js`) serve para as próximas calculadoras. O 3D reage ao resultado: estado T na acidemia, R na alcalemia, anidrase com acetazolamida.
-2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet.
+2. **Saúde Coletiva: indicadores e pirâmide etária.** Aproveita o EpiFácil e o TabNet. Indicadores ✅ prontos (`js/calculadoras/indicadores.js`), com IC 95% e as classificações da RIPSA. Falta a pirâmide etária.
 3. **Fisiologia I:** usa a mesma estrutura de calculadora.
 4. **Bioquímica: cinética enzimática,** que tem gráfico interativo.
 5. **Flashcards,** que servem para Histologia, Embriologia e Anatomia sem depender de imagens nossas.
