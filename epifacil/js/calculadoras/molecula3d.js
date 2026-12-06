@@ -35,6 +35,29 @@ const el = (tag, props = {}, ...filhos) => {
   return e;
 };
 
+// Cursores do 3D: SVG de 24 px com o traço dos ícones do site (2 px, pontas arredondadas) e um
+// contorno mais largo da cor oposta por baixo. O ponto ativo fica no centro (12 12).
+const DESENHOS_CURSOR = {
+  girar: '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M17.6 3.2v3.6H14M6.4 20.8v-3.6H10"/>',
+  girando: '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M17.6 3.2v3.6H14M6.4 20.8v-3.6H10"/><circle cx="12" cy="12" r="2.2" fill="COR"/>',
+  mover: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+};
+const RESERVA_CURSOR = { girar: 'grab', girando: 'grabbing', mover: 'move' };
+const cacheCursor = new Map();
+function cursorDoSite(estado, escuro) {
+  const chave = `${estado}:${escuro}`;
+  if (!cacheCursor.has(chave)) {
+    const cor = escuro ? '#e8eef6' : '#16305b';
+    const contorno = escuro ? '#091628' : '#ffffff';
+    const desenho = DESENHOS_CURSOR[estado];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">`
+      + `<g stroke="${contorno}" stroke-width="4.5">${desenho.replaceAll('COR', contorno)}</g>`
+      + `<g stroke="${cor}" stroke-width="2">${desenho.replaceAll('COR', cor)}</g></svg>`;
+    cacheCursor.set(chave, `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, ${RESERVA_CURSOR[estado]}`);
+  }
+  return cacheCursor.get(chave);
+}
+
 let biblioteca = null;
 const carregarBiblioteca = () => (biblioteca ??= import('3dmol/build/3Dmol.es6-min.js'));
 
@@ -193,10 +216,29 @@ export function criarCartao3D(config) {
     }).observe(palco);
     ligarZoomPelaRoda();
     ligarArrasteDireito();
+    ligarCursores();
     ligarInercia();
     viewer.setViewChangeCallback(() => posicionarEtiqueta());
     pintarFundo();
     new MutationObserver(pintarFundo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo', 'data-theme'] });
+  }
+
+  // Cursores no estilo dos ícones do site: girar (parado), girando (botão esquerdo apertado) e mover
+  // (botão direito apertado), com contorno para aparecer sobre qualquer parte do modelo
+  function ligarCursores() {
+    let estado = 'girar';
+    const aplicar = () => {
+      const escuro = document.documentElement.dataset.temaEfetivo === 'dark';
+      palco.style.cursor = cursorDoSite(estado, escuro);
+    };
+    palco.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      estado = e.button === 2 || e.button === 1 ? 'mover' : 'girando';
+      aplicar();
+    }, true);
+    window.addEventListener('pointerup', () => { if (estado !== 'girar') { estado = 'girar'; aplicar(); } });
+    new MutationObserver(aplicar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo'] });
+    aplicar();
   }
 
   // Botão direito: o 3Dmol usa para zoom (que aqui já fica na roda). Arrastar com ele passa a mover
