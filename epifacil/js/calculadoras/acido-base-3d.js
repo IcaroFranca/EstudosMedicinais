@@ -39,6 +39,16 @@ function rotulo(viewer, texto, atomo) {
 const hemoglobina = {
   id: 'hemoglobina',
   nome: 'Hemoglobina',
+  cadeias: { A: 'α₁', B: 'β₁', C: 'α₂', D: 'β₂' },
+  notas: {
+    Fe: 'É aqui que o O₂ se liga.',
+    HEM: 'Leva o ferro que segura o O₂. Cada cadeia tem um.',
+    OXY: 'Preso ao ferro do heme.',
+    'B:146': 'Efeito Bohr: com o pH baixo, faz ponte salina com o Asp94β e segura o estado T.',
+    'D:146': 'Efeito Bohr: com o pH baixo, faz ponte salina com o Asp94β e segura o estado T.',
+    'B:94': 'Recebe a ponte salina da His146β no estado T.',
+    'D:94': 'Recebe a ponte salina da His146β no estado T.',
+  },
   estados: [
     {
       id: 'T', rotulo: 'Desoxi · estado T', arquivo: '/moleculas/hemoglobina-desoxi.pdb',
@@ -102,6 +112,15 @@ const hemoglobina = {
 const anidrase = {
   id: 'anidrase',
   nome: 'Anidrase carbônica',
+  nomes: { HOH: 'Água ligada ao zinco' },
+  notas: {
+    ZN: 'Ajuda a água a perder um H⁺; o OH⁻ que sobra ataca o CO₂.',
+    HOH: 'Vira OH⁻ e ataca o carbono do CO₂.',
+    CO2: 'O substrato, ao lado do zinco, pronto para virar HCO₃⁻.',
+    'X:94': 'Uma das três histidinas que prendem o zinco.',
+    'X:96': 'Uma das três histidinas que prendem o zinco.',
+    'X:119': 'Uma das três histidinas que prendem o zinco.',
+  },
   estados: [
     {
       id: 'co2', rotulo: 'Com CO₂ no sítio ativo', arquivo: '/moleculas/anidrase-carbonica.pdb',

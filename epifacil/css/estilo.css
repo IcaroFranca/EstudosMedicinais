@@ -841,10 +841,8 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista="minhas"] main { display: none; }
 
 /* Minhas análises em página cheia */
-.minhas-conteudo { width: 100%; max-width: 960px; margin: 0 auto; padding: 20px 32px 32px; }
-/* Cabeçalho, lista e rodapé na mesma coluna, centralizada */
-.vista-minhas .cabecalho-pagina,
-:root[data-vista="minhas"] .rodape { max-width: 960px; }
+/* Mesma largura do conteúdo da Análise ecológica (main) */
+.minhas-conteudo { width: 100%; max-width: 1760px; margin: 0 auto; padding: 20px 32px 32px; }
 .vista-minhas .conta-nuvem { margin: 0 0 12px; padding: 10px 14px; font-size: 13px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--cartao); }
 .vista-minhas .conta-nuvem svg { width: 16px; height: 16px; }
 .vista-minhas .lista-analises { gap: 0; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio-grande); box-shadow: var(--sombra); overflow: hidden; }
@@ -860,8 +858,6 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .vista-minhas .item-analise .acao svg { width: 16px; height: 16px; }
 .vista-minhas .item-analise.atual { box-shadow: inset 3px 0 0 var(--primaria); }
 :root[data-vista="assistente"] .vista-assistente { display: block; }
-/* Rodapé alinhado à coluna do chat (900 px, src/assistente/estilo.css) */
-:root[data-vista="assistente"] .rodape { max-width: calc(900px + 64px); }
 :root[data-vista="assistente"] .cabecalho-pagina,
 :root[data-vista="assistente"] main { display: none; }
 
@@ -878,8 +874,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista-tipo="calculadora"] #status-r { display: none; }
 
 .calc-disciplina { margin: 0 0 6px !important; font-family: var(--fonte-mono); font-size: 10.5px !important; letter-spacing: .16em; text-transform: uppercase; color: var(--destaque) !important; }
-.calc-conteudo { width: 100%; max-width: 960px; margin: 0 auto; padding: 20px 32px 32px; }
-.vista-calculadora .cabecalho-pagina { max-width: 960px; }
+.calc-conteudo { width: 100%; max-width: 1760px; margin: 0 auto; padding: 20px 32px 32px; }
 .calc-formulario h2, .calc-referencias h2 { margin-bottom: 14px; }
 .calc-formulario .grade-campos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .calc-grupo { margin-bottom: 4px; }
@@ -959,6 +954,29 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-sem-rolagem { overflow: hidden; }
 .mol-moldura:fullscreen .mol-tela-cheia, .mol-moldura.cobrindo .mol-tela-cheia { right: 16px; bottom: 16px; }
 .mol-moldura:fullscreen .mol-dica, .mol-moldura.cobrindo .mol-dica { left: 16px; bottom: 20px; }
+/* Etiqueta do elemento clicado: aponta para o ponto e acompanha o modelo */
+.mol-etiqueta {
+  position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; gap: 1px; max-width: min(240px, calc(100% - 12px));
+  padding: 7px 11px 8px; border-radius: var(--raio);
+  background: var(--cartao); color: var(--texto); border: 1px solid var(--borda-forte);
+  box-shadow: var(--sombra-flutuante); font-size: .8rem; line-height: 1.35;
+  transform: translate(calc(var(--x) - 50%), calc(var(--y) - 100% - 12px));
+}
+.mol-etiqueta[hidden] { display: none; }
+.mol-etiqueta strong { font-size: .88rem; font-weight: 600; letter-spacing: -0.01em; }
+.mol-etiqueta-detalhe { font-family: var(--fonte-mono); font-size: 10.5px; color: var(--texto-suave); }
+.mol-etiqueta-nota { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--borda); color: var(--texto-suave); }
+.mol-etiqueta::after {
+  content: ""; position: absolute; left: calc(50% + var(--seta, 0px)); top: 100%; width: 10px; height: 10px;
+  background: inherit; border: inherit; border-top: 0; border-left: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.mol-etiqueta.embaixo { transform: translate(calc(var(--x) - 50%), calc(var(--y) + 12px)); }
+.mol-etiqueta.embaixo::after { top: 0; transform: translate(-50%, -50%) rotate(225deg); }
+.mol-etiqueta.nova strong, .mol-etiqueta.nova span { animation: mol-etiqueta-entra .22s ease-out both; }
+@keyframes mol-etiqueta-entra { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mol-etiqueta.nova strong, .mol-etiqueta.nova span { animation: none; } }
 .mol-lado { display: flex; flex-direction: column; gap: 14px; }
 .mol-controles { display: flex; flex-direction: column; gap: 12px; }
 .mol-controles:empty { display: none; }

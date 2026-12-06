@@ -4,6 +4,9 @@
 // Definição (def.moleculas3d na calculadora):
 //   { titulo, descricao, moleculas: [{
 //       id, nome,
+//       cadeias?: { A: 'α₁', … }   nome de cada cadeia no rótulo que aparece ao clicar
+//       nomes?: { HOH: 'Água ligada ao zinco' }   nomes próprios desta molécula, por resíduo
+//       notas?: { 'B:146': '…', HEM: '…', Fe: '…' }   frase curta na etiqueta (ver nomeDoAtomo)
 //       estados: [{ id, rotulo, arquivo ('/moleculas/x.pdb'), texto }]   (um só, se não houver troca)
 //       vistas?: [{ rotulo, foco (seleção do 3Dmol) | null para a molécula inteira }]
 //       legenda: [{ cor, texto }]
@@ -25,6 +28,41 @@ const el = (tag, props = {}, ...filhos) => {
 
 let biblioteca = null;
 const carregarBiblioteca = () => (biblioteca ??= import('3dmol/build/3Dmol.es6-min.js'));
+
+// Nomes em português para o rótulo que aparece ao clicar
+const AMINOACIDOS = {
+  ALA: 'Alanina', ARG: 'Arginina', ASN: 'Asparagina', ASP: 'Aspartato', CYS: 'Cisteína',
+  GLN: 'Glutamina', GLU: 'Glutamato', GLY: 'Glicina', HIS: 'Histidina', ILE: 'Isoleucina',
+  LEU: 'Leucina', LYS: 'Lisina', MET: 'Metionina', PHE: 'Fenilalanina', PRO: 'Prolina',
+  SER: 'Serina', THR: 'Treonina', TRP: 'Triptofano', TYR: 'Tirosina', VAL: 'Valina',
+};
+const OUTROS = { HEM: 'Heme', OXY: 'O₂', ZN: 'Zinco (Zn²⁺)', CO2: 'CO₂', HOH: 'Água' };
+
+const ABREVIACOES = {
+  ALA: 'Ala', ARG: 'Arg', ASN: 'Asn', ASP: 'Asp', CYS: 'Cys', GLN: 'Gln', GLU: 'Glu', GLY: 'Gly', HIS: 'His', ILE: 'Ile',
+  LEU: 'Leu', LYS: 'Lys', MET: 'Met', PHE: 'Phe', PRO: 'Pro', SER: 'Ser', THR: 'Thr', TRP: 'Trp', TYR: 'Tyr', VAL: 'Val',
+};
+
+/**
+ * O que mostrar ao clicar num átomo: { titulo: 'Histidina 146', detalhe: 'His · cadeia β₁', nota? }.
+ * molecula.nomes troca o nome de um resíduo; molecula.notas acrescenta uma frase sobre ele
+ * (chaves 'B:146' para cadeia e número, 'HEM' para o tipo de resíduo, 'Fe' para o elemento).
+ */
+export function nomeDoAtomo(atomo, molecula = {}) {
+  const cadeia = molecula.cadeias?.[atomo.chain];
+  const deCadeia = cadeia ? `Cadeia ${cadeia}` : '';
+  const ferro = atomo.resn === 'HEM' && atomo.elem === 'Fe';
+  const notas = molecula.notas ?? {};
+  const nota = (ferro && notas.Fe) || notas[`${atomo.chain}:${atomo.resi}`] || notas[atomo.resn] || null;
+  const proprio = molecula.nomes?.[atomo.resn] ?? (ferro ? 'Ferro do heme' : OUTROS[atomo.resn]);
+  if (proprio) return { titulo: proprio, detalhe: deCadeia, nota };
+  const abrev = ABREVIACOES[atomo.resn];
+  return {
+    titulo: `${AMINOACIDOS[atomo.resn] ?? atomo.resn} ${atomo.resi}`,
+    detalhe: [abrev ? `${abrev}${atomo.resi}` : null, deCadeia].filter(Boolean).join(' · '),
+    nota,
+  };
+}
 
 const arquivos = new Map();
 const lerArquivo = (url) => {
@@ -54,8 +92,10 @@ export function criarCartao3D(config) {
   const aviso = el('p', { class: 'mol-aviso' }, 'Carregando o modelo 3D…');
   const botaoTelaCheia = el('button', { type: 'button', class: 'mol-tela-cheia', onclick: () => alternarTelaCheia() });
   const moldura = el('div', { class: 'mol-moldura' }, palco, aviso,
-    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · role ou pince para aproximar'),
+    el('p', { class: 'mol-dica', 'aria-hidden': 'true' }, 'Arraste para girar · clique para ver o nome'),
     botaoTelaCheia);
+  const etiqueta = el('div', { class: 'mol-etiqueta', hidden: true, role: 'status' });
+  moldura.append(etiqueta);
 
   // Tela cheia: a API do navegador; onde ela não existe ou é recusada (iPhone, páginas embutidas),
   // a moldura cobre a janela
@@ -131,6 +171,7 @@ export function criarCartao3D(config) {
     }).observe(palco);
     ligarZoomPelaRoda();
     ligarInercia();
+    viewer.setViewChangeCallback(() => posicionarEtiqueta());
     pintarFundo();
     new MutationObserver(pintarFundo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-efetivo', 'data-theme'] });
   }
@@ -196,6 +237,49 @@ export function criarCartao3D(config) {
     window.addEventListener('pointercancel', () => { arrastando = false; });
   }
 
+  // Clique num átomo (ou no trecho de fita dele): uma etiqueta em HTML aponta para o ponto
+  // clicado e acompanha o modelo quando ele gira. Outro clique troca; no mesmo resíduo, fecha.
+  let alvo = null; // { pos, chave }
+  function ligarCliques(molecula) {
+    esconderEtiqueta();
+    viewer.setClickable({}, true, (atomo) => {
+      const chave = `${atomo.chain}:${atomo.resi}:${atomo.resn}`;
+      if (alvo?.chave === chave) return esconderEtiqueta();
+      const { titulo, detalhe, nota } = nomeDoAtomo(atomo, molecula);
+      etiqueta.replaceChildren(...[
+        el('strong', {}, titulo),
+        detalhe ? el('span', { class: 'mol-etiqueta-detalhe' }, detalhe) : null,
+        nota ? el('span', { class: 'mol-etiqueta-nota' }, nota) : null,
+      ].filter(Boolean));
+      alvo = { chave, pos: { x: atomo.x, y: atomo.y, z: atomo.z } };
+      etiqueta.hidden = false;
+      etiqueta.classList.remove('nova');
+      void etiqueta.offsetWidth;
+      etiqueta.classList.add('nova');
+      posicionarEtiqueta();
+    });
+  }
+  function esconderEtiqueta() {
+    alvo = null;
+    etiqueta.hidden = true;
+  }
+  function posicionarEtiqueta() {
+    if (!alvo || !viewer) return;
+    const p = viewer.modelToScreen(alvo.pos);
+    const o = viewer.canvasOffset();
+    const x = p.x - o.left;
+    const y = p.y - o.top;
+    const fora = x < 0 || y < 0 || x > palco.clientWidth || y > palco.clientHeight;
+    etiqueta.style.visibility = fora ? 'hidden' : '';
+    // Perto do topo, a etiqueta vai para baixo do ponto
+    etiqueta.classList.toggle('embaixo', y < etiqueta.offsetHeight + 16);
+    const meia = etiqueta.offsetWidth / 2;
+    const xx = Math.max(meia + 6, Math.min(palco.clientWidth - meia - 6, x));
+    etiqueta.style.setProperty('--x', `${xx}px`);
+    etiqueta.style.setProperty('--y', `${y}px`);
+    etiqueta.style.setProperty('--seta', `${x - xx}px`);
+  }
+
   // Fundo opaco com a cor da moldura no tema atual. A névoa de profundidade do 3Dmol usa a mesma
   // cor: com o fundo transparente ela ficava branca e embranquecia o modelo no modo escuro.
   function pintarFundo() {
@@ -259,6 +343,7 @@ export function criarCartao3D(config) {
       viewer.removeAllModels();
       viewer.addModel(texto, 'pdb');
       const extra = molecula.desenhar(viewer, estado, lib);
+      ligarCliques(molecula);
       if (camera) viewer.setView(camera);
       else viewer.zoomTo();
       viewer.render();
