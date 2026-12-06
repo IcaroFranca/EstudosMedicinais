@@ -1311,3 +1311,11 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .alca-evento { fill: var(--cartao); stroke: var(--cor-serie); stroke-width: 1.5; }
 .alca-rotulo { fill: var(--texto-suave); font-size: 10.5px; }
 .alca-cota { stroke: var(--texto-suave); stroke-width: 1; }
+/* Cascata do O₂ (cascata-o2.js): valores sobre os degraus; a queda que explica a hipoxemia em âmbar */
+.calc-cascata { --cor-destaque-queda: #b8650a; }
+:root[data-tema-efetivo="dark"] .calc-cascata { --cor-destaque-queda: #f0a540; }
+.cascata-valor { fill: var(--texto); font-family: var(--fonte-mono); font-size: 11px; }
+.cascata-queda { fill: var(--texto-suave); font-size: 10.5px; }
+.cascata-queda.destaque { fill: var(--cor-destaque-queda); font-weight: 600; }
+.cascata-queda-destaque { stroke: var(--cor-destaque-queda); stroke-width: 4; stroke-linecap: round; }
+.grafico-amostra.destaque { height: 6px; border: 0; border-radius: 3px; background: var(--cor-destaque-queda); opacity: .7; }

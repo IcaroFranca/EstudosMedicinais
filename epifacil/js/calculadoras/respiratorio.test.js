@@ -86,3 +86,25 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
     assert.ok(calc(ex.valores).gradiente != null, ex.nome);
   }
 });
+
+test('cascata do O₂: degraus e a queda em destaque pelo mecanismo', async () => {
+  const { specCascata, degrausDoO2 } = await import('./respiratorio.js');
+  const normal = degrausDoO2({ pco2: 40, pao2: 95 });
+  perto(normal[0], 159.6);   // 0,21 × 760
+  perto(normal[1], 149.7);   // − vapor d'água
+  perto(normal[2], 99.7);    // − CO₂ ÷ 0,8
+  assert.equal(normal[3], 95);
+  const spec = (nome) => { const v = exemplo(nome); return specCascata(v, calc(v)); };
+  const destaques = (s) => s.quedas.filter((q) => q.destaque).map((q) => q.rotulo);
+  assert.deepEqual(destaques(spec('Normal')), []);
+  assert.match(spec('Normal').legenda, /Cada degrau tem um motivo/);
+  assert.deepEqual(destaques(spec('Overdose de opioide')), ['CO₂']);
+  assert.match(spec('Overdose de opioide').legenda, /último degrau continua pequeno/);
+  assert.deepEqual(destaques(spec('Pneumonia')), ['A-a']);
+  assert.deepEqual(destaques(spec('DPOC agudizada')), ['CO₂', 'A-a']);
+  assert.match(spec('Altitude (La Paz)').legenda, /começa mais baixa/);
+  assert.match(spec('SDRA').legenda, /começa bem mais alta/);
+  assert.match(spec('Embolia pulmonar').legenda, /degrau do CO₂ está menor/);
+  // A PaO₂ acima da alveolar não tem cascata
+  assert.equal(specCascata({ pco2: 40, pao2: 150 }, calc({ pco2: 40, pao2: 150 })), null);
+});

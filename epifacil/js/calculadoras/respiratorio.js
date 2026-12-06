@@ -5,6 +5,7 @@
 // Com a PaO₂/FiO₂ baixa, aponta para a lei de Laplace no alvéolo, na física da circulação.
 
 import { fmt } from './estrutura.js';
+import { criarCascataO2 } from './cascata-o2.js';
 
 export const PATM_NIVEL_MAR = 760;   // mmHg
 export const PH2O = 47;              // pressão do vapor d'água a 37 °C, mmHg
@@ -197,6 +198,48 @@ export function calcularRespiratorio({ pco2, pao2, fio2 = null, patm = null, ida
   return { conclusao, detalhe, avisos, passos, pAO2, gradiente, pf, sdra, mecanismo };
 }
 
+// A cascata normal, para comparar: ar ambiente ao nível do mar, PaCO₂ 40 e PaO₂ 95
+export const CASCATA_NORMAL = { pco2: 40, pao2: 95 };
+
+/** Os quatro degraus do O₂, em mmHg: o ar, as vias aéreas (com vapor d'água), o alvéolo e a artéria. */
+export function degrausDoO2({ pco2, pao2, fio2 = null, patm = null }) {
+  const f = (fio2 ?? FIO2_AR) / 100;
+  const p = patm ?? PATM_NIVEL_MAR;
+  return [f * p, f * (p - PH2O), pressaoAlveolar({ pco2, fio2: fio2 ?? FIO2_AR, patm: p }), pao2];
+}
+
+/** Spec da cascata do O₂ (cascata-o2.js). null quando a conta não fecha (PaO₂ acima da alveolar). */
+export function specCascata(valores, r) {
+  if (!r || r.gradiente == null) return null;
+  const valoresPessoa = degrausDoO2(valores);
+  const normal = degrausDoO2(CASCATA_NORMAL);
+  const m = r.mecanismo;
+  const destaqueCo2 = m === 'hipoventilacao' || m === 'misto';
+  const destaqueAa = m === 'pulmao' || m === 'pulmao-compensado' || m === 'misto';
+  const queda = (i, v) => v[i] - v[i + 1];
+  const frases = [];
+  if ((valores.fio2 ?? FIO2_AR) > FIO2_AR) frases.push(`Com FiO₂ de ${n(valores.fio2)}%, a escada começa bem mais alta: o ar entra com ${n(valoresPessoa[0])} mmHg de O₂, contra ${n(normal[0])} no ar ambiente.`);
+  else if (m === 'ar-pobre' || valoresPessoa[0] < normal[0] - 10) frases.push(`A escada inteira começa mais baixa: o ar entra com ${n(valoresPessoa[0])} mmHg de O₂, contra ${n(normal[0])} ao nível do mar. Os degraus são normais; falta O₂ desde o começo.`);
+  if (destaqueCo2) frases.push(`O degrau do CO₂ cresceu (${n(queda(1, valoresPessoa))} mmHg, contra ${n(queda(1, normal))} no normal): o CO₂ acumulado no alvéolo toma o lugar do O₂.`);
+  if (destaqueAa) frases.push(`O último degrau, o gradiente alvéolo-arterial, é de ${n(r.gradiente)} mmHg, contra ${n(queda(2, normal))} no normal: o O₂ chega ao alvéolo, mas não passa para o sangue.`);
+  if (m === 'hipoventilacao') frases.push('O último degrau continua pequeno: o pulmão passa bem o O₂ que recebe.');
+  if (!frases.length) frases.push(`Cada degrau tem um motivo: o vapor d'água umedece o ar nas vias aéreas, o CO₂ divide o alvéolo com o O₂, e um pouco se perde entre o alvéolo e o sangue (o gradiente A-a).`);
+  if (valoresPessoa[1] - valoresPessoa[2] < queda(1, normal) - 10 && !destaqueCo2) frases.push(`O degrau do CO₂ está menor que o normal (${n(queda(1, valoresPessoa))} mmHg): respirando mais, a pessoa baixa a PaCO₂ e abre espaço para o O₂ no alvéolo.`);
+  return {
+    titulo: 'Cascata do O₂',
+    descricao: 'A pressão de O₂ cai em degraus do ar até o sangue arterial. Depois da artéria, ela segue caindo até a mitocôndria, onde fica perto de 1 a 10 mmHg.',
+    degraus: [
+      { rotulo: 'Ar', valor: valoresPessoa[0] },
+      { rotulo: 'Vias aéreas', valor: valoresPessoa[1] },
+      { rotulo: 'Alvéolo', valor: valoresPessoa[2] },
+      { rotulo: 'Artéria', valor: valoresPessoa[3] },
+    ],
+    referencia: normal,
+    quedas: [{ rotulo: 'vapor' }, { rotulo: 'CO₂', destaque: destaqueCo2 }, { rotulo: 'A-a', destaque: destaqueAa }],
+    legenda: frases.join(' '),
+  };
+}
+
 export const respiratorio = {
   id: 'respiratorio',
   titulo: 'Fisiologia respiratória',
@@ -235,6 +278,7 @@ export const respiratorio = {
     { nome: 'Altitude (La Paz)', valores: { pco2: 30, pao2: 52, fio2: 21, patm: 495, idade: 25 } },
   ],
   calcular: (valores) => calcularRespiratorio(valores),
+  visual: { criar: criarCascataO2, spec: specCascata },
   saibaMais: {
     titulo: 'Saiba mais: o que as contas não contam',
     secoes: [
