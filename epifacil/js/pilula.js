@@ -1,5 +1,5 @@
 // Pílula do item ativo (como no Portal de Chamados): ao trocar, o destaque desliza até o novo item
-// com um leve quique no fim, e o ícone do item novo dá um pulinho.
+// e para em cima dele, sem passar do ponto; o ícone do item novo dá um pulinho.
 // Vale para a sidebar (aria-current) e para todo seletor de modo/aba (.seletor-segmentado, aria-pressed),
 // inclusive os criados depois (calculadoras, 3D, pirâmide): é o padrão de troca de aba do site.
 // Ao abrir, mostrar uma página, recolher a barra ou mudar o tamanho da tela, só reposiciona, sem animar.
@@ -7,7 +7,8 @@
 import { reduzir } from './animar.js';
 
 const DURACAO = 340;
-const MOLA = 'cubic-bezier(.34, 1.56, .64, 1)';
+const MOLA = 'cubic-bezier(.34, 1.56, .64, 1)';   // pulinho do ícone
+const DESLIZE = 'cubic-bezier(.22, 1, .36, 1)';   // pílula: desacelera até parar, sem ultrapassar
 
 /**
  * Liga a pílula num contêiner. `seletorAtivo` acha o item ativo; `atributo` é o que muda quando
@@ -64,8 +65,8 @@ function criarPilula(caixa, { classe, classeCaixa, seletorAtivo, atributo }) {
     pilula.getAnimations().forEach((x) => x.cancel());
     fixar(para);
 
-    // Desliza até o novo item e passa um pouquinho do ponto antes de assentar (sem esticar nem amassar)
-    pilula.animate([pos(inicio), pos(para)], { duration: DURACAO, easing: MOLA });
+    // Desliza até o novo item e para nele, sem sair da área do item (mesmo vindo de longe)
+    pilula.animate([pos(inicio), pos(para)], { duration: DURACAO, easing: DESLIZE });
 
     // Ícone do item novo: pulinho com uma leve girada, quando a pílula chega
     const icone = a.querySelector('svg');
