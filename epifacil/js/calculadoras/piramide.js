@@ -334,10 +334,15 @@ function criarPagina(def) {
   function redesenhar() {
     if (!atual) return;
     const { piramide } = atual;
-    cabecalho.replaceChildren(
+    cabecalho.replaceChildren(...[
       el('p', { class: 'calc-rotulo' }, `População em ${atual.ano}`),
       el('p', { class: 'calc-conclusao' }, `${atual.local.nome}: ${int(piramide.total)} habitantes`),
-      el('p', { class: 'calc-detalhe' }, `${int(piramide.homens)} homens e ${int(piramide.mulheres)} mulheres.`));
+      el('p', { class: 'calc-detalhe' }, `${int(piramide.homens)} homens e ${int(piramide.mulheres)} mulheres.`),
+      // Linhas que não são faixa de idade ("Idade ignorada") ficam de fora, mas não em silêncio
+      piramide.ignoradas?.length
+        ? el('p', { class: 'calc-detalhe' }, `Fora da pirâmide e do total: ${piramide.ignoradas.map((l) => `${int(l.pessoas)} em "${l.rotulo}"`).join('; ')}.`)
+        : null,
+    ].filter(Boolean));
     larguraDesenhada = Math.max(300, Math.round(grafico.clientWidth || 680));
     grafico.replaceChildren(desenhar({ atual, comparacao, emPercentual, aoPassar: mostrarDica, largura: larguraDesenhada }));
     legendaComparacao.hidden = !comparacao;

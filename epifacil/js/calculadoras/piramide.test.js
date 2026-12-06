@@ -45,10 +45,24 @@ test('lerTabulacao: faixas em ordem e totais que batem com o TabNet', () => {
   assert.equal(p.total, 1503256);
 });
 
-test('lerTabulacao: "-" é zero e linhas sem faixa são ignoradas', () => {
+test('lerTabulacao: "-" é zero e linhas sem faixa ficam de fora, registradas', () => {
   const p = lerTabulacao('"Faixa";"Masculino";"Feminino";"Total"\n"De 0 a 4 anos";-;3;3\n"Idade ignorada";1;1;2\n"Total";1;4;5');
   assert.equal(p.grupos.length, 1);
   assert.equal(p.grupos[0].homens, 0);
+  assert.equal(p.total, 3);
+  assert.deepEqual(p.ignoradas, [{ rotulo: 'Idade ignorada', pessoas: 2 }]);
+});
+
+test('lerFaixa aceita as grafias do menor de 1 ano e a idade simples', () => {
+  for (const r of ['Menor 1 ano', 'Menos de 1 ano', 'Menos que 1 ano de idade', '< 1 ano']) {
+    assert.deepEqual(lerFaixa(r), { inicio: 0, fim: 0 }, r);
+  }
+  assert.deepEqual(lerFaixa('1 a 4 anos'), { inicio: 1, fim: 4 });
+  assert.deepEqual(lerFaixa('5  anos'), { inicio: 5, fim: 5 });
+  assert.deepEqual(lerFaixa('10 anos'), { inicio: 10, fim: 10 });
+  const p = lerTabulacao('"F";"Masculino";"Feminino";"Total"\n"Menor 1 ano";10;10;20\n"1 a 4 anos";40;40;80');
+  assert.deepEqual(p.grupos.map((g) => g.rotulo), ['<1', '1–4']);
+  assert.equal(p.ignoradas.length, 0);
 });
 
 test('lerTabulacao: sem colunas de sexo dá erro claro', () => {
