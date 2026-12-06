@@ -101,3 +101,26 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
     assert.ok(calc(ex.valores).passos.length, ex.nome);
   }
 });
+
+test('néfron em 2D: cargas e o que cada substância mostra', async () => {
+  const { specNefron, cargas } = await import('./renal.js');
+  const spec = (nome) => { const v = { ...exemplo(nome) }; return specNefron(v, calc(v)); };
+  // Só no modo Clearance
+  assert.equal(specNefron(exemplo('Normal'), calc(exemplo('Normal'))), null);
+  const inulina = spec('Inulina');
+  assert.equal(inulina.reabsorvida, 0);
+  assert.equal(inulina.secretada, 0);
+  const glicose = spec('Glicose no diabetes');
+  perto(glicose.filtrada, 437.5, 1e-9);     // 125 × 350 ÷ 100
+  perto(glicose.reabsorvida, 397.5, 1e-9);
+  assert.match(glicose.legenda, /saturaram/);
+  const pah = spec('PAH');
+  perto(pah.secretada / pah.filtrada, 4.2, 1e-9);
+  assert.deepEqual(pah.numeros, ['Filtrada: 0,025 mg/min', 'Secretada: 0,105 mg/min', 'Na urina: 0,13 mg/min']);
+  // Creatinina: a TFG é o clearance ÷ 1,15, então sempre aparece um pouco de secreção
+  const cr = cargas({ substancia: 'creatinina', urina: 100, plasma: 1, fluxo: 1 });
+  perto(cr.secretada / cr.excretada, 0.15 / 1.15, 1e-9);
+  // Glicose normal: tudo reabsorvido
+  const normal = { modo: 'clearance', substancia: 'glicose', urina: 0, plasma: 90, fluxo: 1 };
+  assert.match(specNefron(normal, calc(normal)).legenda, /nenhuma partícula chega/);
+});

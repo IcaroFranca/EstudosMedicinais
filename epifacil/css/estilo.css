@@ -1319,3 +1319,23 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .cascata-queda.destaque { fill: var(--cor-destaque-queda); font-weight: 600; }
 .cascata-queda-destaque { stroke: var(--cor-destaque-queda); stroke-width: 4; stroke-linecap: round; }
 .grafico-amostra.destaque { height: 6px; border: 0; border-radius: 3px; background: var(--cor-destaque-queda); opacity: .7; }
+/* Néfron em 2D (nefron2d.js): o túbulo em tubo, o sangue em vermelho apagado; reabsorção na cor da
+   série, secreção em âmbar */
+.calc-nefron { --cor-sangue: #b04a4a; --cor-secrecao: #b8650a; }
+:root[data-tema-efetivo="dark"] .calc-nefron { --cor-sangue: #d27272; --cor-secrecao: #f0a540; }
+.nefron-svg { max-width: 640px; margin: 0 auto; }
+.nefron-vaso { fill: none; stroke: var(--cor-sangue); stroke-width: 5; stroke-linecap: round; opacity: .55; }
+.nefron-tubulo-borda { fill: none; stroke: var(--borda-forte); stroke-width: 17; stroke-linecap: round; stroke-linejoin: round; }
+.nefron-tubulo-luz { fill: none; stroke: var(--cartao); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.nefron-capsula { fill: none; stroke: var(--borda-forte); stroke-width: 3; }
+.nefron-novelo { fill: var(--cor-sangue); opacity: .35; stroke: var(--cor-sangue); stroke-width: 1.5; }
+.nefron-rotulo { fill: var(--texto-suave); font-size: 12px; }
+.nefron-rotulo.reabsorcao { fill: var(--cor-serie); font-weight: 600; }
+.nefron-rotulo.secrecao { fill: var(--cor-secrecao); font-weight: 600; }
+.nefron-seta.reabsorcao line { stroke: var(--cor-serie); opacity: .5; }
+.nefron-seta.reabsorcao path { fill: var(--cor-serie); opacity: .5; }
+.nefron-seta.secrecao line { stroke: var(--cor-secrecao); opacity: .5; }
+.nefron-seta.secrecao path { fill: var(--cor-secrecao); opacity: .5; }
+.nefron-particula { fill: var(--cor-serie); }
+.nefron-particula.secretada { fill: var(--cor-secrecao); }
+.nefron-numeros { margin-top: 10px; font-family: var(--fonte-mono); font-size: .8rem; color: var(--texto-suave); }

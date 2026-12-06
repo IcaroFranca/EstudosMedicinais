@@ -8,6 +8,7 @@
 // Ligações com a osmolaridade: a ureia vai daqui para lá; de lá, a osmolaridade do plasma vem para a água livre.
 
 import { fmt } from './estrutura.js';
+import { criarNefron2D } from './nefron2d.js';
 
 // CKD-EPI 2021 (Inker et al., NEJM 2021)
 const CKD = {
@@ -58,6 +59,36 @@ export function estagioKdigo(tfg) {
 
 /** Clearance: C = U × V ÷ P, em mL/min (U e P na mesma unidade; V em mL/min). */
 export const clearance = ({ urina, plasma, fluxo }) => (urina * fluxo) / plasma;
+
+// Três algarismos significativos (0,025 · 1,25 · 438), para cargas de mg/min a µg/min
+export const sig = (x) => {
+  if (x === 0 || !Number.isFinite(x)) return '0';
+  const casas = Math.max(0, Math.min(6, 2 - Math.floor(Math.log10(Math.abs(x)))));
+  const arredondado = Number(x.toFixed(casas));
+  let c = 0;
+  while (c < casas && Math.abs(Number(arredondado.toFixed(c)) - arredondado) > Math.abs(arredondado) * 1e-9) c++;
+  return fmt(arredondado, c);
+};
+
+/**
+ * Carga filtrada e excretada, em mg/min (U e P em mg/dL, V em mL/min). A TFG da conta: na inulina,
+ * o próprio clearance; na creatinina, o clearance ÷ 1,15 (cerca de 15% vem da secreção); nas outras,
+ * a TFG de referência (125 mL/min), porque o clearance delas não diz a TFG.
+ */
+export function cargas({ substancia, urina, plasma, fluxo }) {
+  const c = clearance({ urina, plasma, fluxo });
+  const tfg = substancia === 'inulina' ? c : substancia === 'creatinina' ? c / 1.15 : TFG_INULINA;
+  const filtrada = (tfg * plasma) / 100;
+  const excretada = (urina * fluxo) / 100;
+  const saldo = excretada - filtrada;
+  // Diferença menor que 1% da filtrada: só filtrada
+  const pequena = Math.abs(saldo) < filtrada * 0.01;
+  return {
+    tfg, filtrada, excretada,
+    reabsorvida: !pequena && saldo < 0 ? -saldo : 0,
+    secretada: !pequena && saldo > 0 ? saldo : 0,
+  };
+}
 
 function calcularTfg({ creatinina, idade, sexo, ureia = null }) {
   const passos = [];
@@ -156,6 +187,23 @@ function calcularClearance({ substancia, urina, plasma, fluxo }) {
       : razao < 0.9
         ? `${pct(razao)} da TFG de ${TFG_INULINA}: parte do que foi filtrado é reabsorvida no túbulo (ou a TFG desta pessoa está baixa).`
         : `Perto da TFG de ${TFG_INULINA}: a substância é só filtrada (ou a reabsorção e a secreção se compensam).`;
+  // Carga filtrada × excretada: de onde vem a diferença
+  const q = cargas({ substancia, urina, plasma, fluxo });
+  const tfgTexto = substancia === 'inulina' ? 'a TFG é o próprio clearance da inulina'
+    : substancia === 'creatinina' ? `a TFG é o clearance ÷ 1,15 (${n(q.tfg)} mL/min), porque cerca de 15% da creatinina vem da secreção`
+      : `a TFG usada é a de referência, ${TFG_INULINA} mL/min, porque o clearance de ${nome} não diz a TFG`;
+  passos.push({
+    titulo: q.reabsorvida ? `Reabsorvida: ${sig(q.reabsorvida)} mg/min (${pct(q.reabsorvida / q.filtrada)} do filtrado)`
+      : q.secretada ? `Secretada: ${sig(q.secretada)} mg/min (${n(q.secretada / q.filtrada)} vezes o filtrado)`
+        : 'Nem reabsorvida nem secretada',
+    formula: 'Filtrada = TFG × P  ·  Excretada = U × V  ·  a diferença é o que o túbulo fez',
+    conta: `Filtrada: ${n(q.tfg)} mL/min × ${n(plasma)} mg/dL = ${sig(q.filtrada)} mg/min · Excretada: ${n(urina)} mg/dL × ${n(fluxo)} mL/min = ${sig(q.excretada)} mg/min`,
+    texto: `Aqui ${tfgTexto}. ${q.reabsorvida
+      ? 'Saiu na urina menos do que foi filtrado: o túbulo devolveu o resto ao sangue.'
+      : q.secretada
+        ? 'Saiu na urina mais do que foi filtrado: o túbulo tirou o resto do sangue dos capilares em volta dele e jogou na urina.'
+        : 'O que foi filtrado é o que saiu na urina.'}`,
+  });
   const passo = { titulo: 'O que o clearance diz sobre o néfron', texto: `${sub.texto} ${papel}` };
   if (sub.acao === 'tfg') {
     passo.acao = { rotulo: 'Usar como TFG na fração de filtração', para: 'renal', valores: { modo: 'filtracao', tfgFF: Math.round(c) }, origem: `TFG de ${inteiro(c)} mL/min, pelo clearance de ${nome}. Complete o fluxo plasmático renal (o clearance de PAH).` };
@@ -163,7 +211,7 @@ function calcularClearance({ substancia, urina, plasma, fluxo }) {
     passo.acao = { rotulo: 'Usar como fluxo plasmático na fração de filtração', para: 'renal', valores: { modo: 'filtracao', fpr: Math.round(c) }, origem: `Fluxo plasmático renal de ${inteiro(c)} mL/min, pelo clearance de PAH. Complete a TFG.` };
   }
   passos.push(passo);
-  return { conclusao: `Clearance de ${nome}: ${n(c)} mL/min`, detalhe: papel, avisos: [], passos, clearance: c };
+  return { conclusao: `Clearance de ${nome}: ${n(c)} mL/min`, detalhe: papel, avisos: [], passos, clearance: c, cargas: q };
 }
 
 function calcularFiltracao({ tfgFF, fpr, hematocrito = null }) {
@@ -258,6 +306,42 @@ export function calcularRenal(v) {
 
 const eModo = (valor) => ({ campo: 'modo', valor });
 
+/** Spec do néfron em 2D (nefron2d.js): só no modo Clearance. */
+export function specNefron(valores, r) {
+  if (valores.modo !== 'clearance' || !r?.cargas) return null;
+  const { filtrada, reabsorvida, secretada, excretada } = r.cargas;
+  const sub = valores.substancia;
+  const frac = filtrada > 0 ? reabsorvida / filtrada : 0;
+  let legenda;
+  if (sub === 'glicose') {
+    legenda = frac > 0.99
+      ? 'Toda a glicose filtrada volta ao sangue no túbulo proximal: nenhuma partícula chega à urina.'
+      : `A maior parte volta ao sangue no túbulo proximal, mas os transportadores saturaram: ${fmt((1 - frac) * 100, 0)}% do que foi filtrado segue até a urina.`;
+  } else if (sub === 'pah') {
+    legenda = 'Pouco PAH é filtrado: quase tudo o que sai na urina foi secretado (as partículas em âmbar), tirado do sangue que passa em volta do túbulo. É por isso que o clearance dele mede o fluxo de plasma, e não a filtração.';
+  } else if (sub === 'inulina') {
+    legenda = 'Tudo o que é filtrado sai na urina: nenhuma partícula volta para o sangue nem entra por secreção. É por isso que o clearance da inulina é a TFG.';
+  } else if (sub === 'creatinina') {
+    legenda = 'Quase toda a creatinina da urina foi filtrada; uma parte pequena (em âmbar) foi secretada. É por isso que o clearance dela passa um pouco da TFG.';
+  } else if (sub === 'ureia') {
+    legenda = `${fmt(frac * 100, 0)}% da ureia filtrada volta ao sangue. No desenho, toda a reabsorção fica no túbulo proximal; na verdade, parte dela acontece também no ducto coletor, onde a ureia ajuda o rim a concentrar a urina.`;
+  } else {
+    legenda = reabsorvida ? `${fmt(frac * 100, 0)}% do que foi filtrado volta ao sangue.` : secretada ? 'Sai na urina mais do que foi filtrado: o resto entra por secreção (em âmbar).' : 'O que é filtrado sai na urina, sem reabsorção nem secreção.';
+  }
+  return {
+    titulo: 'O caminho da substância no néfron',
+    descricao: 'As partículas saem do glomérulo filtradas e correm pelo túbulo até a urina. A reabsorção (para o sangue) e a secreção (do sangue) aparecem no túbulo proximal, onde acontece a maior parte delas.',
+    filtrada, reabsorvida, secretada, excretada,
+    numeros: [
+      `Filtrada: ${sig(filtrada)} mg/min`,
+      ...(reabsorvida ? [`Reabsorvida: ${sig(reabsorvida)} mg/min`] : []),
+      ...(secretada ? [`Secretada: ${sig(secretada)} mg/min`] : []),
+      `Na urina: ${sig(excretada)} mg/min`,
+    ],
+    legenda,
+  };
+}
+
 export const renal = {
   id: 'renal',
   titulo: 'Fisiologia renal',
@@ -337,6 +421,7 @@ export const renal = {
     { nome: 'SIADH', valores: { modo: 'agua', uosm: 500, posm: 255, diurese: 1 } },
   ],
   calcular: (valores) => calcularRenal(valores),
+  visual: { criar: criarNefron2D, spec: specNefron },
   saibaMais: {
     titulo: 'Saiba mais: o que as contas não contam',
     secoes: [
