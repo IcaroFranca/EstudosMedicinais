@@ -139,8 +139,8 @@ epifacil/
 ├── src/conta/login.tsx janela de login aberta por Minhas análises
 ├── supabase/analises.sql  tabela e regras de acesso de Minhas análises
 ├── api/
-│   ├── oms.js          intermediário da OMS
-│   ├── tabnet.js       intermediário do TabNet
+│   ├── oms.ts          intermediário da OMS (com login)
+│   ├── tabnet.ts       intermediário do TabNet (com login)
 │   ├── chat.ts         conversa com o Claude (chave da API só aqui)
 │   ├── eu.ts           quem está logado e se é administrador
 │   ├── reescrever.ts   "Reescrever com IA": nova redação pelo Claude, com login e limite de uso
