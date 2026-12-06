@@ -11,7 +11,8 @@
 //     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
 //       semValores?(contexto) → resultado (mesmo formato de calcular), mostrado quando o contexto vem sem os valores }
 //     O que não está na lista entra como texto livre: { nome, livre: true }.
-//   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, tom? }], avisos?: [] }
+//   calcular(valores, contexto) → { conclusao, detalhe?, passos: [{ titulo, formula?, conta?, texto?, itens?, acoes?, tom? }], avisos?: [] }
+//     (acoes: [{ rotulo, valores }] viram botões que põem esses valores nos campos)
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
 //   referencias: ['texto da referência', …]
@@ -80,7 +81,7 @@ export function criarPaginaCalculadora(def) {
       def.exemplos.map((ex) => el('button', {
         type: 'button', class: 'botao pequeno',
         onclick: () => {
-          for (const c of campos) entradas[c.id].value = ex.valores[c.id] != null ? fmt(ex.valores[c.id], casasDe(ex.valores[c.id])) : '';
+          preencher(ex.valores, false);
           if (def.contexto) { escolhidos.splice(0, escolhidos.length, ...(ex.contexto ?? []).map(def.contexto.porId).filter(Boolean)); desenharEscolhidos(); }
           atualizar();
         },
@@ -189,6 +190,12 @@ export function criarPaginaCalculadora(def) {
     mostrar(def.calcular(valores, [...escolhidos]), 'Interpretação');
   }
 
+  // Põe os valores nos campos (os ausentes ficam vazios) e recalcula
+  function preencher(valores, recalcular = true) {
+    for (const c of campos) entradas[c.id].value = valores[c.id] != null ? fmt(valores[c.id], casasDe(valores[c.id])) : '';
+    if (recalcular) atualizar();
+  }
+
   function mostrar(r, rotulo) {
     resultado.append(...[
       el('p', { class: 'calc-rotulo' }, rotulo),
@@ -200,7 +207,10 @@ export function criarPaginaCalculadora(def) {
         p.formula ? el('code', {}, p.formula) : null,
         p.conta ? el('span', { class: 'calc-conta' }, p.conta) : null,
         p.texto ? el('p', {}, p.texto) : null,
-        p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null))),
+        p.itens?.length ? el('ul', { class: 'calc-itens' }, p.itens.map((t) => el('li', {}, t))) : null,
+        p.acoes?.length ? el('div', { class: 'calc-passo-acoes' }, p.acoes.map((a) => el('button', {
+          type: 'button', class: 'botao pequeno', onclick: () => preencher(a.valores),
+        }, a.rotulo))) : null))),
     ].filter(Boolean));
   }
 

@@ -297,13 +297,28 @@ const PADRAO = {
   alcResp: 'pH alto, pCO₂ baixa e HCO₃⁻ baixo (o rim compensa; cai mais se for crônica).',
 };
 
+// Gasometria típica de cada distúrbio, com valores coerentes pela equação de Henderson-Hasselbalch
+const TIPICOS = {
+  acMetAG: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 },
+  acMetHiper: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 },
+  alcMet: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 },
+  acResp: { ph: 7.34, pco2: 60, hco3: 31 },
+  alcResp: { ph: 7.55, pco2: 25, hco3: 21 },
+};
+const textoTipico = (v) => [`pH ${fmt(v.ph, 2)}`, `pCO₂ ${n(v.pco2)} mmHg`, `HCO₃⁻ ${n(v.hco3)} mEq/L`,
+  v.na != null ? `Na⁺ ${n(v.na)}` : null, v.cl != null ? `Cl⁻ ${n(v.cl)}` : null].filter(Boolean).join(' · ');
+
 /** Sem a gasometria: diz o que cada causa informada costuma provocar. */
 function esperadoDoContexto(contexto) {
   const doCatalogo = contexto.filter((c) => !c.livre);
   const passos = doCatalogo.map((c) => ({
     titulo: c.nome,
     texto: `${c.porque}`,
-    itens: c.esperado.map((k) => `${maiuscula(NOMES_DISTURBIO[k])}: ${PADRAO[k]}`),
+    itens: c.esperado.map((k) => `${maiuscula(NOMES_DISTURBIO[k])}: ${PADRAO[k]} Típico: ${textoTipico(TIPICOS[k])}.`),
+    acoes: c.esperado.map((k) => ({
+      rotulo: c.esperado.length > 1 ? `Passo a passo: ${NOMES_DISTURBIO[k]}` : 'Ver o passo a passo com esses valores',
+      valores: TIPICOS[k],
+    })),
   }));
   const livres = contexto.filter((c) => c.livre);
   if (livres.length) passos.push({ titulo: 'Texto livre', texto: `${juntarE(livres.map((l) => `“${l.nome}”`))}: não está na lista de causas, então não dá para dizer o esperado.` });
