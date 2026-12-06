@@ -20,7 +20,7 @@ export const NOMES_DISTURBIO = {
 // Aqui ficam agrupadas por distúrbio; a lista exportada sai em ordem alfabética.
 const LISTA = [
   // Acidose metabólica com ânion gap elevado
-  { id: 'cad', nome: 'Cetoacidose diabética', sinonimos: ['CAD', 'diabetes descompensado', 'hiperglicemia', 'cetose'], esperado: ['acMetAG'], porque: 'Sem insulina, o fígado produz corpos cetônicos (ácidos) que consomem o bicarbonato.' },
+  { id: 'cad', nome: 'Cetoacidose diabética', sinonimos: ['CAD', 'diabetes descompensado', 'cetose'], esperado: ['acMetAG'], porque: 'Sem insulina, o fígado produz corpos cetônicos (ácidos) que consomem o bicarbonato.' },
   { id: 'cetoacidose-alcoolica', nome: 'Cetoacidose alcoólica', sinonimos: ['alcoolismo', 'etilismo'], esperado: ['acMetAG'], porque: 'Jejum com álcool aumenta a produção de corpos cetônicos.' },
   { id: 'jejum', nome: 'Jejum prolongado', sinonimos: ['desnutrição', 'inanição'], esperado: ['acMetAG'], porque: 'Sem glicose, o corpo queima gordura e produz corpos cetônicos.' },
   { id: 'choque', nome: 'Choque / hipoperfusão', sinonimos: ['choque hipovolêmico', 'choque cardiogênico', 'hipotensão', 'parada cardíaca', 'PCR', 'hemorragia'], esperado: ['acMetAG'], porque: 'Sem oxigênio nos tecidos, o metabolismo vira anaeróbio e produz ácido lático.' },
@@ -36,21 +36,21 @@ const LISTA = [
   { id: 'fistula', nome: 'Fístula intestinal ou pancreática', sinonimos: ['ileostomia', 'fístula biliar', 'dreno pancreático'], esperado: ['acMetHiper'], porque: 'As secreções intestinais e pancreáticas são ricas em bicarbonato.' },
   { id: 'atr', nome: 'Acidose tubular renal', sinonimos: ['ATR'], esperado: ['acMetHiper'], porque: 'O túbulo não reabsorve bicarbonato (tipo 2) ou não excreta ácido (tipos 1 e 4).' },
   { id: 'soro', nome: 'Excesso de soro fisiológico', sinonimos: ['SF 0,9%', 'hidratação venosa', 'reposição volêmica', 'cloreto de sódio'], esperado: ['acMetHiper'], porque: 'O soro tem muito cloro e nenhum bicarbonato: dilui o bicarbonato do sangue.' },
-  { id: 'acetazolamida', nome: 'Acetazolamida', sinonimos: ['diamox', 'inibidor da anidrase carbônica'], esperado: ['acMetHiper'], porque: 'Bloqueia a anidrase carbônica do túbulo proximal, e o bicarbonato se perde na urina.' },
+  { id: 'acetazolamida', nome: 'Acetazolamida', sinonimos: ['diamox', 'inibidor da anidrase carbônica', 'diurético inibidor da anidrase carbônica'], esperado: ['acMetHiper'], porque: 'Bloqueia a anidrase carbônica do túbulo proximal, e o bicarbonato se perde na urina.' },
 
   // Alcalose metabólica
   { id: 'vomitos', nome: 'Vômitos', sinonimos: ['hiperêmese', 'estenose pilórica', 'obstrução gástrica'], esperado: ['alcMet'], porque: 'Perde-se ácido clorídrico do estômago; a desidratação e a falta de cloro fazem o rim segurar bicarbonato.' },
   { id: 'sng', nome: 'Sonda nasogástrica em drenagem', sinonimos: ['SNG', 'aspiração gástrica'], esperado: ['alcMet'], porque: 'A drenagem retira o ácido do estômago, como nos vômitos.' },
-  { id: 'diureticos', nome: 'Diuréticos de alça ou tiazídicos', sinonimos: ['furosemida', 'hidroclorotiazida', 'diurético'], esperado: ['alcMet'], porque: 'A perda de volume, cloro e potássio faz o rim reabsorver bicarbonato e excretar H⁺.' },
-  { id: 'hiperaldosteronismo', nome: 'Hiperaldosteronismo', sinonimos: ['síndrome de Conn', 'aldosterona', 'Cushing'], esperado: ['alcMet'], porque: 'A aldosterona faz o túbulo coletor excretar H⁺ e K⁺.' },
+  { id: 'diureticos', nome: 'Diuréticos de alça ou tiazídicos', sinonimos: ['furosemida', 'hidroclorotiazida', 'clortalidona'], esperado: ['alcMet'], porque: 'A perda de volume, cloro e potássio faz o rim reabsorver bicarbonato e excretar H⁺.' },
+  { id: 'hiperaldosteronismo', nome: 'Hiperaldosteronismo / excesso de mineralocorticoide', sinonimos: ['síndrome de Conn', 'aldosterona', 'Cushing', 'corticoide em dose alta'], esperado: ['alcMet'], porque: 'A aldosterona (e o cortisol em excesso, que também age como mineralocorticoide) faz o túbulo coletor excretar H⁺ e K⁺.' },
   { id: 'bicarbonato', nome: 'Excesso de bicarbonato ou antiácidos', sinonimos: ['síndrome leite-álcali', 'reposição de bicarbonato'], esperado: ['alcMet'], porque: 'Entra base no organismo mais rápido do que o rim consegue eliminar.' },
   { id: 'hipocalemia', nome: 'Hipocalemia', sinonimos: ['potássio baixo'], esperado: ['alcMet'], porque: 'Com pouco potássio, o H⁺ entra nas células e o rim excreta mais H⁺.' },
 
   // Acidose respiratória
   { id: 'dpoc', nome: 'DPOC', sinonimos: ['enfisema', 'bronquite crônica', 'doença pulmonar obstrutiva crônica', 'retentor de CO2'], esperado: ['acResp'], porque: 'A obstrução crônica do fluxo aéreo retém CO₂.' },
-  { id: 'depressao-respiratoria', nome: 'Depressão respiratória por drogas', sinonimos: ['opioides', 'morfina', 'benzodiazepínicos', 'overdose', 'sedação', 'intoxicação'], esperado: ['acResp'], porque: 'Os sedativos deprimem o centro respiratório: a pessoa hipoventila e retém CO₂.' },
+  { id: 'depressao-respiratoria', nome: 'Depressão respiratória por drogas', sinonimos: ['opioides', 'morfina', 'benzodiazepínicos', 'overdose', 'sedação'], esperado: ['acResp'], porque: 'Os sedativos deprimem o centro respiratório: a pessoa hipoventila e retém CO₂.' },
   { id: 'neuromuscular', nome: 'Doença neuromuscular', sinonimos: ['Guillain-Barré', 'miastenia', 'ELA', 'lesão medular', 'fraqueza muscular'], esperado: ['acResp'], porque: 'Os músculos da respiração não conseguem ventilar o suficiente.' },
-  { id: 'obesidade-hipoventilacao', nome: 'Síndrome de obesidade-hipoventilação', sinonimos: ['Pickwick', 'obesidade'], esperado: ['acResp'], porque: 'O peso sobre o tórax e a menor resposta ao CO₂ causam hipoventilação crônica.' },
+  { id: 'obesidade-hipoventilacao', nome: 'Síndrome de obesidade-hipoventilação', sinonimos: ['Pickwick'], esperado: ['acResp'], porque: 'O peso sobre o tórax e a menor resposta ao CO₂ causam hipoventilação crônica.' },
   { id: 'asma', nome: 'Crise de asma', sinonimos: ['broncoespasmo', 'asma grave'], esperado: ['alcResp', 'acResp'], porque: 'No início, a pessoa hiperventila (alcalose); se a crise é grave e ela se cansa, o CO₂ sobe (acidose respiratória, sinal de gravidade).' },
 
   // Alcalose respiratória
@@ -63,7 +63,7 @@ const LISTA = [
   { id: 'pneumonia', nome: 'Pneumonia', sinonimos: ['PAC', 'infecção pulmonar'], esperado: ['alcResp', 'acResp'], porque: 'A hipoxemia leva à hiperventilação; se a pneumonia é muito extensa e a pessoa entra em fadiga, o CO₂ sobe.' },
   { id: 'edema-pulmonar', nome: 'Edema agudo de pulmão', sinonimos: ['EAP', 'insuficiência cardíaca descompensada', 'congestão pulmonar'], esperado: ['alcResp', 'acResp'], porque: 'No início, hiperventilação; nos casos graves, retenção de CO₂.' },
   { id: 'cirrose', nome: 'Insuficiência hepática / cirrose', sinonimos: ['hepatopatia', 'encefalopatia hepática'], esperado: ['alcResp'], porque: 'Substâncias que o fígado não elimina (como a amônia) estimulam a ventilação.' },
-  { id: 'ventilacao-mecanica', nome: 'Ventilação mecânica excessiva', sinonimos: ['ventilador', 'intubado', 'VM'], esperado: ['alcResp', 'acResp'], porque: 'O ventilador ajustado com volume ou frequência altos demais elimina CO₂ (ou retém, se ajustado baixo).' },
+  { id: 'ventilacao-mecanica', nome: 'Ventilação mecânica mal ajustada', sinonimos: ['ventilador', 'intubado', 'VM'], esperado: ['alcResp', 'acResp'], porque: 'Com volume ou frequência altos demais, o ventilador elimina CO₂ em excesso (alcalose); baixos demais, retém CO₂ (acidose).' },
 ];
 
 export const CAUSAS = [...LISTA].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

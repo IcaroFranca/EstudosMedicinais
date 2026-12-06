@@ -306,8 +306,8 @@ const PADRAO = {
   acMetAG: 'pH baixo, HCO₃⁻ baixo e pCO₂ baixa (o pulmão compensa hiperventilando); ânion gap acima de 12.',
   acMetHiper: 'pH baixo, HCO₃⁻ baixo e pCO₂ baixa (o pulmão compensa hiperventilando); ânion gap normal e cloro alto.',
   alcMet: 'pH alto, HCO₃⁻ alto e pCO₂ alta (o pulmão compensa hipoventilando); cloro costuma estar baixo.',
-  acResp: 'pH baixo, pCO₂ alta e HCO₃⁻ alto (o rim compensa; sobe mais se for crônica).',
-  alcResp: 'pH alto, pCO₂ baixa e HCO₃⁻ baixo (o rim compensa; cai mais se for crônica).',
+  acResp: 'pH baixo e pCO₂ alta; o HCO₃⁻ sobe pouco se for aguda e bem mais se for crônica (o rim compensa em dias).',
+  alcResp: 'pH alto e pCO₂ baixa; o HCO₃⁻ cai pouco se for aguda e bem mais se for crônica (o rim compensa em dias).',
 };
 
 // Gasometria típica de cada distúrbio, com valores coerentes pela equação de Henderson-Hasselbalch
