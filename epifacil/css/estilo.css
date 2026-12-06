@@ -1090,3 +1090,52 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-origem { margin: -6px 0 14px; padding: 8px 12px; border-radius: var(--raio); background: var(--primaria-clara); font-size: .84rem; color: var(--texto); }
 .calc-origem[hidden] { display: none; }
 .piramide-cabecalho .piramide-levar { margin-top: 10px; width: auto; }
+
+/* Controle deslizante ligado ao campo (estrutura.js, campos com deslizante) */
+.calc-entrada-deslizante { display: flex; flex-direction: column; gap: 6px; }
+.calc-deslizante { width: 100%; margin: 0; accent-color: var(--destaque); cursor: pointer; height: 18px; }
+.calc-deslizante:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; border-radius: 4px; }
+
+/* Gráfico de linhas ao vivo (grafico-linhas.js). Cor principal validada nos dois temas */
+.calc-grafico { --cor-serie: #3d6db0; }
+:root[data-tema-efetivo="dark"] .calc-grafico { --cor-serie: #6f9ad6; }
+.calc-grafico[hidden] { display: none; }
+.grafico-titulo { margin-bottom: 4px; }
+.grafico-descricao { margin: 0 0 10px; color: var(--texto-suave); font-size: .88rem; }
+.grafico-descricao[hidden] { display: none; }
+.grafico-legenda { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .84rem; }
+.grafico-legenda li { display: flex; align-items: center; gap: 7px; }
+.grafico-amostra { flex: none; width: 18px; height: 0; border-top: 2px solid var(--cor-serie); }
+.grafico-amostra.referencia { border-top: 2px dashed var(--texto-suave); }
+.grafico-amostra.ponto { width: 10px; height: 10px; border: 2px solid var(--cartao); border-radius: 50%; background: var(--cor-serie); box-shadow: 0 0 0 1px var(--cor-serie); }
+.grafico-quadro { position: relative; }
+.grafico-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--fonte); }
+.grafico-grade { stroke: var(--borda); stroke-width: 1; }
+.grafico-zero { stroke: var(--borda-forte); stroke-width: 1; }
+.grafico-eixo { fill: var(--texto-suave); font-family: var(--fonte-mono); font-size: 10.5px; }
+.grafico-rotulo-eixo { fill: var(--texto-suave); font-size: 11.5px; }
+.grafico-linha { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico-linha.principal { stroke: var(--cor-serie); }
+.grafico-linha.referencia { stroke: var(--texto-suave); stroke-dasharray: 5 4; opacity: .8; }
+.grafico-ponto { fill: var(--cor-serie); stroke: var(--cartao); stroke-width: 2; }
+.grafico-guia { stroke: var(--texto-suave); stroke-width: 1; opacity: .6; }
+.grafico-alvo { fill: transparent; }
+.grafico-dica {
+  position: absolute; top: 8px; transform: translateX(-50%); z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; width: max-content; max-width: 240px;
+  padding: 7px 11px; border-radius: var(--raio); background: var(--cartao); border: 1px solid var(--borda-forte);
+  box-shadow: var(--sombra-flutuante); font-size: .8rem; line-height: 1.4;
+}
+.grafico-dica[hidden] { display: none; }
+
+/* Calculadoras com controle deslizante: faixa com o resultado presa no topo e grupos lado a lado */
+.calc-ao-vivo {
+  position: sticky; top: calc(var(--altura-topo) + 8px); z-index: 3; margin: 0 0 14px; padding: 9px 14px;
+  border-radius: var(--raio); background: var(--cartao); border: 1px solid var(--borda-forte); box-shadow: var(--sombra-flutuante);
+  font-size: 1.02rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.calc-ao-vivo:empty { display: none; }
+@media (min-width: 900px) {
+  .com-deslizantes .calc-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
+  .com-deslizantes .calc-grupo-solto { grid-column: 1 / -1; }
+}

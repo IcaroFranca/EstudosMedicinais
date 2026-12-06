@@ -7,6 +7,8 @@
 //   id, titulo, disciplina ('Biofísica · 1º ano'), descricao, icone (o miolo de um <svg> 24×24)
 //   grupos: [{ titulo?, campos: [{ id, rotulo, unidade, min, max, opcional?, inteiro?, dica? }] }]
 //     (inteiro: contagens como população e óbitos; aceita ponto de milhar, "250.000")
+//     deslizante?: { log? } põe um controle deslizante embaixo do campo, ligado a ele nos dois sentidos
+//     (log: anda em escala logarítmica, para valores que vão de 0,0001 a 100)
 //   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
 //   contexto? (opcional): campo de texto com sugestões para a pessoa dizer o quadro clínico
 //     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
@@ -18,12 +20,16 @@
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
 //   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js);
 //     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
+//   grafico?(valores) (opcional): spec de um gráfico de linhas redesenhado a cada mudança, depois do
+//     resultado (ver grafico-linhas.js); null esconde o gráfico
+//   inicial? (opcional): valores com que a página abre (sem isso, os campos começam vazios)
 //   vazio? (opcional): texto quando calcular devolve null (calculadoras sem campo obrigatório)
 //   referencias: ['texto da referência', …]
 
 import { criarCombo } from '../combo.js';
 import { trocarConteudo, sumir } from './animacao.js';
 import { criarCartao3D } from './molecula3d.js';
+import { criarGraficoLinhas } from './grafico-linhas.js';
 
 const NUMERO = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 
@@ -132,11 +138,31 @@ export function criarPaginaCalculadora(def) {
       entrada.addEventListener('focus', () => { anterior = entrada.value; });
     }
     erros[c.id] = el('span', { class: 'calc-erro', id: `${idHtml}-erro`, 'aria-live': 'polite' });
+    const caixa = el('span', { class: 'calc-entrada' }, entrada, c.unidade ? el('span', { class: 'calc-unidade' }, c.unidade) : null);
     return el('label', { for: idHtml },
       el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional && temObrigatorio ? el('small', {}, ' (opcional)') : null),
-      el('span', { class: 'calc-entrada' }, entrada, c.unidade ? el('span', { class: 'calc-unidade' }, c.unidade) : null),
+      c.deslizante ? el('span', { class: 'calc-entrada-deslizante' }, caixa, criarDeslizante(c, entrada)) : caixa,
       erros[c.id]);
   };
+
+  // Controle deslizante ligado ao campo: mexer nele escreve o número no campo; digitar move o controle
+  const deslizantes = {};
+  function criarDeslizante(c, entrada) {
+    const log = !!c.deslizante.log;
+    const posicao = (x) => (log ? Math.log10(x) : x);
+    const valor = (p) => (log ? 10 ** p : p);
+    const faixa = el('input', {
+      type: 'range', class: 'calc-deslizante', min: posicao(c.min), max: posicao(c.max), step: 'any',
+      'aria-label': `${c.rotulo}${c.unidade ? ` (${c.unidade})` : ''}`,
+    });
+    faixa.addEventListener('input', () => {
+      const x = tresAlgarismos(valor(Number(faixa.value)));
+      entrada.value = fmt(x, casasDe(x));
+      atualizar();
+    });
+    deslizantes[c.id] = (x) => { if (x != null && x >= c.min && x <= c.max) faixa.value = posicao(x); };
+    return faixa;
+  }
 
   const exemplos = def.exemplos?.length
     ? el('div', { class: 'calc-exemplos' },
@@ -237,12 +263,18 @@ export function criarPaginaCalculadora(def) {
     atualizar();
   });
 
-  const formulario = el('section', { class: 'cartao calc-formulario' },
+  // Com controles deslizantes: a conclusão fica numa faixa presa no topo do formulário, para a pessoa
+  // ver o resultado mudar enquanto mexe, sem rolar até o cartão do resultado; e os grupos ficam lado a
+  // lado no computador, para o formulário não ficar comprido demais
+  const comDeslizantes = campos.some((c) => c.deslizante);
+  const aoVivo = comDeslizantes ? el('p', { class: 'calc-ao-vivo', 'aria-hidden': 'true' }) : null;
+  const formulario = el('section', { class: `cartao calc-formulario${comDeslizantes ? ' com-deslizantes' : ''}` },
     el('h2', {}, 'Valores'),
+    aoVivo,
     avisoOrigem,
-    def.grupos.map((g) => g.titulo
+    el('div', { class: 'calc-grupos' }, def.grupos.map((g) => g.titulo
       ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(campo)))
-      : el('div', { class: 'grade-campos' }, g.campos.map(campo))),
+      : el('div', { class: 'grade-campos calc-grupo-solto' }, g.campos.map(campo)))),
     blocoContexto,
     el('div', { class: 'calc-acoes' }, exemplos, botaoLimpar));
 
@@ -254,6 +286,7 @@ export function criarPaginaCalculadora(def) {
     el('p', { class: 'aviso-leve' }, 'Ferramenta de estudo. Não substitui a avaliação clínica nem os valores de referência do laboratório.'));
 
   const cartao3d = def.moleculas3d ? criarCartao3D(def.moleculas3d) : null;
+  const grafico = def.grafico ? criarGraficoLinhas() : null;
 
   const pagina = el('section', { class: 'vista-calculadora', 'data-pagina': def.id, 'aria-labelledby': `calc-${def.id}-titulo` },
     el('div', { class: 'cabecalho-pagina' },
@@ -261,7 +294,7 @@ export function criarPaginaCalculadora(def) {
         el('p', { class: 'calc-disciplina' }, def.disciplina),
         el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
         el('p', {}, def.descricao))),
-    el('div', { class: 'calc-conteudo' }, formulario, resultado, cartao3d, referencias));
+    el('div', { class: 'calc-conteudo' }, formulario, resultado, grafico?.elemento, cartao3d, referencias));
 
   function atualizar() {
     const valores = {};
@@ -277,6 +310,7 @@ export function criarPaginaCalculadora(def) {
       if (msg) invalido = true;
       if (x == null && !c.opcional) faltando = true;
       valores[c.id] = msg ? null : x;
+      deslizantes[c.id]?.(valores[c.id]); // o controle acompanha o que foi digitado
     }
     // O cartão 3D reage aos valores e ao contexto, mesmo com o formulário incompleto
     cartao3d?.reagir({ ...valores }, [...escolhidos]);
@@ -289,14 +323,19 @@ export function criarPaginaCalculadora(def) {
         aviso.classList.add('calc-vazio-rodape');
         trocarConteudo(resultado, [...pecasDoResultado(def.contexto.semValores([...escolhidos]), 'O que esperar'), aviso]);
       } else trocarConteudo(resultado, [aviso]);
+      // Com um valor errado no meio da digitação, o gráfico fica como estava; sem valores, some
+      if (!invalido) grafico?.desenhar(null);
       return;
     }
     const r = def.calcular(valores, [...escolhidos]);
     if (!r) {
       trocarConteudo(resultado, [el('p', { class: 'calc-vazio' }, def.vazio ?? 'Preencha os valores para ver o resultado.')]);
+      grafico?.desenhar(null);
       return;
     }
     trocarConteudo(resultado, pecasDoResultado(r, 'Interpretação'));
+    if (aoVivo) aoVivo.textContent = r.conclusao;
+    grafico?.desenhar(def.grafico(valores));
   }
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula
@@ -337,8 +376,17 @@ export function criarPaginaCalculadora(def) {
       atualizar();
     });
   }
-  atualizar();
+  // Calculadoras com controle deslizante já abrem preenchidas, para a pessoa sair mexendo
+  if (def.inicial) preencher(def.inicial);
+  else atualizar();
   return pagina;
+}
+
+// Três algarismos significativos (o controle deslizante dá números como 4,2371…): 4,24 · 140 · 0,000123
+function tresAlgarismos(x) {
+  if (x === 0) return 0;
+  const casas = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(x))));
+  return Number(x.toFixed(Math.min(casas, 8)));
 }
 
 function casasDe(x) {
