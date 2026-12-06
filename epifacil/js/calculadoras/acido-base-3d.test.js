@@ -37,8 +37,19 @@ test('cetoacidose acrescenta o 2,3-BPG', () => {
 });
 
 test('acetazolamida abre a anidrase, com ou sem valores', () => {
-  assert.equal(reagir({}, [{ id: 'acetazolamida' }]).molecula, 'anidrase');
+  const sem = reagir({}, [{ id: 'acetazolamida' }]);
+  assert.equal(sem.molecula, 'anidrase');
+  assert.equal(sem.frases.length, 1);
   assert.equal(reagir({ ph: 7.3, pco2: 32 }, [{ id: 'acetazolamida' }]).molecula, 'anidrase');
+});
+
+test('acetazolamida com acidemia mantém o efeito Bohr na caixa', () => {
+  const r = reagir({ ph: 7.3, pco2: 32 }, [{ id: 'acetazolamida' }]);
+  assert.equal(r.titulo, 'Nesta gasometria');
+  assert.ok(r.frases.some((f) => f.includes('efeito Bohr')));
+  assert.ok(r.frases.some((f) => f.includes('aba Hemoglobina')));
+  // Com pH normal, só a frase da acetazolamida
+  assert.equal(reagir({ ph: 7.4, pco2: 40 }, [{ id: 'acetazolamida' }]).frases.length, 1);
 });
 
 test('texto livre no contexto não quebra', () => {

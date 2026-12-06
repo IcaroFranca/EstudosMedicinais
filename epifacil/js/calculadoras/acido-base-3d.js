@@ -179,12 +179,23 @@ const n = (x) => fmt(x, Number.isInteger(Math.round(x * 10) / 10) ? 0 : 1);
  */
 export function reagirAGasometria({ ph = null, pco2 = null } = {}, contexto = []) {
   const ids = new Set(contexto.map((c) => c.id).filter(Boolean));
+  const hemoglobina = efeitoNaHemoglobina(ph, pco2, ids);
+  // Com acetazolamida, o cartão abre na anidrase; se o pH estiver alterado, o efeito Bohr
+  // continua na caixa (a hemoglobina está na outra aba)
   if (ids.has('acetazolamida')) {
     return {
-      molecula: 'anidrase', titulo: 'No contexto informado',
-      frases: ['A acetazolamida bloqueia esta enzima no túbulo proximal. Sem ela, o bicarbonato filtrado não é reabsorvido e se perde na urina: vem a acidose metabólica hiperclorêmica.'],
+      molecula: 'anidrase', titulo: hemoglobina ? 'Nesta gasometria' : 'No contexto informado',
+      frases: [
+        'A acetazolamida bloqueia esta enzima no túbulo proximal. Sem ela, o bicarbonato filtrado não é reabsorvido e se perde na urina: vem a acidose metabólica hiperclorêmica.',
+        ...(hemoglobina ? [...hemoglobina.frases, 'Veja o efeito na aba Hemoglobina.'] : []),
+      ],
     };
   }
+  return hemoglobina;
+}
+
+// Efeito do pH (e da pCO₂) na hemoglobina: null com pH normal ou sem pH
+function efeitoNaHemoglobina(ph, pco2, ids) {
   if (ph == null) return null;
   if (ph < 7.35) {
     const frases = [`Com pH ${fmt(ph, 2)}, a hemoglobina solta O₂ mais fácil nos tecidos: a acidemia favorece o estado T (efeito Bohr) e a curva de dissociação desvia para a direita. No sangue arterial ela continua quase toda oxigenada, no estado R.`];
