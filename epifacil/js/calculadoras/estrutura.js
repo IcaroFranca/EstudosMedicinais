@@ -92,9 +92,9 @@ export const UNIDADES_TEMPERATURA = [
   { id: 'F', rotulo: '°F', de: (c) => (c * 9) / 5 + 32, para: (f) => ((f - 32) * 5) / 9 },
 ];
 
-/** Número em português, com a quantidade de casas pedida (7.4 → "7,40"). */
-export function fmt(x, casas = 1) {
-  return x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+/** Número em português, com a quantidade de casas pedida (7.4 → "7,40"). agrupar: ponto de milhar (1.500). */
+export function fmt(x, casas = 1, agrupar = true) {
+  return x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas, useGrouping: agrupar });
 }
 
 const el = (tag, props = {}, ...filhos) => {
@@ -166,7 +166,8 @@ export function criarPaginaCalculadora(def) {
   const naTela = (c, base) => unidadeDe(c)?.de?.(base) ?? base;
   const textoNaTela = (c, base) => {
     const x = arredondarParaTela(naTela(c, base));
-    return fmt(x, c.inteiro ? 0 : casasDe(x));
+    // Só as contagens levam ponto de milhar: num campo decimal, "3.000" seria lido como 3
+    return c.inteiro ? fmt(x, 0) : fmt(x, casasDe(x), false);
   };
   // Escreve no campo um valor que está na base
   function escrever(c, base) {

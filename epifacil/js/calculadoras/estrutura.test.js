@@ -23,3 +23,12 @@ test('números a partir de 1 ficam com até duas casas', () => {
   assert.equal(naTela(140), '140');
   assert.equal(naTela(0), '0');
 });
+
+test('campo decimal sem ponto de milhar: "3.000" seria lido como 3', async () => {
+  const { lerNumero } = await import('./estrutura.js');
+  const r = arredondarParaTela(3000);
+  const texto = fmt(r, casasDe(r), false);
+  assert.equal(texto, '3000');
+  assert.equal(lerNumero(texto), 3000);
+  assert.equal(fmt(1500.5, 1), '1.500,5'); // o resto do site continua com o ponto de milhar
+});
