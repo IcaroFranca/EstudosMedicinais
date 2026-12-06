@@ -63,7 +63,7 @@ const tinhaOculto = (antigo) => (antigo ?? '').split(/\s+/).includes('oculto');
 
 // Animações de CSS de entrada: ao terminarem, ficam desligadas no elemento, para não recomeçarem
 // quando a aba é escondida e mostrada de novo (o navegador reinicia animações de CSS nesse caso)
-const ENTRADAS_CSS = new Set(['calc-entra', 'calc-pop', 'calc-mudou', 'chip-pop', 'assistente-entra', 'assistente-entra-direita', 'assistente-pop']);
+const ENTRADAS_CSS = new Set(['calc-entra', 'calc-pop', 'chip-pop', 'assistente-entra', 'assistente-entra-direita', 'assistente-pop']);
 
 export function iniciarAnimacoes() {
   document.addEventListener('animationend', (e) => {

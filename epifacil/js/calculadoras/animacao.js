@@ -1,7 +1,7 @@
 // Troca do conteúdo do resultado com animação, em vez de piscar de uma vez:
 // - nada mudou no texto: não mexe em nada;
-// - mesma estrutura (mesmos passos, mesma conclusão), só números diferentes: troca sem cascata
-//   e as linhas que mudaram dão um brilho rápido;
+// - mesma estrutura (mesmos passos, mesma conclusão), só números diferentes: só troca, sem
+//   animação (o resultado acompanha a digitação em tempo real, e animar a cada tecla cansa);
 // - estrutura nova: a caixa cresce ou encolhe suavemente e as peças entram em cascata,
 //   com a conclusão "saltando" e os passos de alerta pulsando.
 // Com "reduzir movimento" ligado no sistema, só troca.
@@ -17,12 +17,14 @@ const SELETOR = [
 ].join(', ');
 const pecas = (caixa) => [...caixa.querySelectorAll(SELETOR)];
 
-// Assinatura da estrutura: tipo de cada peça e, nos passos, o título (os números podem mudar)
+// Assinatura da estrutura: tipo de cada peça e, nos passos, o título sem os números
+// ("Incidência: 33,3 por 100 mil" e "Incidência: 33,4 por 100 mil" são o mesmo passo)
 // (sem as classes da própria animação, que só as peças antigas têm)
-const classes = (p) => [...p.classList].filter((c) => c !== 'calc-entra' && c !== 'calc-mudou').join('.');
+const classes = (p) => [...p.classList].filter((c) => c !== 'calc-entra').join('.');
+const semNumeros = (texto) => texto.replace(/\d[\d.,]*/g, '#');
 const estrutura = (lista) => lista.map((p) => {
-  if (p.matches('li')) return `li:${p.querySelector(':scope > strong')?.textContent ?? ''}`;
-  if (p.matches('.calc-conclusao, .calc-rotulo, h3')) return `${classes(p)}:${p.textContent}`;
+  if (p.matches('li')) return `li:${semNumeros(p.querySelector(':scope > strong')?.textContent ?? '')}`;
+  if (p.matches('.calc-conclusao, .calc-rotulo, h3')) return `${classes(p)}:${semNumeros(p.textContent)}`;
   return `${p.tagName}.${classes(p)}`;
 }).join('|');
 
@@ -37,7 +39,6 @@ export function trocarConteudo(caixa, filhos) {
 
   const antes = pecas(caixa);
   const estruturaAntes = estrutura(antes);
-  const textosAntes = antes.map((p) => p.textContent);
   const alturaAntes = caixa.getBoundingClientRect().height;
 
   const primeiraVez = !caixa.childNodes.length;
@@ -46,10 +47,7 @@ export function trocarConteudo(caixa, filhos) {
   if (reduzir.matches || primeiraVez) return; // a página acabou de ser montada: nada aconteceu ainda
 
   const depois = pecas(caixa);
-  if (antes.length && estrutura(depois) === estruturaAntes) {
-    depois.forEach((p, i) => { if (p.textContent !== textosAntes[i]) p.classList.add('calc-mudou'); });
-    return;
-  }
+  if (antes.length && estrutura(depois) === estruturaAntes) return;
 
   depois.forEach((p, i) => {
     p.style.setProperty('--atraso', `${Math.min(i, MAX_ATRASO) * ATRASO}ms`);
