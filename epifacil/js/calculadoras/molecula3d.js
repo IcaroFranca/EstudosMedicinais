@@ -3,7 +3,8 @@
 //
 // Definição (def.moleculas3d na calculadora):
 //   { titulo, descricao,
-//     reagir?(valores, contexto) → null | { molecula, estado?, rotulo?, titulo?, frases: [] }
+//     reagir?(valores, contexto) → null | { molecula, estado?, rotulo?, titulo?, frases: [],
+//       selo?: { texto, tom }, destaque?: { rotulo, valor }, conta? }  (selo: etiqueta no canto; destaque: número grande)
 //       (o que o resultado da calculadora diz: abre essa molécula nesse estado e mostra as frases)
 //     moleculas: [{
 //       id, nome,
@@ -429,6 +430,42 @@ export function criarCartao3D(config) {
   // { molecula: id, estado?: id, rotulo?: texto ao lado do estado, frases: [] }.
   // Só troca de molécula ou de estado quando o alvo muda (não a cada tecla), para não desfazer
   // a escolha de quem está explorando.
+  // Caixa da reação: montada uma vez e depois só os textos que mudaram são trocados. Recriar tudo a
+  // cada tecla (ou a cada passo do controle deslizante) fazia a caixa piscar.
+  // reacao: { titulo, frases, selo?: { texto, tom }, destaque?: { rotulo, valor }, conta? }
+  const pecas = {};
+  const escreverSe = (e, texto) => { if (e.textContent !== texto) e.textContent = texto; };
+  function desenharReacao(r) {
+    caixaReacao.hidden = !r;
+    if (!r) return;
+    if (!pecas.titulo) {
+      pecas.titulo = el('p', { class: 'calc-rotulo' });
+      pecas.selo = el('span', { class: 'mol-reacao-selo' });
+      pecas.rotuloDestaque = el('span', { class: 'mol-reacao-rotulo' });
+      pecas.valor = el('strong', { class: 'mol-reacao-valor' });
+      pecas.conta = el('span', { class: 'mol-reacao-conta' });
+      pecas.destaque = el('div', { class: 'mol-reacao-destaque' },
+        el('div', { class: 'mol-reacao-numero' }, pecas.rotuloDestaque, pecas.valor), pecas.conta);
+      pecas.textos = el('div', { class: 'mol-reacao-textos' });
+      caixaReacao.replaceChildren(el('div', { class: 'mol-reacao-topo' }, pecas.titulo, pecas.selo), pecas.destaque, pecas.textos);
+    }
+    escreverSe(pecas.titulo, r.titulo ?? 'Nesta gasometria');
+    pecas.selo.hidden = !r.selo;
+    if (r.selo) {
+      escreverSe(pecas.selo, r.selo.texto);
+      if (pecas.selo.dataset.tom !== r.selo.tom) pecas.selo.dataset.tom = r.selo.tom ?? '';
+    }
+    pecas.destaque.hidden = !r.destaque;
+    if (r.destaque) {
+      escreverSe(pecas.rotuloDestaque, r.destaque.rotulo);
+      escreverSe(pecas.valor, r.destaque.valor);
+      escreverSe(pecas.conta, r.conta ?? '');
+    }
+    const paragrafos = [...pecas.textos.children];
+    r.frases.forEach((f, i) => escreverSe(paragrafos[i] ?? pecas.textos.appendChild(el('p')), f));
+    paragrafos.slice(r.frases.length).forEach((p) => p.remove());
+  }
+
   let reacao = null;
   let seletorEstado = null;
   let iniciado = false;
@@ -437,11 +474,7 @@ export function criarCartao3D(config) {
     const nova = config.reagir?.(valores, contexto) ?? null;
     const mudouAlvo = alvoDe(nova) !== alvoDe(reacao);
     reacao = nova;
-    caixaReacao.hidden = !nova;
-    if (nova) {
-      caixaReacao.replaceChildren(el('p', { class: 'calc-rotulo' }, nova.titulo ?? 'Nesta gasometria'),
-        ...nova.frases.map((f) => el('p', {}, f)));
-    }
+    desenharReacao(nova);
     // A molécula aberta pode redesenhar o que depende dos valores (uma seta, uma medida) sem recarregar
     if (viewer && atual?.molecula.aoReagir) {
       atual.molecula.aoReagir(viewer, nova, atual.estado);
