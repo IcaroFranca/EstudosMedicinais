@@ -2183,15 +2183,20 @@ function desenharPerfil() {
   el.classList.toggle('oculto', !email);
   if (!email) { el.innerHTML = ''; return; }
   const sigla = escapar(iniciais(nome));
-  el.innerHTML = `<div class="perfil-pessoa" title="${escapar(email)}">
+  el.innerHTML = `<button type="button" class="perfil-pessoa" id="trocar-foto" title="${escapar(email)} · Trocar foto de perfil">
       <span class="perfil-avatar" aria-hidden="true">${foto ? `<img src="${escapar(foto)}" alt="" referrerpolicy="no-referrer">` : sigla}</span>
       <span class="perfil-nome">${escapar(nome)}</span>
-    </div>
+    </button>
     <button type="button" class="botao-sair" id="sair-conta" aria-label="Sair (${escapar(nome)})" title="Sair">${ICONE_SAIR}</button>`;
   // A foto não carregou (link vencido, sem internet): volta para as iniciais
   el.querySelector('.perfil-avatar img')?.addEventListener('error', (e) => { e.target.parentElement.textContent = iniciais(nome); });
 }
 $('perfil-conta').addEventListener('click', async (e) => {
+  if (e.target.closest('#trocar-foto')) {
+    const { nome, foto } = situacaoNuvem();
+    (await import('../src/conta/foto.tsx')).abrirFoto({ nome, foto, iniciais: iniciais(nome) });
+    return;
+  }
   if (!e.target.closest('#sair-conta')) return;
   const ok = await confirmar({
     titulo: 'Sair da conta?',

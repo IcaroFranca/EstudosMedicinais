@@ -24,7 +24,8 @@ function deSessao(user) {
   return {
     id: user.id, email,
     nome: (m.full_name || m.name || '').trim() || email.split('@')[0],
-    foto: m.avatar_url || m.picture || '',
+    // A foto escolhida no EpiFácil vale mais que a do Google; vazia quer dizer "sem foto" (iniciais)
+    foto: typeof m.foto_url === 'string' ? m.foto_url : (m.avatar_url || m.picture || ''),
   };
 }
 

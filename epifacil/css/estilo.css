@@ -257,7 +257,12 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 
 /* Pessoa logada (igual ao portal de chamados) */
 .perfil-conta { display: flex; align-items: center; gap: 4px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--borda); }
-.perfil-pessoa { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
+.perfil-pessoa {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px 4px;
+  font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--raio); cursor: pointer;
+}
+.perfil-pessoa:hover { background: var(--ativo-fundo); }
+.perfil-pessoa:focus-visible, .botao-sair:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--anel); }
 .perfil-avatar {
   flex: none; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
   background: color-mix(in srgb, var(--destaque) 15%, transparent); color: var(--destaque);
@@ -485,6 +490,39 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; 
 .tn-ano input { accent-color: var(--primaria); margin: 0; }
 
 /* Popup (confirmar, renomear, avisos) */
+/* Foto de perfil (src/conta/foto.tsx) */
+.janela-foto { width: min(400px, calc(100vw - 32px)); }
+.foto-previa { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0; }
+.foto-grande {
+  width: min(200px, 60vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--destaque) 15%, transparent); color: var(--destaque); font-size: 3.5rem; font-weight: 600;
+}
+.foto-grande img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.popup-corpo .foto-nota { font-size: .78rem; text-align: center; }
+.popup-corpo .foto-erro { color: var(--erro); font-size: .82rem; text-align: center; }
+.foto-acoes { justify-content: space-between; align-items: center; }
+.foto-acoes-direita { display: flex; gap: 8px; }
+.janela-foto .botao.secundario { margin-top: 0; }
+.botao.fantasma { background: none; color: var(--texto-suave); }
+.botao.fantasma:hover:not(:disabled) { background: var(--ativo-fundo); color: var(--texto); }
+.botao.fantasma.perigo-texto { color: var(--erro); }
+.botao.fantasma.perigo-texto:hover:not(:disabled) { background: color-mix(in srgb, var(--erro) 10%, transparent); color: var(--erro); }
+.janela-foto .botao:disabled { opacity: .5; cursor: not-allowed; }
+.recorte { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.recorte-area {
+  position: relative; overflow: hidden; border-radius: var(--raio); background: var(--fundo, #0b1626);
+  cursor: grab; touch-action: none; user-select: none; outline: none;
+}
+.recorte-area:active { cursor: grabbing; }
+.recorte-area:focus-visible { box-shadow: 0 0 0 3px var(--anel); }
+.recorte-area img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: top left; pointer-events: none; }
+/* Fora do círculo fica escurecido: é como a foto aparece no rodapé */
+.recorte-mascara {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); border: 2px solid rgba(255, 255, 255, .8);
+}
+.recorte-zoom { display: flex; flex-direction: row; align-items: center; margin: 0; gap: 8px; width: 100%; color: var(--texto-suave); font-size: 1rem; }
+.recorte-zoom input { flex: 1; accent-color: var(--primaria); cursor: pointer; }
 .popup {
   width: min(420px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--borda); border-radius: 12px;
   background: var(--cartao); color: var(--texto); box-shadow: var(--sombra-flutuante);
