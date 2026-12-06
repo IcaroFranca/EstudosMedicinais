@@ -18,6 +18,7 @@
 //   referencias: ['texto da referência', …]
 
 import { criarCombo } from '../combo.js';
+import { trocarConteudo, sumir } from './animacao.js';
 
 const NUMERO = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
 
@@ -102,10 +103,23 @@ export function criarPaginaCalculadora(def) {
   // Contexto clínico: itens escolhidos numa caixa com sugestões, mostrados como etiquetas
   const escolhidos = [];
   const listaEscolhidos = el('div', { class: 'chips-escolhidos calc-contexto-escolhidos', 'aria-live': 'polite' });
+  let nomesNaTela = new Set();
   function desenharEscolhidos() {
-    listaEscolhidos.replaceChildren(...escolhidos.map((item, i) => el('span', { class: `chip-escolhido${item.livre ? ' livre' : ''}`, title: item.livre ? 'Texto livre (não está na lista)' : null },
-      item.nome,
-      el('button', { type: 'button', 'aria-label': `Tirar ${item.nome}`, onclick: () => { escolhidos.splice(i, 1); desenharEscolhidos(); atualizar(); } }, '×'))));
+    listaEscolhidos.replaceChildren(...escolhidos.map((item) => {
+      const etiqueta = el('span', { class: `chip-escolhido${item.livre ? ' livre' : ''}${nomesNaTela.has(item.nome) ? '' : ' novo'}`, title: item.livre ? 'Texto livre (não está na lista)' : null },
+        item.nome,
+        el('button', {
+          type: 'button', 'aria-label': `Tirar ${item.nome}`,
+          onclick: () => sumir(etiqueta, () => {
+            const i = escolhidos.indexOf(item);
+            if (i >= 0) escolhidos.splice(i, 1);
+            desenharEscolhidos();
+            atualizar();
+          }),
+        }, '×'));
+      return etiqueta;
+    }));
+    nomesNaTela = new Set(escolhidos.map((e) => e.nome));
   }
   let blocoContexto = null;
   if (def.contexto) {
@@ -174,20 +188,18 @@ export function criarPaginaCalculadora(def) {
       if (x == null && !c.opcional) faltando = true;
       valores[c.id] = msg ? null : x;
     }
-    resultado.replaceChildren();
     if (faltando || invalido) {
       const obrigatorios = campos.filter((c) => !c.opcional).map((c) => c.rotulo);
       const aviso = el('p', { class: 'calc-vazio' },
         invalido ? 'Corrija os valores marcados para ver a interpretação.' : `Preencha ${juntar(obrigatorios)} para ver a interpretação passo a passo${def.exemplos?.length ? ', ou escolha um exemplo' : ''}.`);
       // Só com o contexto, mostra o que ele costuma causar
       if (!invalido && escolhidos.length && def.contexto?.semValores) {
-        mostrar(def.contexto.semValores([...escolhidos]), 'O que esperar');
         aviso.classList.add('calc-vazio-rodape');
-        resultado.append(aviso);
-      } else resultado.append(aviso);
+        trocarConteudo(resultado, [...pecasDoResultado(def.contexto.semValores([...escolhidos]), 'O que esperar'), aviso]);
+      } else trocarConteudo(resultado, [aviso]);
       return;
     }
-    mostrar(def.calcular(valores, [...escolhidos]), 'Interpretação');
+    trocarConteudo(resultado, pecasDoResultado(def.calcular(valores, [...escolhidos]), 'Interpretação'));
   }
 
   // Põe os valores nos campos (os ausentes ficam vazios) e recalcula
@@ -196,8 +208,8 @@ export function criarPaginaCalculadora(def) {
     if (recalcular) atualizar();
   }
 
-  function mostrar(r, rotulo) {
-    resultado.append(...[
+  function pecasDoResultado(r, rotulo) {
+    return [
       el('p', { class: 'calc-rotulo' }, rotulo),
       el('p', { class: 'calc-conclusao' }, r.conclusao),
       r.detalhe ? el('p', { class: 'calc-detalhe' }, r.detalhe) : null,
@@ -207,7 +219,7 @@ export function criarPaginaCalculadora(def) {
         el('h3', {}, sec.titulo),
         sec.subtitulo ? el('p', { class: 'calc-conta' }, sec.subtitulo) : null,
         listaDePassos(sec.passos))),
-    ].filter(Boolean));
+    ].filter(Boolean);
   }
 
   function listaDePassos(passos) {
