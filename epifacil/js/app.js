@@ -106,17 +106,26 @@ $('arquivo').addEventListener('change', (e) => {
 
 // Mostra na área de envio o que está carregado (ou lendo, ou o erro)
 const fmtLinhas = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'linha' : 'linhas'}`;
+function fmtTamanho(bytes) {
+  if (!Number.isFinite(bytes)) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toLocaleString('pt-BR', { maximumFractionDigits: kb < 10 ? 1 : 0 })} KB`;
+  return `${(kb / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+}
 function marcarAreaArquivo(situacao, titulo = '', detalhe = '') {
   area.classList.remove('carregado', 'carregando', 'falhou');
   if (situacao) area.classList.add(situacao);
-  $('arquivo-titulo').textContent = situacao ? titulo : 'Clique para escolher o arquivo';
-  $('arquivo-detalhe').textContent = situacao ? detalhe : 'ou arraste e solte aqui (CSV, XLSX)';
+  $('arquivo-titulo').textContent = situacao ? titulo : 'Arraste a planilha para cá';
+  $('arquivo-detalhe').textContent = situacao ? detalhe : 'ou clique para escolher · CSV, XLSX';
+  $('arquivo-trocar').textContent = situacao === 'falhou' ? 'Escolher outro arquivo' : 'Trocar arquivo';
   $('arquivo-status').textContent = situacao === 'carregando' ? '' : situacao ? `${titulo}. ${detalhe}` : '';
 }
 
 const area = $('area-arquivo');
 area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('arrastando'); });
-area.addEventListener('dragleave', () => area.classList.remove('arrastando'));
+// Só sai do modo "arrastando" quando o ponteiro deixa a área (e não ao passar por um filho dela)
+area.addEventListener('dragleave', (e) => { if (!area.contains(e.relatedTarget)) area.classList.remove('arrastando'); });
 area.addEventListener('drop', (e) => {
   e.preventDefault();
   area.classList.remove('arrastando');
@@ -135,22 +144,22 @@ async function abrirArquivo(arquivo) {
   marcarAreaArquivo('carregando', arquivo.name, 'Lendo o arquivo…');
   try {
     const { abas } = await lerArquivo(arquivo);
-    carregarAbas(abas, arquivo.name);
+    carregarAbas(abas, arquivo.name, arquivo.size);
   } catch (e) {
     console.error(e);
-    marcarAreaArquivo('falhou', `Não consegui ler ${arquivo.name}`, 'Clique ou arraste outro arquivo para tentar de novo');
+    marcarAreaArquivo('falhou', `Não consegui ler ${arquivo.name}`, /vazia/.test(e.message) ? 'A planilha está vazia' : 'Confira se é um CSV ou Excel válido');
     mostrarResumo(`<strong>Não consegui ler esse arquivo.</strong> ${escapar(e.message || '')}`);
   }
 }
 
 // Usado tanto por arquivos quanto pelos dados baixados da OMS
-function carregarAbas(abas, nome) {
+function carregarAbas(abas, nome, tamanho) {
   {
     if (!abas.some((a) => a.tabela.length)) throw new Error('A planilha está vazia.');
     estado.arquivo = { abas };
     estado.nomeArquivo = nome;
     const linhas = abas.reduce((t, a) => t + a.tabela.length, 0);
-    const partes = [abas.length > 1 ? `${abas.length} abas` : null, fmtLinhas(linhas), 'clique ou arraste para trocar'];
+    const partes = [abas.length > 1 ? `${abas.length} abas` : null, fmtLinhas(linhas), fmtTamanho(tamanho)];
     marcarAreaArquivo('carregado', nome, partes.filter(Boolean).join(' · '));
     // Aba com mais linhas é a sugestão inicial
     const maior = abas.reduce((m, a, i) => (a.tabela.length > abas[m].tabela.length ? i : m), 0);
@@ -2082,7 +2091,7 @@ function abrirAnaliseSalva(analise) {
   aplicarOpcoes(analise.opcoes || {});
   estado.analiseAtualId = analise.id;
   marcarAreaArquivo('carregado', analise.arquivo || analise.nome,
-    `Aberta de Minhas análises · ${analise.locais} ${analise.locais === 1 ? 'local' : 'locais'} · clique ou arraste para trocar`);
+    `Aberta de Minhas análises · ${analise.locais} ${analise.locais === 1 ? 'local' : 'locais'}`);
   desenharListaAnalises();
   analisar();
 }

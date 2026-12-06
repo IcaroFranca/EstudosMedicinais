@@ -125,9 +125,12 @@
 
       <label class="area-arquivo" id="area-arquivo">
         <input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls,.ods">
+        <span class="icone-envio" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
         <span class="icone-arquivo" aria-hidden="true"></span>
-        <strong id="arquivo-titulo">Clique para escolher o arquivo</strong>
-        <span id="arquivo-detalhe">ou arraste e solte aqui (CSV, XLSX)</span>
+        <strong id="arquivo-titulo">Arraste a planilha para cá</strong>
+        <span id="arquivo-detalhe">ou clique para escolher · CSV, XLSX</span>
+        <span class="trocar-arquivo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span id="arquivo-trocar">Trocar arquivo</span></span>
+        <span class="soltar-aqui" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><strong>Solte para carregar</strong></span>
         <span class="visualmente-oculto" id="arquivo-status" role="status" aria-live="polite"></span>
       </label>
       <div class="botoes">

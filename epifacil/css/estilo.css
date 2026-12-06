@@ -323,7 +323,31 @@ main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; 
 .area-arquivo input { display: none; }
 .area-arquivo strong { font-weight: 600; font-size: .95rem; }
 .area-arquivo span { color: var(--texto-suave); font-size: .85rem; }
-.area-arquivo .icone-arquivo { display: none; }
+.area-arquivo .icone-arquivo, .area-arquivo .trocar-arquivo, .area-arquivo .soltar-aqui { display: none; }
+/* Ícone de envio: deixa claro que dá para arrastar o arquivo para cá */
+.area-arquivo .icone-envio {
+  display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 8px;
+  border-radius: 50%; background: var(--primaria-clara); color: var(--destaque);
+  border: 1px solid var(--borda-forte); transition: transform .15s;
+}
+.area-arquivo .icone-envio svg { width: 26px; height: 26px; stroke-width: 2; }
+.area-arquivo:hover .icone-envio { transform: translateY(-2px); }
+.area-arquivo.carregado .icone-envio, .area-arquivo.carregando .icone-envio, .area-arquivo.falhou .icone-envio { display: none; }
+/* Botão de troca, dentro da própria área (o clique na área toda abre a escolha) */
+.area-arquivo.carregado .trocar-arquivo, .area-arquivo.falhou .trocar-arquivo {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px;
+  border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--cartao);
+  color: var(--texto); font-size: .82rem; font-weight: 500;
+}
+.area-arquivo .trocar-arquivo svg { width: 14px; height: 14px; }
+.area-arquivo .trocar-arquivo span { color: inherit; font-size: inherit; }
+.area-arquivo:hover .trocar-arquivo { border-color: var(--foco); }
+/* Arrastando um arquivo por cima: só o aviso de soltar */
+.area-arquivo.arrastando { border-style: dashed; border-width: 2px; border-color: var(--destaque); background: var(--primaria-clara); }
+.area-arquivo.arrastando > * { display: none !important; }
+.area-arquivo.arrastando > .soltar-aqui { display: flex !important; flex-direction: column; align-items: center; gap: 8px; color: var(--destaque); pointer-events: none; }
+.area-arquivo .soltar-aqui svg { width: 30px; height: 30px; }
+.area-arquivo .soltar-aqui strong { color: var(--destaque); }
 /* Arquivo já carregado: mostra o nome e o tamanho, e continua aceitando outro arquivo */
 .area-arquivo.carregado { border-style: solid; border-color: var(--cai); background: var(--cai-fundo); padding: 18px 16px; }
 .area-arquivo.carregado .icone-arquivo,
