@@ -5,7 +5,7 @@ import {
 } from './dados.js';
 import { identificarLocal, idhmDaUF, REGIOES, UFS } from './referencias.js';
 import * as T from './textos.js';
-import { iniciarNavegacao, atualizarNavegacao } from './navegacao.js';
+import { iniciarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise, vaiParaNuvem } from './historico.js';
 import { nuvemLigada, situacaoNuvem, sair as sairDaConta } from './nuvem.js';
@@ -20,7 +20,6 @@ import { CATALOGO, FONTE_POR_SISTEMA, sistemaDaTabela, defDoEndereco, carregarFo
 iniciarNavegacao();
 iniciarVistas();
 iniciarReescrita();
-atualizarNavegacao({ temDados: false, analisado: false });
 
 const WEBR_URL = 'https://webr.r-wasm.org/v0.6.1/webr.mjs';
 const $ = (id) => document.getElementById(id);
@@ -810,7 +809,6 @@ function prepararEtapaEstudo() {
   $('etapa-estudo').classList.remove('desativado');
   $('analisar').disabled = false;
   $('resultados').classList.add('oculto');
-  atualizarNavegacao({ temDados: true, analisado: false });
   agendarRascunho();
 }
 
@@ -1056,7 +1054,6 @@ async function analisar() {
     desenharCorrelacao(correlacao, paresCorrelacao, nomeNoTexto);
     await desenharMapa(mediasComparaveis, modoIndicador ? (semTempo ? rotuloY : `${rotuloY}, média do período`) : `Taxa média por ${T.textoMultiplicador(multiplicador, rotuloDenominador)}`, avisos);
     escreverTextos(ctx);
-    atualizarNavegacao({ temDados: true, analisado: true });
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
@@ -1537,7 +1534,6 @@ async function analisarComparacao() {
     $('texto-metodos').textContent = T.textoMetodosComparacao(ctx, c);
     $('texto-resultados').textContent = T.textoResultadosComparacao(ctx, c);
     $('texto-referencias').innerHTML = '<ol><li>R Core Team. R: A language and environment for statistical computing. Vienna: R Foundation for Statistical Computing.</li></ol>';
-    atualizarNavegacao({ temDados: true, analisado: true });
     $('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
     console.error(e);
@@ -2306,7 +2302,6 @@ function limparTudo() {
   oms.indicador = null; oms.locais = [];
 
   marcarAreaArquivo(null);
-  atualizarNavegacao({ temDados: false, analisado: false });
   descartarRascunho();
   desenharListaAnalises();
   $('arquivo-status').textContent = 'Tela limpa. Pode começar uma nova análise.';

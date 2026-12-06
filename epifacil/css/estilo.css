@@ -195,7 +195,7 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .sidebar a { color: var(--texto-nav); text-decoration: none; border-radius: var(--raio); transition: background .15s, color .15s; }
 .sidebar ol, .sidebar ul { list-style: none; margin: 0; padding: 0; }
 
-.sidebar-ferramenta, .sidebar-etapas > li > a {
+.sidebar-ferramenta {
   display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px;
   font-size: 13px; font-weight: 500; white-space: nowrap;
 }
@@ -208,19 +208,8 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .sidebar-ferramenta[aria-current="page"] .contador { background: var(--cartao); }
 .sidebar-em-breve { margin: 4px 0 0; padding: 0 8px; font-size: 12px; color: var(--texto-suave); white-space: nowrap; }
 
-.sidebar-etapas .marcador {
-  width: 20px; height: 20px; border-radius: 5px; flex: none; display: inline-grid; place-items: center;
-  font-family: var(--fonte-mono); font-size: 10.5px; border: 1px solid var(--borda-forte); color: var(--texto-suave);
-}
-.sidebar-etapas a.concluida .marcador { background: var(--primaria); border-color: var(--primaria); font-size: 0; }
-.sidebar-etapas a.concluida .marcador::before { content: '✓'; font-size: 11px; font-family: var(--fonte); }
-.sidebar-subitens { margin: 2px 0 6px 18px !important; padding-left: 0 !important; border-left: 1px solid var(--borda); }
-.sidebar-subitens a { display: flex; align-items: center; min-height: 28px; padding: 0 10px 0 12px; margin-left: -1px; font-size: 12.5px; border-left: 1px solid transparent; border-radius: 0 var(--raio) var(--raio) 0; white-space: nowrap; }
 .sidebar a:hover { background: var(--ativo-fundo); color: var(--texto); }
 .sidebar a.ativa { background: var(--ativo-fundo); color: var(--texto); }
-.sidebar-subitens a.ativa { border-left-color: var(--primaria); }
-.sidebar-etapas > li > a.ativa .marcador { border-color: var(--primaria); color: var(--destaque); }
-.sidebar-etapas > li > a.concluida .marcador { color: #fff; }
 .sidebar a.indisponivel { opacity: .4; pointer-events: none; }
 .sidebar li.oculto-nav { display: none; }
 
@@ -288,12 +277,10 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 :root[data-sidebar="recolhida"] .sidebar .rotulo,
 :root[data-sidebar="recolhida"] .sidebar-titulo,
 :root[data-sidebar="recolhida"] .sidebar-em-breve,
-:root[data-sidebar="recolhida"] .sidebar-subitens,
 :root[data-sidebar="recolhida"] .sidebar-ferramenta .contador,
 :root[data-sidebar="recolhida"] .botao-recolher span { display: none; }
 :root[data-sidebar="recolhida"] .sidebar nav { padding: 12px 8px; gap: 4px; }
-:root[data-sidebar="recolhida"] .sidebar-ferramenta,
-:root[data-sidebar="recolhida"] .sidebar-etapas > li > a { justify-content: center; padding: 0; min-height: 40px; }
+:root[data-sidebar="recolhida"] .sidebar-ferramenta { justify-content: center; padding: 0; min-height: 40px; }
 :root[data-sidebar="recolhida"] .sidebar-ferramenta { margin-bottom: 10px; }
 :root[data-sidebar="recolhida"] .botao-recolher svg { transform: scaleX(-1); }
 :root[data-sidebar="recolhida"] .perfil-pessoa { display: none; }
@@ -767,11 +754,9 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   :root[data-sidebar="recolhida"] .sidebar .rotulo,
   :root[data-sidebar="recolhida"] .sidebar-titulo,
   :root[data-sidebar="recolhida"] .sidebar-em-breve,
-  :root[data-sidebar="recolhida"] .sidebar-subitens,
-  :root[data-sidebar="recolhida"] .sidebar-ferramenta .contador:not([hidden]) { display: revert; }
+    :root[data-sidebar="recolhida"] .sidebar-ferramenta .contador:not([hidden]) { display: revert; }
   :root[data-sidebar="recolhida"] .sidebar-marca { justify-content: flex-start; padding: 0 14px; }
-  :root[data-sidebar="recolhida"] .sidebar-ferramenta,
-  :root[data-sidebar="recolhida"] .sidebar-etapas > li > a { justify-content: flex-start; padding: 0 8px; min-height: 32px; }
+  :root[data-sidebar="recolhida"] .sidebar-ferramenta { justify-content: flex-start; padding: 0 8px; min-height: 32px; }
   .item-analise .acao { opacity: 1; }
   .topo { padding: 0 16px; }
   .cabecalho-pagina { padding: 20px 16px 0; }
@@ -841,9 +826,6 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
    Ferramentas da sidebar: Análise ecológica × Assistente (js/vistas.js)
    =========================================================================== */
 .vista-assistente, .vista-minhas { display: none; }
-/* As etapas de "Nesta análise" só aparecem na tela da análise */
-:root[data-vista="assistente"] .titulo-etapas, :root[data-vista="assistente"] .sidebar-etapas,
-:root[data-vista="minhas"] .titulo-etapas, :root[data-vista="minhas"] .sidebar-etapas { display: none !important; }
 :root[data-vista="minhas"] .vista-minhas { display: block; }
 :root[data-vista="minhas"] .coluna-principal > .cabecalho-pagina,
 :root[data-vista="minhas"] main { display: none; }
