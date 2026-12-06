@@ -374,6 +374,15 @@ export const acidoBase = {
       ],
     },
   ],
+  // Valores coerentes pela equação de Henderson-Hasselbalch; o resultado de cada um é conferido em acido-base.test.js
+  exemplos: [
+    { nome: 'Cetoacidose diabética', valores: { ph: 7.22, pco2: 20, hco3: 8, na: 135, cl: 98 }, contexto: ['cad'] },
+    { nome: 'Diarreia', valores: { ph: 7.32, pco2: 30, hco3: 15, na: 138, cl: 113 }, contexto: ['diarreia'] },
+    { nome: 'Vômitos', valores: { ph: 7.51, pco2: 47, hco3: 36, na: 138, cl: 90 }, contexto: ['vomitos'] },
+    { nome: 'DPOC crônico', valores: { ph: 7.36, pco2: 60, hco3: 33 }, contexto: ['dpoc'] },
+    { nome: 'Crise de ansiedade', valores: { ph: 7.55, pco2: 25, hco3: 21 }, contexto: ['ansiedade'] },
+    { nome: 'Intoxicação por AAS (misto)', valores: { ph: 7.43, pco2: 22, hco3: 14, na: 140, cl: 103 }, contexto: ['salicilatos'] },
+  ],
   contexto: {
     titulo: 'Contexto clínico',
     ajuda: 'Digite as doenças, causas ou o quadro do paciente (por exemplo: vômitos, DPOC, sepse, uso de furosemida). A interpretação diz se a gasometria bate com o que você informou.',
