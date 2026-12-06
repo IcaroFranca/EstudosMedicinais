@@ -204,7 +204,8 @@ export function criarCartao3D(config) {
       backgroundColor: 'white', backgroundAlpha: 0,
       // Antialias sem upscale: com upscale o 3Dmol desenha em 2× nas telas comuns (4× mais pixels)
       antialias: true, upscale: false,
-      lowerZoomLimit: 8, upperZoomLimit: 400,
+      // Afastar até 1.500 Å: dá para ver a molécula pequena no meio do quadro, sem sumir
+      lowerZoomLimit: 8, upperZoomLimit: 1500,
       // Sem isto o 3Dmol ignora o mouse fora do canvas e o giro para quando ele sai do quadro
       control_all: true,
       id: `mol-${Math.random().toString(36).slice(2)}`,
