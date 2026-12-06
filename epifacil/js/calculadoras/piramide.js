@@ -7,6 +7,7 @@ import { carregarFormulario, tabular } from '../tabnet.js';
 import { criarCombo } from '../combo.js';
 import { fmt, levarParaCalculadora } from './estrutura.js';
 import { animarDetalhes } from './animacao.js';
+import { esqueleto, linha, bloco, grupo } from '../esqueleto.js';
 import { lerTabulacao, indicadoresDemograficos, descreverFormato } from './piramide-calculo.js';
 
 const DEF = 'ibge/cnv/popsvs2024br.def';
@@ -260,7 +261,17 @@ function criarPagina(def) {
       el('span', { class: 'calc-rotulo-campo', id: 'piramide-escala-rotulo' }, 'Escala'),
       el('div', { class: 'calc-escolha-opcoes seletor-segmentado', role: 'group', 'aria-labelledby': 'piramide-escala-rotulo' }, chips)));
 
-  const estado = el('p', { class: 'calc-vazio', 'aria-live': 'polite' }, 'Carregando a tabela de população do TabNet…');
+  // Erros do TabNet; o carregamento em si é o esqueleto abaixo
+  const estado = el('p', { class: 'calc-vazio', 'aria-live': 'polite', hidden: true });
+  // Esqueleto da primeira pirâmide: cabeçalho e barras no tamanho do desenho (17 faixas de idade),
+  // para o cartão não crescer de repente quando os dados chegam
+  const carregando = esqueleto('Carregando a população do TabNet…',
+    linha('22%', 'pequena'), linha('48%', 'grande'), linha('36%'),
+    grupo('esq-piramide', ...Array.from({ length: 17 }, (_, i) => {
+      const largura = `${Math.round(22 + 70 * (i / 16) ** 0.8)}%`;
+      return grupo('esq-piramide-linha', bloco(20, largura), bloco(20, largura));
+    })));
+  const mostrarErro = (texto) => { carregando.hidden = true; estado.hidden = false; estado.textContent = texto; };
   const cabecalho = el('div', { class: 'piramide-cabecalho' });
   const grafico = el('div', { class: 'piramide-grafico' });
   const dica = el('div', { class: 'piramide-dica', hidden: true, role: 'status' });
@@ -272,7 +283,7 @@ function criarPagina(def) {
   animarDetalhes(tabela);
   const fonte = el('p', { class: 'mol-credito' }, 'Fonte: Ministério da Saúde, estimativas populacionais por município, idade e sexo (TabNet/DATASUS).');
   const resultado = el('section', { class: 'cartao calc-resultado piramide-resultado' },
-    barraEscala, estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
+    barraEscala, carregando, estado, cabecalho, el('div', { class: 'piramide-palco' }, grafico, dica), legendaComparacao, tabela, fonte);
   const indicadores = el('section', { class: 'cartao calc-resultado', hidden: true });
 
   const referencias = el('section', { class: 'cartao calc-referencias' },
@@ -321,8 +332,9 @@ function criarPagina(def) {
     const meu = ++pedido;
     const ano = base.anos.find((a) => a.ano === Number(selAno.value));
     const outro = selComparar.value;
-    estado.hidden = false;
-    estado.textContent = 'Buscando a população no TabNet…';
+    // Primeira vez (ou depois de um erro): esqueleto; com uma pirâmide na tela, ela só esmaece
+    estado.hidden = true;
+    carregando.hidden = !!atual;
     resultado.classList.add('carregando');
     try {
       const [a, c] = await Promise.all([
@@ -333,12 +345,12 @@ function criarPagina(def) {
       if (meu !== pedido) return;
       atual = a;
       comparacao = c;
-      estado.hidden = true;
+      carregando.hidden = true;
       redesenhar();
       mostrarIndicadores();
     } catch (e) {
       if (meu !== pedido) return;
-      estado.textContent = e.message || 'Não foi possível buscar a população no TabNet.';
+      mostrarErro(e.message || 'Não foi possível buscar a população no TabNet.');
     } finally {
       if (meu === pedido) resultado.classList.remove('carregando');
     }
@@ -490,7 +502,7 @@ function criarPagina(def) {
       atualizar();
     } catch (e) {
       iniciado = false;
-      estado.textContent = e.message || 'Não foi possível abrir a tabela de população do TabNet.';
+      mostrarErro(e.message || 'Não foi possível abrir a tabela de população do TabNet.');
     }
   });
   observador.observe(pagina);

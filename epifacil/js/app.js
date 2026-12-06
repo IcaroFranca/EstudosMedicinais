@@ -9,6 +9,7 @@ import { iniciarNavegacao } from './navegacao.js';
 import { iniciarVistas } from './vistas.js';
 import { iniciarPilula } from './pilula.js';
 import { iniciarRetrateis } from './retratil.js';
+import { esqueleto, linha, bloco, grupo } from './esqueleto.js';
 import { iniciarCalculadoras } from './calculadoras/index.js';
 import { iniciarAnimacoes, entrarEmCascata, sairAnimando } from './animar.js';
 import { listarAnalises, salvarAnalise, renomearAnalise, excluirAnalise, vaiParaNuvem } from './historico.js';
@@ -254,6 +255,13 @@ async function escolherTabelaTabnet(tabela) {
   $('tn-escolhida').innerHTML = `Tabela: <strong>${escapar(tabela.nome)}</strong> <small>(${escapar(tabela.sistema || 'TabNet')})</small>`;
   $('tn-escolhida').classList.remove('oculto');
   $('tn-campos').classList.add('oculto');
+  // Esqueleto no lugar dos campos (três seletores e os períodos), até o formulário chegar
+  $('tn-carregando')?.remove();
+  const campos = () => grupo('esq-campo', linha('40%', 'pequena'), bloco(38));
+  $('tn-campos').before(Object.assign(esqueleto('Carregando o formulário do TabNet…',
+    grupo('grade-campos', campos(), campos(), campos()),
+    linha('28%', 'pequena'),
+    grupo('esq-chips', ...Array.from({ length: 10 }, () => bloco(30, '62px')))), { id: 'tn-carregando' }));
   $('tn-buscar').disabled = true;
   $('tn-status').textContent = 'Carregando o formulário do TabNet… (o DATASUS às vezes demora alguns segundos)';
   try {
@@ -275,10 +283,12 @@ async function escolherTabelaTabnet(tabela) {
     const anoAtual = String(new Date().getFullYear());
     const inicio = f.arquivos[0]?.rotulo.includes(anoAtual) ? 1 : 0;
     $('tn-anos').innerHTML = f.arquivos.map((a, i) => `<label class="tn-ano"><input type="checkbox" value="${escapar(a.valor)}" ${i >= inicio && i < inicio + 10 ? 'checked' : ''}>${escapar(a.rotulo)}</label>`).join('');
+    $('tn-carregando')?.remove();
     $('tn-campos').classList.remove('oculto');
     $('tn-status').textContent = '';
     atualizarBotaoTabnet();
   } catch (e) {
+    if (tn.tabela === tabela) $('tn-carregando')?.remove();
     $('tn-status').textContent = e.message;
   }
 }
@@ -1723,7 +1733,10 @@ async function desenharMapa(medias, legendaMapa, avisos) {
   }
   cartao.classList.remove('oculto');
   const el = $('mapa');
-  el.innerHTML = '<p class="ajuda">Carregando mapa do IBGE…</p>';
+  // Esqueleto do tamanho do mapa (640 × 600, como o SVG abaixo), para o cartão não crescer depois
+  const reserva = bloco(600);
+  Object.assign(reserva.style, { height: 'auto', aspectRatio: '640 / 600', maxHeight: '600px' });
+  el.replaceChildren(esqueleto('Carregando o mapa do IBGE…', reserva));
   let geo;
   try {
     geo = await buscarMalha(nivel);

@@ -4,6 +4,7 @@
 // que todos os números do original continuam e que os novos estão nessas tabelas; senão, a
 // versão é recusada. O texto escolhido vai para a tela, e daí para o Copiar e o PDF.
 import { cabecalhoDeLogin } from './sessao.js';
+import { esqueletoDeTexto } from './esqueleto.js';
 
 const ESTILOS = [
   { id: 'conciso', rotulo: 'Mais conciso' },
@@ -151,7 +152,9 @@ function montar(bloco, secao, paragrafo) {
     const enviar = $p('.reescrita-enviar');
     enviar.disabled = true;
     enviar.textContent = 'Reescrevendo…';
-    resultado.innerHTML = '<p class="reescrita-carregando">A IA está reescrevendo o texto…</p>';
+    // Esqueleto com o tamanho aproximado do texto original (o reescrito costuma ter o mesmo porte)
+    const linhas = Math.min(8, Math.max(2, Math.round(base.length / 110)));
+    resultado.replaceChildren(esqueletoDeTexto(linhas, 'A IA está reescrevendo o texto…'));
     resultado.classList.remove('oculto');
     try {
       const resposta = await fetch('api/reescrever', {

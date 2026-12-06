@@ -321,6 +321,30 @@ h3 { margin: 16px 0 8px; font-size: .95rem; font-weight: 600; }
 .status.erro { color: var(--erro); }
 @keyframes pulsar { 50% { opacity: .3; } }
 
+/* Esqueleto de carregamento (js/esqueleto.js): blocos no formato do conteúdo que vai chegar,
+   com um brilho passando. Padrão do site para tudo que ainda está carregando */
+.esqueleto { display: flex; flex-direction: column; gap: 10px; }
+.esqueleto[hidden] { display: none; }
+.esq-peca {
+  position: relative; display: block; overflow: hidden; max-width: 100%; border-radius: var(--raio);
+  background: color-mix(in srgb, var(--texto) 8%, transparent);
+}
+.esq-peca::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--texto) 7%, transparent), transparent);
+  animation: esqueleto-brilho 1.4s ease-in-out infinite;
+}
+.esq-linha { height: .9em; border-radius: 4px; }
+.esq-linha.pequena { height: 10px; }
+.esq-linha.grande { height: 1.25rem; }
+.esq-grupo { display: flex; }
+.esqueleto > .esq-grupo.grade-campos { display: grid; margin-bottom: 0; }
+.esq-campo { flex-direction: column; gap: 8px; }
+.esq-chips { flex-wrap: wrap; gap: 6px; }
+#tn-carregando { margin-bottom: 14px; }
+@keyframes esqueleto-brilho { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .esq-peca::after { animation: none; display: none; } }
+
 /* Seletor de tema: claro / escuro / sistema */
 /* Botão de tema: o ícone do tema para o qual vai mudar (sol no escuro, lua no claro) */
 .botao-tema {
@@ -705,7 +729,6 @@ select {
 .bloco-texto .reescrita-texto { padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--cartao); border-radius: var(--raio); }
 .bloco-texto .reescrita-erro { color: var(--erro); text-align: left; }
 .bloco-texto .reescrita-aviso { padding: 8px 12px; border: 1px solid var(--alerta-borda); background: var(--alerta-fundo); border-radius: var(--raio); font-size: .84rem; text-align: left; }
-.bloco-texto .reescrita-carregando { color: var(--texto-suave); text-align: left; }
 .bloco-texto .reescrita-nota { margin-top: 8px; font-size: .8rem; color: var(--texto-suave); text-align: left; }
 @media print { .bloco-acoes, .reescrita, .reescrita-nota { display: none !important; } }
 .botao.pequeno { min-height: 30px; padding: 0 10px; font-size: .8rem; background: var(--cartao); color: var(--texto); border-color: var(--borda); }
@@ -1133,6 +1156,11 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .piramide-resultado.carregando .piramide-palco, .piramide-resultado.carregando .piramide-cabecalho { opacity: .45; transition: opacity .2s; }
 .piramide-cabecalho:empty { display: none; }
 .piramide-palco { position: relative; margin-top: 14px; }
+/* Esqueleto da pirâmide: mesma altura do desenho (34 de cima + 17 faixas de 22 + 30 de baixo) */
+.esq-piramide { flex-direction: column; gap: 2px; margin-top: 4px; padding: 34px 0 32px; }
+.esq-piramide-linha { display: grid; grid-template-columns: 1fr 56px 1fr; }
+.esq-piramide-linha > :first-child { justify-self: end; grid-column: 1; }
+.esq-piramide-linha > :last-child { grid-column: 3; }
 .piramide-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--fonte); }
 .piramide-homens { fill: var(--cor-homens); }
 .piramide-mulheres { fill: var(--cor-mulheres); }
