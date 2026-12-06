@@ -2,7 +2,10 @@
 // A biblioteca (~600 KB) só é baixada quando o cartão aparece na tela.
 //
 // Definição (def.moleculas3d na calculadora):
-//   { titulo, descricao, moleculas: [{
+//   { titulo, descricao,
+//     reagir?(valores, contexto) → null | { molecula, estado?, rotulo?, titulo?, frases: [] }
+//       (o que o resultado da calculadora diz: abre essa molécula nesse estado e mostra as frases)
+//     moleculas: [{
 //       id, nome,
 //       cadeias?: { A: 'α₁', … }   nome de cada cadeia no rótulo que aparece ao clicar
 //       nomes?: { HOH: 'Água ligada ao zinco' }   nomes próprios desta molécula, por resíduo
@@ -75,16 +78,19 @@ const lerArquivo = (url) => {
   return arquivos.get(url);
 };
 
-/** Botões que funcionam como um seletor de uma opção só (aria-pressed). */
-function seletor(rotulo, opcoes, aoEscolher) {
+/**
+ * Botões que funcionam como um seletor de uma opção só (aria-pressed). O elemento devolvido tem
+ * marcar(i), que muda o botão marcado sem chamar aoEscolher (para quando o código escolhe).
+ */
+function seletor(rotulo, opcoes, aoEscolher, inicial = 0) {
+  const marcar = (i) => botoes.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
   const botoes = opcoes.map((o, i) => el('button', {
-    type: 'button', class: 'chip-estilo', 'aria-pressed': String(i === 0),
-    onclick: () => {
-      botoes.forEach((b) => b.setAttribute('aria-pressed', String(b === botoes[i])));
-      aoEscolher(o, i);
-    },
+    type: 'button', class: 'chip-estilo', 'aria-pressed': String(i === inicial),
+    onclick: () => { marcar(i); aoEscolher(o, i); },
   }, o.rotulo ?? o.nome));
-  return el('div', { class: 'mol-seletor', role: 'group', 'aria-label': rotulo }, botoes);
+  const grupo = el('div', { class: 'mol-seletor', role: 'group', 'aria-label': rotulo }, botoes);
+  grupo.marcar = marcar;
+  return grupo;
 }
 
 export function criarCartao3D(config) {
@@ -133,6 +139,8 @@ export function criarCartao3D(config) {
   const legenda = el('ul', { class: 'mol-legenda' });
   const textoEstado = el('div', { class: 'mol-estado', 'aria-live': 'polite' });
   const explicacao = el('div', { class: 'mol-texto' });
+  // O que o resultado da calculadora diz sobre a molécula (config.reagir)
+  const caixaReacao = el('div', { class: 'mol-reacao', hidden: true, 'aria-live': 'polite' });
   const credito = el('p', { class: 'mol-credito' });
 
   const abas = config.moleculas.length > 1
@@ -142,6 +150,7 @@ export function criarCartao3D(config) {
   const cartao = el('section', { class: 'cartao calc-3d' },
     el('h2', {}, config.titulo),
     config.descricao ? el('p', { class: 'mol-descricao' }, config.descricao) : null,
+    caixaReacao,
     abas,
     el('div', { class: 'mol-corpo' },
       moldura,
@@ -350,8 +359,10 @@ export function criarCartao3D(config) {
       antes?.();
       atual = { molecula, estado };
       palco.setAttribute('aria-label', `${molecula.nome}, ${estado.rotulo ?? ''}. Modelo 3D que pode ser girado com o mouse ou o dedo.`);
+      const favorecido = reacao && reacao.molecula === molecula.id && reacao.estado === estado.id ? reacao.rotulo : null;
       textoEstado.replaceChildren(
         ...(molecula.estados.length > 1 ? [el('p', { class: 'mol-estado-titulo' }, estado.rotulo)] : []),
+        ...(favorecido ? [el('p', { class: 'mol-estado-favorecido' }, favorecido)] : []),
         ...[estado.texto, extra].filter(Boolean).map((t) => el('p', {}, t)));
       aviso.hidden = true;
       palco.classList.remove('trocando');
@@ -377,13 +388,13 @@ export function criarCartao3D(config) {
     else setTimeout(baixar, 1500);
   }
 
-  function abrir(molecula) {
+  function abrir(molecula, estado = molecula.estados[0]) {
     // Os painéis só mudam junto com o modelo (em mostrar), para não ficarem um tempo desencontrados
     const paineis = () => {
       controles.replaceChildren(...[
         molecula.estados.length > 1
           ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Estado'),
-            seletor('Estado', molecula.estados, (e) => mostrar(molecula, e)))
+            (seletorEstado = seletor('Estado', molecula.estados, (e) => mostrar(molecula, e), molecula.estados.indexOf(estado))))
           : null,
         molecula.vistas?.length
           ? el('div', { class: 'mol-grupo' }, el('span', { class: 'calc-exemplos-titulo' }, 'Vista'),
@@ -395,8 +406,39 @@ export function criarCartao3D(config) {
       explicacao.replaceChildren(...molecula.texto.map((t) => el('p', {}, t)));
       credito.textContent = molecula.credito;
     };
-    mostrar(molecula, molecula.estados[0], { nova: true, antes: paineis });
+    mostrar(molecula, estado, { nova: true, antes: paineis });
   }
+
+  // Reação ao resultado: config.reagir(valores, contexto) devolve null ou
+  // { molecula: id, estado?: id, rotulo?: texto ao lado do estado, frases: [] }.
+  // Só troca de molécula ou de estado quando o alvo muda (não a cada tecla), para não desfazer
+  // a escolha de quem está explorando.
+  let reacao = null;
+  let seletorEstado = null;
+  let iniciado = false;
+  const alvoDe = (r) => (r ? `${r.molecula}:${r.estado ?? ''}` : '');
+  function reagir(valores, contexto) {
+    const nova = config.reagir?.(valores, contexto) ?? null;
+    const mudouAlvo = alvoDe(nova) !== alvoDe(reacao);
+    reacao = nova;
+    caixaReacao.hidden = !nova;
+    if (nova) {
+      caixaReacao.replaceChildren(el('p', { class: 'calc-rotulo' }, nova.titulo ?? 'Nesta gasometria'),
+        ...nova.frases.map((f) => el('p', {}, f)));
+    }
+    if (!iniciado || !nova || !mudouAlvo) return;
+    const molecula = config.moleculas.find((m) => m.id === nova.molecula);
+    const estado = molecula?.estados.find((e) => e.id === nova.estado) ?? molecula?.estados[0];
+    if (!molecula) return;
+    if (atual?.molecula !== molecula) {
+      abas?.marcar(config.moleculas.indexOf(molecula));
+      abrir(molecula, estado);
+    } else if (atual.estado !== estado) {
+      seletorEstado?.marcar(molecula.estados.indexOf(estado));
+      mostrar(molecula, estado);
+    }
+  }
+  cartao.reagir = reagir;
 
   function focar(vista) {
     if (!viewer || !atual) return;
@@ -408,7 +450,10 @@ export function criarCartao3D(config) {
   const observador = new IntersectionObserver((entradas) => {
     if (entradas.some((e) => e.isIntersecting)) {
       observador.disconnect();
-      abrir(config.moleculas[0]);
+      iniciado = true;
+      const molecula = config.moleculas.find((m) => m.id === reacao?.molecula) ?? config.moleculas[0];
+      abas?.marcar(config.moleculas.indexOf(molecula));
+      abrir(molecula, molecula.estados.find((e) => e.id === reacao?.estado) ?? molecula.estados[0]);
     }
   }, { rootMargin: '200px' });
   observador.observe(cartao);

@@ -989,6 +989,15 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-estado p { margin: 0; }
 .mol-estado p + p { margin-top: 6px; }
 .mol-estado-titulo { font-weight: 600; }
+.mol-reacao {
+  margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--destaque); border-radius: var(--raio);
+  background: var(--primaria-clara); font-size: .88rem; line-height: 1.55;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.mol-reacao[hidden] { display: none; }
+.mol-reacao p { margin: 0; }
+.mol-reacao .calc-rotulo { margin: 0; }
+.mol-estado-favorecido { font-size: .8rem; font-weight: 500; color: var(--destaque); }
 .mol-texto { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .mol-texto p { margin: 0; font-size: .9rem; line-height: 1.6; }
 .mol-credito { margin: 14px 0 0; font-size: .78rem; color: var(--texto-suave); }

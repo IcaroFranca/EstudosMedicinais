@@ -15,7 +15,8 @@
 //                                  secoes?: [{ titulo, subtitulo?, passos }] }  (secoes: blocos de passos depois dos passos)
 //     (valores ausentes de campos opcionais chegam como null; contexto é a lista escolhida;
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo)
-//   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js)
+//   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js);
+//     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
 //   referencias: ['texto da referência', …]
 
 import { criarCombo } from '../combo.js';
@@ -167,13 +168,15 @@ export function criarPaginaCalculadora(def) {
     el('ol', {}, def.referencias.map((r) => el('li', {}, r))),
     el('p', { class: 'aviso-leve' }, 'Ferramenta de estudo. Não substitui a avaliação clínica nem os valores de referência do laboratório.'));
 
+  const cartao3d = def.moleculas3d ? criarCartao3D(def.moleculas3d) : null;
+
   const pagina = el('section', { class: 'vista-calculadora', 'data-pagina': def.id, 'aria-labelledby': `calc-${def.id}-titulo` },
     el('div', { class: 'cabecalho-pagina' },
       el('div', {},
         el('p', { class: 'calc-disciplina' }, def.disciplina),
         el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
         el('p', {}, def.descricao))),
-    el('div', { class: 'calc-conteudo' }, formulario, resultado, def.moleculas3d ? criarCartao3D(def.moleculas3d) : null, referencias));
+    el('div', { class: 'calc-conteudo' }, formulario, resultado, cartao3d, referencias));
 
   function atualizar() {
     const valores = {};
@@ -190,6 +193,8 @@ export function criarPaginaCalculadora(def) {
       if (x == null && !c.opcional) faltando = true;
       valores[c.id] = msg ? null : x;
     }
+    // O cartão 3D reage aos valores e ao contexto, mesmo com o formulário incompleto
+    cartao3d?.reagir({ ...valores }, [...escolhidos]);
     if (faltando || invalido) {
       const obrigatorios = campos.filter((c) => !c.opcional).map((c) => c.rotulo);
       const aviso = el('p', { class: 'calc-vazio' },

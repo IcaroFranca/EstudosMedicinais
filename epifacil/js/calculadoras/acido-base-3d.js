@@ -169,7 +169,39 @@ const anidrase = {
   credito: 'Estrutura PDB 2VVA: Domsic JF et al., J Biol Chem. 2008;283:30766-71. Dados do Protein Data Bank (rcsb.org), domínio público.',
 };
 
+// Inteiro sem vírgula (40), senão uma casa (46,2)
+const n = (x) => fmt(x, Number.isInteger(Math.round(x * 10) / 10) ? 0 : 1);
+
+/**
+ * O que a gasometria diz sobre as moléculas. Quem decide o estado da hemoglobina é o pH (não o
+ * tipo de distúrbio): acidemia favorece o T, alcalemia o R, pH normal não muda nada. O T é o
+ * estado favorecido nos tecidos, não o do paciente: o sangue arterial segue quase todo oxigenado.
+ */
+export function reagirAGasometria({ ph = null, pco2 = null } = {}, contexto = []) {
+  const ids = new Set(contexto.map((c) => c.id).filter(Boolean));
+  if (ids.has('acetazolamida')) {
+    return {
+      molecula: 'anidrase', titulo: 'No contexto informado',
+      frases: ['A acetazolamida bloqueia esta enzima no túbulo proximal. Sem ela, o bicarbonato filtrado não é reabsorvido e se perde na urina: vem a acidose metabólica hiperclorêmica.'],
+    };
+  }
+  if (ph == null) return null;
+  if (ph < 7.35) {
+    const frases = [`Com pH ${fmt(ph, 2)}, a hemoglobina solta O₂ mais fácil nos tecidos: a acidemia favorece o estado T (efeito Bohr) e a curva de dissociação desvia para a direita. No sangue arterial ela continua quase toda oxigenada, no estado R.`];
+    if (pco2 != null && pco2 > 45) frases.push(`A pCO₂ de ${n(pco2)} mmHg reforça o efeito: o CO₂ também se liga à hemoglobina e favorece o estado T.`);
+    if (ids.has('cad')) frases.push('Na cetoacidose que dura horas, o 2,3-BPG cai e puxa a curva de volta para a esquerda. Ao corrigir o pH rápido, a curva desvia para a esquerda e a entrega de O₂ aos tecidos piora até o 2,3-BPG se refazer.');
+    return { molecula: 'hemoglobina', estado: 'T', rotulo: 'Estado favorecido pela acidemia nos tecidos.', frases };
+  }
+  if (ph > 7.45) {
+    const frases = [`Com pH ${fmt(ph, 2)}, a hemoglobina segura mais o O₂ e entrega menos aos tecidos: a alcalemia favorece o estado R e a curva de dissociação desvia para a esquerda.`];
+    if (pco2 != null && pco2 < 35) frases.push(`A pCO₂ baixa, de ${n(pco2)} mmHg, reforça o efeito: com menos CO₂, o estado R fica ainda mais favorecido.`);
+    return { molecula: 'hemoglobina', estado: 'R', rotulo: 'Estado favorecido pela alcalemia: mais afinidade pelo O₂.', frases };
+  }
+  return null;
+}
+
 export const moleculasAcidoBase = {
+  reagir: reagirAGasometria,
   titulo: 'Em 3D',
   descricao: 'As duas proteínas que ligam a gasometria ao corpo. Gire com o mouse ou o dedo.',
   moleculas: [hemoglobina, anidrase],
