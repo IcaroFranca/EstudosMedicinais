@@ -97,7 +97,7 @@ test('todos os exemplos calculam e ficam dentro das faixas dos campos', () => {
   const campos = circulacao.grupos.flatMap((g) => g.campos).filter((c) => !c.escolha);
   for (const ex of circulacao.exemplos) {
     for (const [id, x] of Object.entries(ex.valores)) {
-      if (id === 'modo' || id === 'local') continue;
+      if (['modo', 'local', 'formato'].includes(id)) continue;
       const c = campos.find((k) => k.id === id);
       assert.ok(c && x >= c.min && x <= c.max, `${ex.nome}: ${id} = ${x}`);
     }
@@ -187,4 +187,46 @@ test('gráfico do Reynolds: reta pela velocidade e a linha do limite', () => {
   assert.equal(limite.pontos[0][1], 2000);
   assert.ok(g.x.max >= 0.264); // passa da velocidade que leva a 2.000
   relativo(g.marcador.y, 1514, 0.01);
+});
+
+test('Laplace no vaso: aorta, aneurisma e capilar', async () => {
+  const { tensaoVaso, T_AORTA } = await import('./circulacao.js');
+  relativo(T_AORTA, 166.65, 0.001); // 13.332 Pa × 0,0125 m
+  const aneurisma = calcularCirculacao(exemplo('Aneurisma de aorta'));
+  relativo(aneurisma.tensao / T_AORTA, 2.4, 1e-9);
+  assert.match(textos(aneurisma), /ciclo que se alimenta/);
+  const capilar = calcularCirculacao(exemplo('Capilar (Laplace)'));
+  relativo(capilar.tensao, 0.01, 0.001);
+  assert.match(textos(capilar), /Por que o capilar não estoura/);
+  relativo(tensaoVaso(100, 25), 2 * T_AORTA, 1e-9);
+});
+
+test('Laplace no coração: hipertrofia normaliza o estresse, o dilatado sobe', async () => {
+  const { SIGMA_NORMAL } = await import('./circulacao.js');
+  relativo(SIGMA_NORMAL, 20.0, 0.001); // 16.000 Pa × 0,025 ÷ 0,02
+  const hipertrofia = calcularCirculacao(exemplo('Hipertrofia na hipertensão'));
+  relativo(hipertrofia.estresse, 21.43, 0.01);
+  assert.match(textos(hipertrofia), /hipertrofia concêntrica da hipertensão/);
+  const dilatado = calcularCirculacao(exemplo('Ventrículo dilatado'));
+  relativo(dilatado.estresse, 32.08, 0.01);
+  assert.match(textos(dilatado), /Estresse alto/);
+  assert.match(textos(dilatado), /ventrículo dilatado da insuficiência cardíaca/);
+});
+
+test('Laplace no alvéolo: surfactante e o prematuro', () => {
+  const com = calcularCirculacao(exemplo('Alvéolo com surfactante'));
+  relativo(com.pressao, 4.08, 0.01); // 2 × 0,02 ÷ 0,0001 = 400 Pa
+  assert.match(textos(com), /iguala as pressões/);
+  const prematuro = calcularCirculacao(exemplo('Prematuro sem surfactante'));
+  relativo(prematuro.pressao, 20.39, 0.01);
+  assert.match(textos(prematuro), /desconforto respiratório do recém-nascido/);
+});
+
+test('gráficos do Laplace', () => {
+  const coracao = graficoCirculacao(exemplo('Ventrículo dilatado'));
+  assert.equal(coracao.series.find((x) => x.tipo === 'referencia').pontos[0][1].toFixed(1), '20.0');
+  const alveolo = graficoCirculacao(exemplo('Prematuro sem surfactante'));
+  relativo(alveolo.marcador.y, 20.39, 0.01);
+  const vaso = graficoCirculacao(exemplo('Aneurisma de aorta'));
+  assert.equal(vaso.x.max, 50); // 1,5 × 30 → 50
 });

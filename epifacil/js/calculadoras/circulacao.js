@@ -5,6 +5,7 @@
 // A viscosidade pode sair do hematócrito, e há vasos iguais em paralelo (o leito capilar).
 // O Reynolds fica no modo com números, porque precisa da velocidade de verdade.
 // O modo "laminar ou turbulento" é o do Reynolds direto (velocidade e diâmetro), com os sons de Korotkoff.
+// O modo Laplace é o da tensão na parede: no vaso (T = P·r), no coração (σ = P·r / 2h) e no alvéolo (P = 2T / r).
 // O modo estenose é o da continuidade (A₁v₁ = A₂v₂) e do Bernoulli simplificado (ΔP = 4v²), a conta
 // que o ecocardiograma usa para estimar o gradiente de uma estenose valvar.
 
@@ -397,7 +398,130 @@ function calcularReynolds(v) {
   };
 }
 
+// ---- Laplace ----
+const CMH2O = 98.0665; // Pa
+
+/** Tensão na parede de um vaso (cilindro), em N/m: T = P × r. P em mmHg, r em mm. */
+export const tensaoVaso = (pressao, raio) => pressao * MMHG * (raio / 1000);
+
+/** Estresse na parede do ventrículo, em kPa: σ = P × r ÷ (2h). P em mmHg, r e h em mm. */
+export const estresseParede = (pressao, raio, espessura) => (pressao * MMHG * raio) / (2 * espessura) / 1000;
+
+/** Pressão para manter um alvéolo (esfera) aberto: P = 2T ÷ r. T em mN/m, r em µm; devolve cmH₂O. */
+export const pressaoAlveolo = (tensao, raio) => (2 * (tensao / 1000)) / (raio * 1e-6) / CMH2O;
+
+// Referências: aorta normal (PAM 100 mmHg, raio 12,5 mm) e ventrículo esquerdo normal
+// (120 mmHg na sístole, cavidade com 25 mm de raio, parede de 10 mm)
+export const T_AORTA = tensaoVaso(100, 12.5);
+export const SIGMA_NORMAL = estresseParede(120, 25, 10);
+// Tensão superficial no alvéolo (Guyton): líquido sem surfactante 50 mN/m; com surfactante, 5 a 30
+export const T_SEM_SURFACTANTE = 50;
+
+function calcularLaplace(v) {
+  const formato = v.formato ?? 'vaso';
+  if (formato === 'coracao') {
+    const { pressaoLp: P, raioLp: raio, espessura: h } = v;
+    const sigma = estresseParede(P, raio, h);
+    const razao = sigma / SIGMA_NORMAL;
+    const situacao = razao > 1.25
+      ? { titulo: 'Estresse alto', tom: 'alerta', texto: `Bem acima do normal: cada fibra precisa fazer mais força, e o estresse da parede é um dos principais determinantes do consumo de O₂ do coração. ${raio > 30 ? 'É o ventrículo dilatado da insuficiência cardíaca: com o raio maior e a parede fina, o estresse sobe, e o estresse alto dilata o ventrículo ainda mais.' : 'Se a pressão continuar alta, a resposta do coração é engrossar a parede (hipertrofia).'}` }
+      : razao < 0.8
+        ? { titulo: 'Estresse baixo', texto: 'Abaixo do normal: a parede trabalha folgada.' }
+        : { titulo: 'Estresse perto do normal', texto: P > 140 && h > 11 ? 'Mesmo com a pressão alta, a parede mais grossa trouxe o estresse de volta ao normal: é a hipertrofia concêntrica da hipertensão. Ela protege as fibras, mas a parede grossa fica mais rígida, enche pior na diástole e precisa de mais sangue.' : 'O ventrículo trabalha com o estresse de parede habitual.' };
+    return {
+      conclusao: `Estresse na parede: ${n(sigma)} kPa`,
+      detalhe: `${razao > 1 ? `${n(razao)} vezes o` : `${pct(razao)} do`} estresse de um ventrículo normal (${n(SIGMA_NORMAL)} kPa).`,
+      avisos: [],
+      passos: [
+        {
+          titulo: `Estresse na parede do ventrículo: ${n(sigma)} kPa`,
+          formula: 'Laplace na parede: σ = P × r ÷ (2 × h)',
+          conta: `${n(P)} mmHg × ${n(raio)} mm ÷ (2 × ${n(h)} mm) = ${n(sigma)} kPa (normal: 120 mmHg, 25 mm e 10 mm dão ${n(SIGMA_NORMAL)} kPa)`,
+          texto: 'O estresse é a força que cada pedaço da parede sente. Sobe com a pressão e com o raio da cavidade, e cai com a espessura: a parede grossa divide a carga entre mais fibras.',
+        },
+        { ...situacao, conta: null },
+        {
+          titulo: 'Como o coração se adapta',
+          itens: [
+            'Sobrecarga de pressão (hipertensão, estenose aórtica): a parede engrossa e o raio fica igual. É a hipertrofia concêntrica, que traz o estresse de volta ao normal.',
+            'Sobrecarga de volume (insuficiência mitral ou aórtica): a cavidade cresce e a parede engrossa junto. É a hipertrofia excêntrica.',
+            'Insuficiência cardíaca com ventrículo dilatado: o raio cresce mais do que a parede acompanha, o estresse sobe e o coração gasta mais O₂ para bombear menos.',
+          ],
+        },
+      ],
+      estresse: sigma,
+    };
+  }
+  if (formato === 'alveolo') {
+    const { tensaoSup: T, raioAlv: raio } = v;
+    const P = pressaoAlveolo(T, raio);
+    const metade = pressaoAlveolo(T, raio / 2);
+    const semSurfactante = pressaoAlveolo(T_SEM_SURFACTANTE, raio);
+    const comSurfactante = T < 35;
+    return {
+      conclusao: `Pressão para manter o alvéolo aberto: ${n(P)} cmH₂O`,
+      detalhe: `${n(P * CMH2O / MMHG)} mmHg. ${comSurfactante ? 'Com surfactante.' : 'Sem surfactante, ou com pouco.'}`,
+      avisos: [],
+      passos: [
+        {
+          titulo: `Pressão de colapso: ${n(P)} cmH₂O`,
+          formula: 'Laplace na esfera: P = 2 × T ÷ r',
+          conta: `2 × ${n(T)} mN/m ÷ ${n(raio)} µm = ${n(P)} cmH₂O (${n(P * CMH2O / MMHG)} mmHg)`,
+          texto: 'A camada de líquido que forra o alvéolo tem tensão superficial: ela puxa a parede para dentro, como uma bolha de sabão que tende a murchar. A pressão que a contrabalança cai com o raio: na esfera o 2 aparece porque a parede é curva nos dois sentidos.',
+        },
+        {
+          titulo: `Um alvéolo com metade do raio: ${n(metade)} cmH₂O`,
+          tom: comSurfactante ? null : 'alerta',
+          texto: comSurfactante
+            ? 'Com a mesma tensão, o alvéolo menor precisaria do dobro da pressão e se esvaziaria no maior. O surfactante impede isso: quando o alvéolo encolhe, as moléculas dele ficam mais juntas e a tensão cai mais, o que iguala as pressões. Os alvéolos pequenos ficam abertos.'
+            : 'Com a mesma tensão, o alvéolo menor precisa do dobro da pressão: ele se esvazia no maior e colaba (atelectasia). Sem surfactante, é o que acontece no prematuro: a síndrome do desconforto respiratório do recém-nascido, tratada com surfactante pela cânula e com pressão positiva.',
+        },
+        {
+          titulo: 'O papel do surfactante',
+          formula: `Tensão: água ≈ 70 mN/m · líquido sem surfactante ≈ ${T_SEM_SURFACTANTE} · com surfactante 5 a 30`,
+          conta: `Com ${T_SEM_SURFACTANTE} mN/m, este alvéolo precisaria de ${n(semSurfactante)} cmH₂O`,
+          texto: 'O surfactante é produzido pelos pneumócitos tipo II. A produção começa por volta da 24ª semana de gestação, mas só chega a uma quantidade suficiente perto da 35ª: por isso o problema é do prematuro. Ele baixa a tensão superficial, o que deixa o pulmão mais fácil de encher (mais complacente) e estabiliza os alvéolos pequenos. É a ponte para a calculadora respiratória.',
+        },
+      ],
+      pressao: P,
+    };
+  }
+  // Vaso
+  const { pressaoLp: P, raioLp: raio } = v;
+  const T = tensaoVaso(P, raio);
+  const razao = T / T_AORTA;
+  const passos = [
+    {
+      titulo: `Tensão na parede: ${n(T)} N/m`,
+      formula: 'Laplace no cilindro: T = P × r',
+      conta: `${n(P)} mmHg × ${raio < 1 ? `${n(raio * 1000)} µm` : `${n(raio)} mm`} = ${n(P * MMHG)} Pa × ${n(raio / 1000)} m = ${n(T)} N/m`,
+      texto: `A tensão é a força que a parede precisa aguentar, por unidade de comprimento, para não se romper. Sobe com a pressão e com o raio. Comparada à aorta normal (PAM de 100 mmHg e 12,5 mm de raio: ${n(T_AORTA)} N/m), esta é ${razao >= 1 ? `${n(razao)} vezes maior` : `${n(1 / razao)} vezes menor`}.`,
+    },
+  ];
+  if (raio < 0.05) {
+    passos.push({
+      titulo: 'Por que o capilar não estoura',
+      texto: 'A parede do capilar é uma camada só de células, mas o raio é tão pequeno que a tensão fica milhares de vezes menor que a da aorta. É o raio, e não a parede grossa, que protege o capilar.',
+    });
+  }
+  if (raio >= 20) {
+    passos.push({
+      titulo: 'Aneurisma: um ciclo que se alimenta',
+      tom: 'alerta',
+      texto: 'Com o raio maior, a tensão na parede sobe; a parede, já fraca, cede mais; o raio cresce de novo. Por isso o aneurisma cresce cada vez mais rápido e o risco de ruptura sobe com o diâmetro. Na aorta abdominal, a cirurgia costuma ser indicada a partir de 5,5 cm de diâmetro. Controlar a pressão reduz a tensão pelo outro fator da conta.',
+    });
+  }
+  return {
+    conclusao: `Tensão na parede: ${n(T)} N/m`,
+    detalhe: `${razao >= 1 ? `${n(razao)} vezes` : `${pct(razao)} d`}a tensão na parede da aorta normal.`,
+    avisos: [],
+    passos,
+    tensao: T,
+  };
+}
+
 export function calcularCirculacao(v) {
+  if (v.modo === 'laplace') return calcularLaplace(v);
   if (v.modo === 'reynolds') return calcularReynolds(v);
   if (v.modo === 'estenose') return calcularEstenose(v);
   return v.modo === 'absoluto' ? calcularAbsoluto(v) : calcularRelativo(v);
@@ -411,6 +535,64 @@ function tetoRedondo(x) {
 
 /** Gráfico: o fluxo conforme o raio, com o resto fixo. É aqui que a curva em r⁴ aparece. */
 export function graficoCirculacao(v) {
+  if (v.modo === 'laplace') {
+    const formato = v.formato ?? 'vaso';
+    if (formato === 'coracao') {
+      const pontos = [];
+      for (let i = 0; i <= 80; i++) {
+        const h = 4 + (16 * i) / 80;
+        pontos.push([h, estresseParede(v.pressaoLp, v.raioLp, h)]);
+      }
+      return {
+        titulo: 'Estresse na parede conforme a espessura',
+        descricao: 'Com a mesma pressão e o mesmo raio, engrossar a parede divide a carga: é o que a hipertrofia concêntrica busca.',
+        x: { rotulo: 'Espessura da parede (mm)', min: 4, max: 20 },
+        y: { rotulo: 'Estresse (kPa)', unidade: 'kPa', min: 0 },
+        series: [
+          { nome: `Ventrículo normal (${n(SIGMA_NORMAL)} kPa)`, pontos: [[4, SIGMA_NORMAL], [20, SIGMA_NORMAL]], tipo: 'referencia' },
+          { nome: 'Estresse (Laplace)', pontos, tipo: 'principal' },
+        ],
+        marcador: { x: Math.min(20, Math.max(4, v.espessura)), y: estresseParede(v.pressaoLp, v.raioLp, v.espessura), rotulo: `Agora: ${n(v.espessura)} mm, ${n(estresseParede(v.pressaoLp, v.raioLp, v.espessura))} kPa` },
+        formatarX: (x) => n(x),
+        formatarY: (y) => n(y),
+      };
+    }
+    if (formato === 'alveolo') {
+      const pontos = [];
+      const sem = [];
+      for (let i = 0; i <= 90; i++) {
+        const raio = 20 + (180 * i) / 90;
+        pontos.push([raio, pressaoAlveolo(v.tensaoSup, raio)]);
+        sem.push([raio, pressaoAlveolo(T_SEM_SURFACTANTE, raio)]);
+      }
+      return {
+        titulo: 'Pressão de colapso conforme o raio do alvéolo',
+        descricao: 'Quanto menor o alvéolo, maior a pressão para mantê-lo aberto. O surfactante baixa a curva inteira.',
+        x: { rotulo: 'Raio do alvéolo (µm)', min: 20, max: 200 },
+        y: { rotulo: 'Pressão (cmH₂O)', unidade: 'cmH₂O', min: 0 },
+        series: [
+          { nome: `Sem surfactante (${T_SEM_SURFACTANTE} mN/m)`, pontos: sem, tipo: 'referencia' },
+          { nome: `Com ${n(v.tensaoSup)} mN/m`, pontos, tipo: 'principal' },
+        ],
+        marcador: { x: Math.min(200, Math.max(20, v.raioAlv)), y: pressaoAlveolo(v.tensaoSup, v.raioAlv), rotulo: `Agora: ${n(v.raioAlv)} µm, ${n(pressaoAlveolo(v.tensaoSup, v.raioAlv))} cmH₂O` },
+        formatarX: (x) => n(x),
+        formatarY: (y) => n(y),
+      };
+    }
+    const max = tetoRedondo(v.raioLp * 1.5);
+    const pontos = [];
+    for (let i = 0; i <= 60; i++) pontos.push([(max * i) / 60, tensaoVaso(v.pressaoLp, (max * i) / 60)]);
+    return {
+      titulo: 'Tensão na parede conforme o raio, com a mesma pressão',
+      descricao: 'Em linha reta: o dobro do raio, o dobro da tensão. No aneurisma, o raio que cresce aumenta a tensão, que faz o raio crescer.',
+      x: { rotulo: 'Raio (mm)', min: 0, max },
+      y: { rotulo: 'Tensão (N/m)', unidade: 'N/m', min: 0 },
+      series: [{ nome: 'Tensão (Laplace)', pontos, tipo: 'principal' }],
+      marcador: { x: v.raioLp, y: tensaoVaso(v.pressaoLp, v.raioLp), rotulo: `Agora: ${n(v.raioLp)} mm, ${n(tensaoVaso(v.pressaoLp, v.raioLp))} N/m` },
+      formatarX: (x) => n(x),
+      formatarY: (y) => n(y),
+    };
+  }
   if (v.modo === 'reynolds') {
     const eta = v.viscosidade ?? (v.hematocrito != null ? viscosidadePeloHematocrito(v.hematocrito) : VISC_NORMAL);
     const limite = v.local === 'jato' ? RE_JATO : RE_RETO;
@@ -507,6 +689,7 @@ export function graficoCirculacao(v) {
 const RELATIVO = { modo: 'relativo' };
 const ABSOLUTO = { modo: 'absoluto' };
 const eModo = (valor) => ({ campo: 'modo', valor });
+const eFormato = (valor) => ({ campo: 'formato', valor });
 
 export const circulacao = {
   id: 'circulacao',
@@ -518,7 +701,7 @@ export const circulacao = {
     {
       campos: [{
         id: 'modo', rotulo: 'Modo',
-        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }, { id: 'estenose', rotulo: 'Estenose' }, { id: 'reynolds', rotulo: 'Laminar ou turbulento' }],
+        escolha: [{ id: 'relativo', rotulo: 'Relativo (% do normal)' }, { id: 'absoluto', rotulo: 'Com números' }, { id: 'estenose', rotulo: 'Estenose' }, { id: 'reynolds', rotulo: 'Laminar ou turbulento' }, { id: 'laplace', rotulo: 'Laplace (parede)' }],
       }],
     },
     {
@@ -566,6 +749,18 @@ export const circulacao = {
       ],
     },
     {
+      titulo: 'A parede',
+      mostrarSe: eModo('laplace'),
+      campos: [
+        { id: 'formato', rotulo: 'Onde', escolha: [{ id: 'vaso', rotulo: 'Vaso' }, { id: 'coracao', rotulo: 'Coração' }, { id: 'alveolo', rotulo: 'Alvéolo' }] },
+        { id: 'pressaoLp', rotulo: 'Pressão', unidade: 'mmHg', min: 1, max: 300, dica: '100', deslizante: {}, mostrarSe: eFormato(['vaso', 'coracao']) },
+        { id: 'raioLp', rotulo: 'Raio', unidade: 'mm', min: 0.001, max: 60, dica: '12,5', deslizante: { log: true }, mostrarSe: eFormato(['vaso', 'coracao']) },
+        { id: 'espessura', rotulo: 'Espessura da parede', unidade: 'mm', min: 2, max: 30, dica: '10', deslizante: {}, mostrarSe: eFormato('coracao') },
+        { id: 'tensaoSup', rotulo: 'Tensão superficial', unidade: 'mN/m', min: 1, max: 75, dica: '20', deslizante: {}, mostrarSe: eFormato('alveolo') },
+        { id: 'raioAlv', rotulo: 'Raio do alvéolo', unidade: 'µm', min: 10, max: 300, dica: '100', deslizante: {}, mostrarSe: eFormato('alveolo') },
+      ],
+    },
+    {
       titulo: 'O sangue',
       mostrarSe: eModo(['relativo', 'absoluto', 'reynolds']),
       campos: [
@@ -596,6 +791,16 @@ export const circulacao = {
     { nome: 'Estenose de carótida', valores: { modo: 'reynolds', velocidadeRe: 2.5, diametroRe: 3, local: 'jato', viscosidade: 3.5 } },
     { nome: 'Braquial sem manguito', valores: { modo: 'reynolds', velocidadeRe: 0.12, diametroRe: 4, local: 'reto', viscosidade: 3.5 } },
     { nome: 'Medida da pressão', valores: { modo: 'reynolds', velocidadeRe: 2.2, diametroRe: 2, local: 'jato', viscosidade: 3.5 } },
+    // Laplace: aorta com PAM de 100 mmHg; aneurisma de 6 cm; capilar com 25 mmHg e 3 µm; ventrículo normal
+    // 120/25/10, na hipertensão 180 mmHg com parede de 14 mm, dilatado 110 mmHg, 35 mm e 8 mm;
+    // alvéolo médio de 100 µm (Guyton: cerca de 4 cmH₂O com surfactante)
+    { nome: 'Aorta normal', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 100, raioLp: 12.5 } },
+    { nome: 'Aneurisma de aorta', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 100, raioLp: 30 } },
+    { nome: 'Capilar (Laplace)', valores: { modo: 'laplace', formato: 'vaso', pressaoLp: 25, raioLp: 0.003 } },
+    { nome: 'Hipertrofia na hipertensão', valores: { modo: 'laplace', formato: 'coracao', pressaoLp: 180, raioLp: 25, espessura: 14 } },
+    { nome: 'Ventrículo dilatado', valores: { modo: 'laplace', formato: 'coracao', pressaoLp: 110, raioLp: 35, espessura: 8 } },
+    { nome: 'Alvéolo com surfactante', valores: { modo: 'laplace', formato: 'alveolo', tensaoSup: 20, raioAlv: 100 } },
+    { nome: 'Prematuro sem surfactante', valores: { modo: 'laplace', formato: 'alveolo', tensaoSup: 50, raioAlv: 50 } },
   ],
   calcular: (valores) => calcularCirculacao(valores),
   grafico: (valores) => graficoCirculacao(valores),
@@ -603,6 +808,7 @@ export const circulacao = {
     'Hall JE, Hall ME. Guyton e Hall: tratado de fisiologia médica. 14. ed. Rio de Janeiro: Guanabara Koogan; 2021. Cap. 14.',
     'Pries AR, Neuhaus D, Gaehtgens P. Blood viscosity in tube flow: dependence on diameter and hematocrit. Am J Physiol. 1992;263(6 Pt 2):H1770-8.',
     'Ku DN. Blood flow in arteries. Annu Rev Fluid Mech. 1997;29:399-434.',
+    'Grossman W, Jones D, McLaurin LP. Wall stress and patterns of hypertrophy in the human left ventricle. J Clin Invest. 1975;56(1):56-64.',
     'Otto CM, Nishimura RA, Bonow RO, et al. 2020 ACC/AHA guideline for the management of patients with valvular heart disease. Circulation. 2021;143(5):e72-e227.',
     'Klabunde RE. Cardiovascular physiology concepts. 3. ed. Filadélfia: Wolters Kluwer; 2021.',
   ],
