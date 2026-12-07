@@ -10,12 +10,16 @@
 //     unidades?: [{ id, rotulo, de?(base), para?(x) }] troca o texto da unidade por um seletor; o valor
 //       vai para calcular sempre na primeira (a base), e min/max ficam na base (ex.: UNIDADES_TEMPERATURA)
 //       (dicaBase: o texto de exemplo do campo na base, para ele também mudar de unidade)
-//     deslizante?: { log? } põe um controle deslizante embaixo do campo, ligado a ele nos dois sentidos
-//     (log: anda em escala logarítmica, para valores que vão de 0,0001 a 100)
+//     Todo campo com faixa (min e max) ganha um controle deslizante embaixo, ligado a ele nos dois
+//     sentidos; a escala sai da faixa (escalaDoDeslizante). deslizante?: { log? } escolhe a escala
+//     (log: logarítmica, para valores que vão de 0,0001 a 100) e marca a calculadora como "de mexer"
+//     (faixa com o resultado presa no topo e grupos lado a lado); deslizante: false tira o controle
 //     Campo de escolha: { id, rotulo, escolha: [{ id, rotulo }] } vira botões de uma opção só; o valor
 //       que vai para calcular é o id da opção marcada (começa na primeira)
 //     mostrarSe?: { campo, valor } (no grupo ou no campo) só mostra quando a escolha "campo" está em
 //       "valor" (ou num deles, se for lista); escondido, o campo chega a calcular como null e não é cobrado
+//   gruposNaMesmaLinha? (opcional): em tela larga, os grupos ficam lado a lado numa linha só
+//   gruposEmColunas? (opcional, número): em tela larga, os grupos se arrumam nesse tanto de colunas
 //   exemplos: [{ nome, valores: { idCampo: número }, contexto?: ['id de um item do contexto'] }]
 //   contexto? (opcional): campo de texto com sugestões para a pessoa dizer o quadro clínico
 //     { titulo, ajuda, dica, buscar(termo) → [{ id, nome, detalhe? }], exato(texto) → item | null, porId(id) → item,
@@ -27,7 +31,7 @@
 //      itens são linhas extras do passo; tom: 'alerta' destaca o passo;
 //      acao?: { rotulo, para: 'id da calculadora', valores, origem } põe um botão que leva os valores
 //      para outra calculadora, com levarParaCalculadora)
-//   moleculas3d? (opcional): cartão com modelos 3D do PDB, entre o resultado e as referências (ver molecula3d.js);
+//   moleculas3d? (opcional): cartão com modelos 3D do PDB, logo depois do formulário e antes da interpretação (ver molecula3d.js);
 //     moleculas3d.reagir(valores, contexto) faz o cartão acompanhar o que foi digitado
 //   cartao3d? (opcional): outro cartão 3D no mesmo lugar, { criar() → elemento com .reagir(valores, contexto) }
 //     (o coração da fisiologia cardiovascular, coracao3d.js, com three.js)
@@ -169,7 +173,7 @@ export function criarPaginaCalculadora(def) {
       c.unidades ? criarSeletorDeUnidade(c) : c.unidade ? el('span', { class: 'calc-unidade' }, c.unidade) : null);
     return el('label', { for: idHtml },
       el('span', { class: 'calc-rotulo-campo' }, c.rotulo, c.opcional && temObrigatorio ? el('small', {}, ' (opcional)') : null),
-      c.deslizante ? el('span', { class: 'calc-entrada-deslizante' }, caixa, criarDeslizante(c, entrada)) : caixa,
+      temDeslizante(c) ? el('span', { class: 'calc-entrada-deslizante' }, caixa, criarDeslizante(c)) : caixa,
       erros[c.id]);
   };
 
@@ -197,6 +201,9 @@ export function criarPaginaCalculadora(def) {
     return [].concat(m.valor).includes(escolhido[m.campo]);
   };
   const condicionais = []; // [{ item, elemento }]
+  // Grupos lado a lado: cada um diz quantos campos de número tem à mostra (--campos), para a largura
+  // sair na proporção e a grade de dentro ter esse tanto de colunas
+  const gruposMedidos = []; // [{ grupo, elemento }]
   const grupoDe = new Map(def.grupos.flatMap((g) => g.campos.map((c) => [c, g])));
   const visivel = (c) => aparece(c) && aparece(grupoDe.get(c));
   const montarCampo = (c) => {
@@ -236,10 +243,10 @@ export function criarPaginaCalculadora(def) {
 
   // Controle deslizante ligado ao campo: mexer nele escreve o número no campo; digitar move o controle
   const deslizantes = {};
-  function criarDeslizante(c, entrada) {
-    const log = !!c.deslizante.log;
-    const posicao = (x) => (log ? Math.log10(x) : x);
-    const valor = (p) => (log ? 10 ** p : p);
+  function criarDeslizante(c) {
+    // Campo vazio: o controle começa no valor sugerido do campo (dicaBase, na unidade base, ou dica)
+    const padrao = c.dicaBase ?? (c.dica != null ? (c.inteiro ? lerInteiro : lerNumero)(String(c.dica)) : null);
+    const { posicao, valor } = escalaDoDeslizante(c, padrao);
     const faixa = el('input', {
       type: 'range', class: 'calc-deslizante', min: posicao(c.min), max: posicao(c.max), step: 'any',
       'aria-label': `${c.rotulo}${c.unidade ? ` (${c.unidade})` : ''}${c.unidades ? ` (em ${c.unidades[0].rotulo})` : ''}`,
@@ -251,11 +258,12 @@ export function criarPaginaCalculadora(def) {
     };
     faixa.addEventListener('input', () => {
       pintar();
-      escrever(c, tresAlgarismos(valor(Number(faixa.value))));
+      // Nas pontas o arredondamento não pode passar da faixa
+      const x = tresAlgarismos(valor(Number(faixa.value)));
+      escrever(c, Math.min(c.max, Math.max(c.min, c.inteiro ? Math.round(x) : x)));
+      if (camposDaOrigem.has(c.id)) esquecerOrigem();
       atualizar();
     });
-    // Campo vazio: o controle começa no valor sugerido do campo (dicaBase, na unidade base, ou dica)
-    const padrao = c.dicaBase ?? (c.dica != null ? lerNumero(String(c.dica)) : null);
     if (Number.isFinite(padrao) && padrao >= c.min && padrao <= c.max) faixa.value = posicao(padrao);
     deslizantes[c.id] = (x) => {
       if (x != null && x >= c.min && x <= c.max) faixa.value = posicao(x);
@@ -379,7 +387,7 @@ export function criarPaginaCalculadora(def) {
   const barraModo = primeiro && !primeiro.titulo && !primeiro.mostrarSe && primeiro.campos.every((c) => c.escolha && !c.mostrarSe)
     ? el('div', { class: 'calc-barra-modo' }, primeiro.campos.map(montarCampo))
     : null;
-  const formulario = el('section', { class: `cartao calc-formulario${comDeslizantes ? ' com-deslizantes' : ''}` },
+  const formulario = el('section', { class: `cartao calc-formulario${comDeslizantes ? ' com-deslizantes' : ''}${def.gruposNaMesmaLinha ? ' grupos-na-mesma-linha' : ''}${def.gruposEmColunas ? ' grupos-em-colunas' : ''}`, style: def.gruposEmColunas ? `--colunas: ${def.gruposEmColunas}` : null },
     el('h2', {}, 'Valores'),
     barraModo,
     aoVivo,
@@ -389,6 +397,7 @@ export function criarPaginaCalculadora(def) {
         ? el('fieldset', { class: 'grupo calc-grupo' }, el('legend', {}, g.titulo), el('div', { class: 'grade-campos' }, g.campos.map(montarCampo)))
         : el('div', { class: 'grade-campos calc-grupo-solto' }, g.campos.map(montarCampo));
       if (g.mostrarSe) condicionais.push({ item: g, elemento: e });
+      if (def.gruposNaMesmaLinha || def.gruposEmColunas) gruposMedidos.push({ grupo: g, elemento: e });
       return e;
     })),
     blocoContexto,
@@ -419,7 +428,7 @@ export function criarPaginaCalculadora(def) {
         el('p', { class: 'calc-disciplina' }, def.disciplina),
         el('h1', { id: `calc-${def.id}-titulo` }, def.titulo),
         el('p', {}, def.descricao))),
-    el('div', { class: 'calc-conteudo' }, formulario, visual?.elemento, resultado, grafico?.elemento, saibaMais, cartao3d, referencias));
+    el('div', { class: 'calc-conteudo' }, formulario, visual?.elemento, cartao3d, resultado, grafico?.elemento, saibaMais, referencias));
 
   // animar: o gráfico e o visual deslizam do desenho antigo para o novo (troca de exemplo ou de
   // modo); ao digitar ou arrastar o controle, seguem direto
@@ -428,6 +437,9 @@ export function criarPaginaCalculadora(def) {
     let faltando = false;
     let invalido = false;
     for (const { item, elemento } of condicionais) elemento.hidden = !aparece(item);
+    for (const { grupo, elemento } of gruposMedidos) {
+      elemento.style.setProperty('--campos', Math.max(1, grupo.campos.filter((c) => !c.escolha && aparece(c)).length));
+    }
     // Só os exemplos da escolha de agora (exemplosPor), como os do modo escolhido
     if (def.exemplosPor && exemplos) {
       for (const b of exemplos.querySelectorAll('button[data-escolha]')) b.hidden = b.dataset.escolha !== escolhido[def.exemplosPor];
@@ -530,6 +542,27 @@ export function criarPaginaCalculadora(def) {
   if (def.inicial) preencher(def.inicial);
   else atualizar();
   return pagina;
+}
+
+/** Todo campo com faixa (min e max) tem controle deslizante, a não ser que diga deslizante: false. */
+export function temDeslizante(c) {
+  return c.deslizante !== false && Number.isFinite(c.min) && Number.isFinite(c.max) && c.max > c.min;
+}
+
+/**
+ * Escala do controle: { posicao(x), valor(p) }. Quem diz deslizante: { log } escolhe; sem dizer, a
+ * faixa decide: linear quando é estreita (pH de 6,5 a 8), logarítmica quando o máximo passa de 100
+ * vezes o mínimo (creatinina de 0,1 a 20) e, quando começa em zero e é larga (contagens de 0 a 10
+ * bilhões), logarítmica deslocada, log(x + d), com d perto do valor sugerido, para o zero caber.
+ */
+export function escalaDoDeslizante(c, padrao = null) {
+  const linear = { posicao: (x) => x, valor: (p) => p };
+  const log = { posicao: (x) => Math.log10(x), valor: (p) => 10 ** p };
+  if (c.deslizante && typeof c.deslizante === 'object') return c.deslizante.log ? log : linear;
+  if (c.min > 0) return c.max / c.min >= 100 ? log : linear;
+  const d = padrao > 0 ? padrao : (c.max - c.min) / 1000;
+  if ((c.max - c.min) / d < 100) return linear;
+  return { posicao: (x) => Math.log10(x - c.min + d), valor: (p) => 10 ** p - d + c.min };
 }
 
 // Três algarismos significativos (o controle deslizante dá números como 4,2371…): 4,24 · 140 · 0,000123

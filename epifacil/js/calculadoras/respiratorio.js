@@ -246,6 +246,7 @@ export const respiratorio = {
   disciplina: 'Fisiologia',
   descricao: 'Calcule a pressão alveolar de O₂, o gradiente alvéolo-arterial e a relação PaO₂/FiO₂, e veja de onde vem a hipoxemia.',
   icone: '<path d="M12 3v8m0 0-3 2.5m3-2.5 3 2.5"/><path d="M8.6 7C6 7.6 4 11 4 15.6 4 18.2 5 19.6 6.6 19.6c2 0 3.4-1.4 3.4-4V8.5A1.5 1.5 0 0 0 8.6 7z"/><path d="M15.4 7C18 7.6 20 11 20 15.6c0 2.6-1 4-2.6 4-2 0-3.4-1.4-3.4-4V8.5A1.5 1.5 0 0 1 15.4 7z"/>',
+  gruposNaMesmaLinha: true,
   grupos: [
     {
       titulo: 'Gasometria arterial',

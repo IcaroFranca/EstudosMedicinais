@@ -132,8 +132,8 @@ export const potencialMembrana = {
   disciplina: 'Biofísica',
   descricao: 'Mexa nas concentrações e nas permeabilidades e veja o potencial de equilíbrio de cada íon (Nernst) e o potencial da membrana (Goldman) mudarem na hora.',
   icone: '<path d="M2 12h3l2-6 3 12 3-9 2 3h7"/>',
+  gruposEmColunas: 3,
   grupos: [
-    { campos: [{ id: 'temp', rotulo: 'Temperatura', unidades: UNIDADES_TEMPERATURA, min: 0, max: 45, dica: '37', dicaBase: 37, deslizante: {} }] },
     {
       titulo: 'Potássio (K⁺)',
       campos: [concentracao('kOut', 'Fora da célula', 0.5, 100, '4', true), concentracao('kIn', 'Dentro da célula', 10, 400, '140', true)],
@@ -159,6 +159,10 @@ export const potencialMembrana = {
         { id: 'pNa', rotulo: 'pNa', min: 0.001, max: 50, dica: '0,04', deslizante: { log: true } },
         { id: 'pCl', rotulo: 'pCl', min: 0.001, max: 10, dica: '0,45', deslizante: { log: true } },
       ],
+    },
+    {
+      titulo: 'Condições do meio',
+      campos: [{ id: 'temp', rotulo: 'Temperatura', unidades: UNIDADES_TEMPERATURA, min: 0, max: 45, dica: '37', dicaBase: 37, deslizante: {} }],
     },
   ],
   inicial: REPOUSO,

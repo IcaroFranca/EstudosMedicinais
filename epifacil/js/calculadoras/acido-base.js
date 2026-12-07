@@ -388,8 +388,10 @@ export const acidoBase = {
   disciplina: 'Biofísica',
   descricao: 'Digite a gasometria arterial e veja a interpretação passo a passo: coerência dos valores, distúrbio primário, compensação, ânion gap e delta/delta.',
   icone: '<path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/><path d="M7 15h10"/>',
+  gruposNaMesmaLinha: true,
   grupos: [
     {
+      titulo: 'Gasometria arterial',
       campos: [
         { id: 'ph', rotulo: 'pH', min: 6.5, max: 8, dica: '7,40' },
         { id: 'pco2', rotulo: 'pCO₂', unidade: 'mmHg', min: 5, max: 150, dica: '40' },
@@ -405,7 +407,7 @@ export const acidoBase = {
       ],
     },
     {
-      titulo: 'Oxigenação (para a calculadora respiratória)',
+      titulo: 'Oxigenação',
       campos: [
         { id: 'pao2', rotulo: 'PaO₂', unidade: 'mmHg', min: 15, max: 700, opcional: true, dica: '95' },
       ],

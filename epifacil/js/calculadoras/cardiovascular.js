@@ -361,6 +361,7 @@ export const cardiovascular = {
   disciplina: 'Fisiologia',
   descricao: 'Calcule o débito cardíaco, a fração de ejeção, a pressão arterial média e a resistência vascular. Cada conta aparece quando os valores dela estão preenchidos.',
   icone: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/><path d="M3.2 12h4.3l2-3 3 6 2-3h6.3"/>',
+  gruposNaMesmaLinha: true,
   grupos: [
     {
       titulo: 'O coração',
@@ -370,7 +371,7 @@ export const cardiovascular = {
       ],
     },
     {
-      titulo: 'Volumes do ventrículo (para a fração de ejeção)',
+      titulo: 'Volumes do ventrículo',
       campos: [
         { id: 'vdf', rotulo: 'Volume diastólico final (VDF)', unidade: 'mL', min: 20, max: 500, opcional: true, dica: '120' },
         { id: 'vsf', rotulo: 'Volume sistólico final (VSF)', unidade: 'mL', min: 5, max: 480, opcional: true, dica: '50' },

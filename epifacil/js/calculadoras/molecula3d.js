@@ -151,7 +151,7 @@ export function criarCartao3D(config) {
   const botaoTelaCheia = el('button', { type: 'button', class: 'mol-tela-cheia', onclick: () => alternarTelaCheia() });
   // Volta à orientação com que a molécula abriu (depois de girar, mover ou aproximar)
   const botaoReorientar = el('button', {
-    type: 'button', class: 'mol-tela-cheia mol-reorientar', 'aria-label': 'Voltar à orientação original', title: 'Voltar à orientação original',
+    type: 'button', class: 'mol-tela-cheia mol-reorientar', 'aria-label': 'Voltar à orientação original', 'data-dica': 'Voltar à orientação original',
     onclick: () => reorientar(),
   });
   botaoReorientar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
@@ -174,7 +174,7 @@ export function criarCartao3D(config) {
   function desenharBotaoTelaCheia() {
     const cheia = emTelaCheia();
     botaoTelaCheia.setAttribute('aria-label', cheia ? 'Sair da tela cheia' : 'Ver em tela cheia');
-    botaoTelaCheia.title = cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia';
+    botaoTelaCheia.dataset.dica = cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia';
     botaoTelaCheia.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cheia
       ? '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>'
       : '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>'}</svg>`;
@@ -220,8 +220,8 @@ export function criarCartao3D(config) {
     caixaReacao,
     el('div', { class: 'mol-corpo' },
       moldura,
-      el('div', { class: 'mol-lado' }, controles, legenda, textoEstado)),
-    saibaMais,
+      // O texto fica ao lado do modelo (padrão dos cartões 3D), para a coluna da direita não sobrar vazia
+      el('div', { class: 'mol-lado' }, controles, legenda, textoEstado, saibaMais)),
     credito);
 
   let viewer = null;

@@ -1,7 +1,7 @@
 // Cartão "Em 3D" do coração (fisiologia cardiovascular), com three.js. O modelo é nosso: sai de
 // modelos/coracao/gerar_coracao.py (Blender) em duas versões, "por dentro" (corte de quatro câmaras)
-// e "por fora". A biblioteca e o modelo só são baixados quando o cartão chega perto da tela; a versão
-// de fora, quando alguém a escolhe (ou com calma, depois da primeira).
+// e "por fora". A biblioteca e o modelo só são baixados quando o cartão chega perto da tela. Abre
+// "por fora"; a versão de dentro, quando alguém a escolhe (ou com calma, depois da primeira).
 //
 // O coração bate no ritmo da FC, com o tempo de cada fase (temposDoCiclo, o mesmo da alça
 // pressão-volume): contração isovolumétrica, ejeção, relaxamento, enchimento rápido e, no fim, a
@@ -107,7 +107,7 @@ export function criarCartaoCoracao(config) {
   const aviso = el('p', { class: 'mol-aviso' }, 'Carregando o modelo 3D…');
   const botaoTelaCheia = el('button', { type: 'button', class: 'mol-tela-cheia', onclick: () => alternarTelaCheia() });
   const botaoReorientar = el('button', {
-    type: 'button', class: 'mol-tela-cheia mol-reorientar', 'aria-label': 'Voltar à orientação original', title: 'Voltar à orientação original',
+    type: 'button', class: 'mol-tela-cheia mol-reorientar', 'aria-label': 'Voltar à orientação original', 'data-dica': 'Voltar à orientação original',
     onclick: () => reorientar(),
   });
   botaoReorientar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
@@ -130,7 +130,7 @@ export function criarCartaoCoracao(config) {
   function desenharBotaoTelaCheia() {
     const cheia = emTelaCheia();
     botaoTelaCheia.setAttribute('aria-label', cheia ? 'Sair da tela cheia' : 'Ver em tela cheia');
-    botaoTelaCheia.title = cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia';
+    botaoTelaCheia.dataset.dica = cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia';
     botaoTelaCheia.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cheia
       ? '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>'
       : '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/>'}</svg>`;
@@ -153,7 +153,7 @@ export function criarCartaoCoracao(config) {
   let pausado = devagar();
   function desenharBotaoPausa() {
     botaoPausa.setAttribute('aria-label', pausado ? 'Fazer o coração bater' : 'Pausar o coração');
-    botaoPausa.title = pausado ? 'Bater' : 'Pausar';
+    botaoPausa.dataset.dica = pausado ? 'Bater' : 'Pausar';
     botaoPausa.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${pausado
       ? '<path d="M7 4.5v15l12-7.5z"/>'
       : '<path d="M8 5v14M16 5v14"/>'}</svg>`;
@@ -165,9 +165,9 @@ export function criarCartaoCoracao(config) {
   }
   desenharBotaoPausa();
 
-  // Vista: por dentro (o corte) ou por fora
-  let vista = 'dentro';
-  const botoesVista = [['dentro', 'Por dentro'], ['fora', 'Por fora']].map(([id, rotulo]) => el('button', {
+  // Vista: por fora (a que abre) ou por dentro (o corte)
+  let vista = 'fora';
+  const botoesVista = [['fora', 'Por fora'], ['dentro', 'Por dentro']].map(([id, rotulo]) => el('button', {
     type: 'button', class: 'chip-estilo', 'aria-pressed': String(id === vista), 'data-vista': id,
     onclick: () => trocarVista(id),
   }, rotulo));
@@ -191,8 +191,8 @@ export function criarCartaoCoracao(config) {
     caixaReacao,
     el('div', { class: 'mol-corpo' },
       moldura,
-      el('div', { class: 'mol-lado' }, legenda, textoEstado)),
-    saibaMais,
+      // O texto fica ao lado do modelo, para a coluna da direita não sobrar vazia
+      el('div', { class: 'mol-lado' }, legenda, textoEstado, saibaMais)),
     credito);
 
   function desenharPaineis() {

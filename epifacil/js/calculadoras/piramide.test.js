@@ -105,3 +105,21 @@ test('piramideDeSerie: faixas de 5 anos com a última aberta e totais', () => {
   assert.equal(p.mulheres, 36);
   assert.equal(p.total, 69);
 });
+
+test('tabela de lugares por faixa (mapa de calor): indicadores de cada lugar, sem a linha de total', async () => {
+  const { lerTabelaPorFaixa } = await import('./piramide-calculo.js');
+  const csv = `"Município";"De 0 a 4 anos";"De 5 a 9 anos";"De 10 a 14 anos";"De 15 a 59 anos";"De 60 a 64 anos";"De 80 anos ou mais";"Total"
+"520005 ABADIA DE GOIAS";100;100;100;500;150;50;1000
+"520010 ABADIANIA";-;50;50;300;60;40;500
+"Total";100;150;150;800;210;90;1500`;
+  const lugares = lerTabelaPorFaixa(csv);
+  assert.equal(lugares.length, 2);
+  assert.equal(lugares[0].rotulo, '520005 ABADIA DE GOIAS');
+  assert.equal(lugares[0].indicadores.total, 1000);
+  assert.equal(lugares[0].indicadores.pctJovens, 30);
+  assert.equal(lugares[0].indicadores.pctIdosos, 20);
+  assert.ok(Math.abs(lugares[0].indicadores.indiceEnvelhecimento - 66.667) < 0.01);
+  // "-" é zero
+  assert.equal(lugares[1].indicadores.pctJovens, 20);
+  assert.equal(lugares[1].indicadores.razaoSexos, undefined);
+});

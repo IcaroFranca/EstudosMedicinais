@@ -188,6 +188,7 @@ export const osmolaridade = {
   disciplina: 'Biofísica',
   descricao: 'Calcule a osmolaridade do plasma, a tonicidade e o gap osmolar, com ureia ou BUN, em mg/dL ou mmol/L.',
   icone: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5h5M12 12v5"/>',
+  gruposNaMesmaLinha: true,
   grupos: [
     {
       titulo: 'Bioquímica do sangue',

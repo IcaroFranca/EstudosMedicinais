@@ -4,7 +4,7 @@
   --erro-fundo: color-mix(in srgb, var(--erro) 12%, transparent);
 
   /* Mesma largura e margens do conteúdo da Análise ecológica (main, css/estilo.css) */
-  .assistente { position: relative; max-width: 1760px; margin: 0 auto; padding: 8px 32px 0; }
+  .assistente { position: relative; max-width: var(--largura-conteudo); margin: 0 auto; padding: 8px 32px 0; }
   @media (max-width: 900px) { .assistente { padding: 8px 16px 0; } }
 
   .assistente-barra { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }

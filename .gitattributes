@@ -1,0 +1,2 @@
+# O webR não lê arquivo R com quebra de linha do Windows (CRLF): sempre LF, em qualquer sistema
+*.R text eol=lf

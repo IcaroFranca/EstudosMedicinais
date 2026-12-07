@@ -46,6 +46,7 @@
   --altura-topo: 56px;
   --largura-sidebar: 256px;
   --largura-sidebar-recolhida: 64px;
+  --largura-conteudo: 1440px;     /* 1376px úteis + 32px de respiro de cada lado, como no Financeiro */
   color-scheme: light;
 }
 
@@ -368,7 +369,7 @@ input, textarea, [contenteditable] { caret-color: var(--destaque); }
 .botao-menu svg { width: 18px; height: 18px; }
 
 /* Título da página */
-.cabecalho-pagina { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.cabecalho-pagina { width: 100%; max-width: var(--largura-conteudo); margin: 0 auto; padding: 28px 32px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .cabecalho-pagina h1 { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.025em; }
 .cabecalho-pagina p { margin: 4px 0 0; color: var(--texto-suave); font-size: .93rem; }
 /* Aviso rápido no canto inferior direito (some sozinho) */
@@ -392,8 +393,8 @@ input, textarea, [contenteditable] { caret-color: var(--destaque); }
 .botao.botao-limpar svg { width: 16px; height: 16px; }
 
 /* Conteúdo centralizado na área à direita da sidebar */
-main { padding: 20px 32px 32px; width: 100%; max-width: 1760px; margin: 0 auto; }
-.rodape { width: 100%; padding: 0 32px 32px; max-width: 1760px; margin: 0 auto; color: var(--texto-suave); font-size: 12px; }
+main { padding: 20px 32px 32px; width: 100%; max-width: var(--largura-conteudo); margin: 0 auto; }
+.rodape { width: 100%; padding: 0 32px 32px; max-width: var(--largura-conteudo); margin: 0 auto; color: var(--texto-suave); font-size: 12px; }
 .cartao, #resultados { scroll-margin-top: calc(var(--altura-topo) + 16px); }
 
 /* ---------------------------------------------------------------------------
@@ -712,6 +713,27 @@ select {
 .seletor-segmentado .chip-estilo.so-icone { display: inline-flex; align-items: center; justify-content: center; padding: 6px 11px; }
 .seletor-segmentado .chip-estilo.so-icone svg { width: 16px; height: 16px; }
 .seletor-segmentado .chip-estilo:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+
+/* Dica do site (no lugar da dica nativa do navegador, o atributo title): [data-dica="texto"] num
+   botão só com ícone mostra o texto num cartãozinho logo abaixo, ao passar o mouse ou focar pelo
+   teclado. O nome para leitores de tela continua no aria-label */
+:where([data-dica]) { position: relative; } /* sem peso: quem já é absolute (os botões de canto) continua */
+[data-dica]::after {
+  content: attr(data-dica); position: absolute; top: calc(100% + 7px); left: 0; z-index: 20;
+  width: max-content; max-width: 240px; padding: 5px 9px; border-radius: var(--raio);
+  background: var(--cartao); color: var(--texto); border: 1px solid var(--borda-forte); box-shadow: var(--sombra-flutuante);
+  font-family: var(--fonte); font-size: .78rem; font-weight: 500; line-height: 1.35; letter-spacing: 0; text-align: left; white-space: normal;
+  opacity: 0; transform: translateY(-3px); pointer-events: none;
+  transition: opacity .12s ease-out, transform .12s ease-out;
+}
+[data-dica]:hover::after, [data-dica]:focus-visible::after { opacity: 1; transform: none; transition-delay: .25s; }
+/* Perto da borda direita: a dica cresce para a esquerda */
+[data-dica][data-dica-lado="direita"]::after { left: auto; right: 0; }
+/* Botões no canto de baixo de um quadro que corta o que passa da borda (cartões 3D, mapa): a dica
+   abre para cima e cresce para a esquerda */
+.mol-tela-cheia[data-dica]::after { top: auto; bottom: calc(100% + 7px); left: auto; right: 0; transform: translateY(3px); }
+.mol-tela-cheia[data-dica]:hover::after, .mol-tela-cheia[data-dica]:focus-visible::after { transform: none; }
+@media (prefers-reduced-motion: reduce) { [data-dica]::after { transition: none; } }
 .reescrita-campo { display: flex; flex-direction: column; gap: 4px; }
 .reescrita-instrucao {
   width: 100%; min-height: 60px; max-height: 260px; resize: vertical; overflow-y: auto;
@@ -911,7 +933,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 
 /* Minhas análises em página cheia */
 /* Mesma largura do conteúdo da Análise ecológica (main) */
-.minhas-conteudo { width: 100%; max-width: 1760px; margin: 0 auto; padding: 20px 32px 32px; }
+.minhas-conteudo { width: 100%; max-width: var(--largura-conteudo); margin: 0 auto; padding: 20px 32px 32px; }
 .vista-minhas .conta-nuvem { margin: 0 0 12px; padding: 10px 14px; font-size: 13px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--cartao); }
 .vista-minhas .conta-nuvem svg { width: 16px; height: 16px; }
 .vista-minhas .lista-analises { gap: 0; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio-grande); box-shadow: var(--sombra); overflow: hidden; }
@@ -943,7 +965,7 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 :root[data-vista-tipo="calculadora"] #status-r { display: none; }
 
 .calc-disciplina { margin: 0 0 6px !important; font-family: var(--fonte-mono); font-size: 10.5px !important; letter-spacing: .16em; text-transform: uppercase; color: var(--destaque) !important; }
-.calc-conteudo { width: 100%; max-width: 1760px; margin: 0 auto; padding: 20px 32px 32px; }
+.calc-conteudo { width: 100%; max-width: var(--largura-conteudo); margin: 0 auto; padding: 20px 32px 32px; }
 .calc-formulario h2, .calc-referencias h2 { margin-bottom: 14px; }
 .calc-formulario .grade-campos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 /* Rótulo, campo e erro de cada célula dividem as mesmas linhas da grade: os campos ficam na mesma
@@ -1013,7 +1035,10 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .calc-3d h2 { margin-bottom: 4px; }
 .mol-descricao { margin: 0 0 12px; color: var(--texto-suave); font-size: .9rem; }
 .calc-3d > .mol-seletor { margin-bottom: 14px; }
-.mol-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+/* Padrão dos cartões 3D: o modelo ocupa metade do cartão e a legenda, o estado e o texto vão ao lado
+   (em tela média, embaixo) */
+.mol-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.mol-lado > .mol-saiba-mais { margin-top: 0; }
 .mol-moldura {
   position: relative; aspect-ratio: 4 / 3; border: 1px solid var(--borda); border-radius: var(--raio-grande); overflow: hidden;
   background: var(--superficie);
@@ -1116,9 +1141,12 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-texto p { margin: 0; font-size: .9rem; line-height: 1.6; }
 .mol-credito { margin: 14px 0 0; font-size: .78rem; color: var(--texto-suave); }
 
-@media (max-width: 760px) {
+@media (max-width: 1100px) {
   .mol-corpo { grid-template-columns: 1fr; }
-  .mol-moldura { aspect-ratio: 1 / 1; }
+  .mol-moldura { width: 100%; max-width: 640px; }
+}
+@media (max-width: 760px) {
+  .mol-moldura { aspect-ratio: 1 / 1; max-width: none; }
 }
 
 /* Animações do resultado da calculadora (js/calculadoras/animacao.js) */
@@ -1194,7 +1222,58 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .detalhes-animados { display: flow-root; }
 .calc-origem { margin: -6px 0 14px; padding: 8px 12px; border-radius: var(--raio); background: var(--primaria-clara); font-size: .84rem; color: var(--texto); }
 .calc-origem[hidden] { display: none; }
-.piramide-cabecalho .piramide-levar { margin-top: 10px; width: auto; }
+.piramide-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.piramide-acoes .botao { margin: 0; width: auto; }
+
+/* Popup do mapa de calor do local (js/calculadoras/mapa-local.js) */
+.popup-mapa {
+  width: min(760px, calc(100vw - 32px));
+  /* Faixas de cor: uma cor só, do claro (pouco) ao escuro (muito); no tema escuro, do apagado ao vivo */
+  --calor-0: #dbe6f3; --calor-1: #b0c8e4; --calor-2: #7fa4d0; --calor-3: #4b7bb5; --calor-4: #1f4f8f;
+  --calor-sem-dado: var(--superficie); --calor-borda: var(--cartao);
+}
+:root[data-tema-efetivo="dark"] .popup-mapa {
+  --calor-0: #20385a; --calor-1: #2f558a; --calor-2: #4877b5; --calor-3: #74a0d8; --calor-4: #b4d0f2;
+}
+.mapa-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+.mapa-topo .mapa-voltar { margin: 0; width: auto; flex: none; }
+.mapa-voltar[hidden] { display: none; }
+.mapa-indicadores { align-self: flex-start; }
+.popup-corpo .mapa-dica { min-height: 1.55em; }
+/* Quadro de tamanho fixo: os mapas trocam e o zoom anda dentro dele, sem o popup mudar de altura */
+.mapa-palco {
+  position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: min(56vh, 520px); overflow: hidden;
+  border: 1px solid var(--borda); border-radius: var(--raio-grande); background: var(--superficie);
+}
+.mapa-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mapa-moldura { position: relative; display: flex; min-height: 0; }
+/* Tela cheia: o conteúdo do popup ocupa a tela (ou, sem a API, o popup cobre a janela) e o mapa cresce */
+.popup-mapa .popup-corpo:fullscreen { width: 100vw; height: 100vh; padding: 20px 24px; background: var(--cartao); }
+.popup-mapa.cobrindo { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
+.popup-mapa.cobrindo .popup-corpo { height: 100%; }
+.popup-mapa .popup-corpo:fullscreen .mapa-moldura, .popup-mapa.cobrindo .mapa-moldura { flex: 1; }
+.popup-mapa .popup-corpo:fullscreen .mapa-palco, .popup-mapa.cobrindo .mapa-palco { aspect-ratio: auto; max-height: none; height: auto; }
+.mapa-area {
+  fill: var(--calor-sem-dado); stroke: var(--calor-borda); stroke-width: .7; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+  transition: fill .35s ease;
+}
+.mapa-area.sem-dado { fill: color-mix(in srgb, var(--texto-suave) 22%, var(--superficie)); }
+.calor-0 { fill: var(--calor-0); background: var(--calor-0); }
+.calor-1 { fill: var(--calor-1); background: var(--calor-1); }
+.calor-2 { fill: var(--calor-2); background: var(--calor-2); }
+.calor-3 { fill: var(--calor-3); background: var(--calor-3); }
+.calor-4 { fill: var(--calor-4); background: var(--calor-4); }
+.mapa-area.clicavel { cursor: pointer; }
+.mapa-area.clicavel:hover { stroke: var(--texto); stroke-width: 1.6; }
+.mapa-area.escolhida { stroke: var(--texto); stroke-width: 2.4; }
+.popup-corpo .mapa-aviso { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; }
+.mapa-escala { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 20px; font-size: .8rem; color: var(--texto-suave); }
+.mapa-escala-texto { color: var(--texto); font-weight: 600; }
+.mapa-escala-faixa { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.mapa-amostra { width: 14px; height: 10px; border-radius: 2px; }
+.mapa-amostra.sem-dado { background: color-mix(in srgb, var(--texto-suave) 22%, var(--superficie)); }
+.popup-mapa .mol-credito { margin: 0; min-height: 1.4em; }
+@media (prefers-reduced-motion: reduce) { .mapa-area { transition: none; } }
 
 /* Controle deslizante ligado ao campo (estrutura.js, campos com deslizante) */
 .calc-entrada-deslizante { display: flex; flex-direction: column; gap: 6px; }
@@ -1290,6 +1369,23 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
   .com-deslizantes .calc-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
   .com-deslizantes .calc-grupo-solto { grid-column: 1 / -1; }
 }
+/* gruposNaMesmaLinha (estrutura.js): os grupos ficam numa linha só, cada um com a largura na
+   proporção dos campos que tem (--campos), para todos os campos saírem do mesmo tamanho */
+@media (min-width: 1200px) {
+  .grupos-na-mesma-linha .calc-grupos { display: flex; gap: 14px; align-items: stretch; }
+  .grupos-na-mesma-linha .calc-grupos > * { flex: var(--campos, 1) 1 0; min-width: 0; }
+  .grupos-na-mesma-linha .calc-grupos .grade-campos { grid-template-columns: repeat(var(--campos, 1), minmax(0, 1fr)); }
+  /* O rótulo que quebra em duas linhas num grupo não desce os campos dele: a grade ocupa a altura
+     toda do grupo e a sobra vai para a linha dos rótulos, então as caixas ficam na mesma altura */
+  .grupos-na-mesma-linha .calc-grupo .grade-campos { flex: 1; grid-template-rows: 1fr auto auto; }
+}
+/* gruposEmColunas (estrutura.js): os grupos em --colunas colunas, todos da mesma altura e com as
+   caixas alinhadas (a sobra de altura vai para a linha dos rótulos, como acima) */
+@media (min-width: 1200px) {
+  .grupos-em-colunas .calc-grupos { display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); gap: 0 14px; align-items: stretch; }
+  .grupos-em-colunas .calc-grupo-solto { grid-column: auto; }
+  .grupos-em-colunas .calc-grupo .grade-campos { flex: 1; grid-template-columns: repeat(var(--campos, 1), minmax(0, 1fr)); grid-template-rows: 1fr auto auto; }
+}
 
 /* Seletor de unidade dentro do campo (estrutura.js, campos com unidades) */
 .calc-entrada input:has(+ .calc-unidade-escolha) { padding-right: 76px; }
@@ -1344,4 +1440,6 @@ tr.selecionado td:first-child { box-shadow: inset 2px 0 0 var(--primaria); }
 .mol-moldura:fullscreen .mol-tela-cheia.coracao-pausa, .mol-moldura.cobrindo .mol-tela-cheia.coracao-pausa { right: 96px; }
 .calc-coracao .mol-dica { max-width: calc(100% - 144px); }
 .calc-coracao > .mol-seletor { margin-bottom: 14px; }
-.calc-coracao canvas { display: block; width: 100%; height: 100%; }
+/* cursor: os controles do three.js (OrbitControls) escrevem "cursor: auto" no próprio canvas, o que
+   escondia os cursores do site postos no palco (girar, girando, mover); o canvas herda o do palco */
+.calc-coracao canvas { display: block; width: 100%; height: 100%; cursor: inherit !important; }

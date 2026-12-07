@@ -130,3 +130,30 @@ export function piramideDeSerie(faixas, [homens, mulheres]) {
   const m = grupos.reduce((s, g) => s + g.mulheres, 0);
   return { grupos, homens: h, mulheres: m, total: h + m, ignoradas: [] };
 }
+
+/**
+ * Lê a tabulação "lugar × faixa etária" do TabNet (uma linha por UF ou município, uma coluna por
+ * faixa), para o mapa de calor. Devolve [{ rotulo, indicadores }], com os indicadores demográficos
+ * de cada lugar (sem os que dependem do sexo, que essa tabela não traz).
+ */
+export function lerTabelaPorFaixa(csv) {
+  const linhas = String(csv).replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const faixas = (linhas.shift()?.split(';') ?? []).map((c) => lerFaixa(c.replace(/"/g, '').trim()));
+  if (!faixas.some(Boolean)) throw new Error('O TabNet não devolveu faixas etárias.');
+  const lugares = [];
+  for (const linha of linhas) {
+    const celulas = linha.split(';');
+    const rotulo = celulas[0]?.replace(/"/g, '').trim() ?? '';
+    if (!rotulo || /^total/i.test(rotulo) || celulas.length < faixas.length) continue;
+    const grupos = [];
+    faixas.forEach((faixa, i) => {
+      const pessoas = numero(celulas[i]);
+      if (faixa && i > 0 && Number.isFinite(pessoas)) grupos.push({ ...faixa, homens: pessoas, mulheres: 0 });
+    });
+    const total = grupos.reduce((s, g) => s + g.homens, 0);
+    if (!total) continue;
+    const { razaoSexos, razaoSexosIdosos, ...indicadores } = indicadoresDemograficos({ grupos, homens: total, mulheres: 0, total });
+    lugares.push({ rotulo, indicadores });
+  }
+  return lugares;
+}

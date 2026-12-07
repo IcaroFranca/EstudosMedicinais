@@ -9,7 +9,8 @@ import { carregarFormulario, tabular } from '../tabnet.js';
 import { fmt, levarParaCalculadora } from './estrutura.js';
 import { animarDetalhes } from './animacao.js';
 import { esqueleto, linha, bloco, grupo } from '../esqueleto.js';
-import { lerTabulacao, indicadoresDemograficos, descreverFormato, piramideDeSerie } from './piramide-calculo.js';
+import { abrirMapaDoLocal, malhaDoBrasil, malhaDoEstado, malhaDoArquivo } from './mapa-local.js';
+import { lerTabulacao, lerTabelaPorFaixa, indicadoresDemograficos, descreverFormato, piramideDeSerie } from './piramide-calculo.js';
 
 const DEF = 'ibge/cnv/popsvs2024br.def';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -53,13 +54,17 @@ async function prepararLocais() {
     const m = o.rotulo.match(/^(\d{6})\s+(.+)$/);
     if (!m) continue; // "MUNICIPIO IGNORADO - RO"
     const [nome, uf] = nomes[m[1]] ?? [tituloProprio(m[2]), ''];
-    locais.push({ tipo: 'mun', filtro: filtroMun.nome, valor: o.valor, uf, curto: nome, nome: uf ? `${nome} (${uf})` : nome, rotulo: uf ? `${nome} · ${uf}` : nome, detalhe: 'município' });
+    locais.push({ tipo: 'mun', filtro: filtroMun.nome, valor: o.valor, codigo: m[1], uf, curto: nome, nome: uf ? `${nome} (${uf})` : nome, rotulo: uf ? `${nome} · ${uf}` : nome, detalhe: 'município' });
   }
   const opcao = (lista, rotulo) => lista.find((o) => semAcento(o.rotulo) === semAcento(rotulo))?.valor;
   const campos = {
     linha: opcao(form.linha, 'Faixa Etária 2'),
     coluna: opcao(form.coluna, 'Sexo'),
     incremento: form.incremento[0]?.valor,
+    // Para o mapa de calor: uma linha por UF ou município, uma coluna por faixa etária
+    linhaUF: opcao(form.linha, 'Unidade da Federação'),
+    linhaMun: opcao(form.linha, 'Município'),
+    colunaFaixa: opcao(form.coluna, 'Faixa Etária 2'),
   };
   if (!campos.linha || !campos.coluna || !campos.incremento) throw new Error('A tabela de população do TabNet mudou de formato.');
   // Anos: "pop25.dbf" → 2025, do mais novo para o mais antigo
@@ -77,6 +82,13 @@ const SIGLAS = {
   'Mato Grosso': 'MT', 'Goiás': 'GO', 'Distrito Federal': 'DF',
 };
 const siglaDaUF = (rotulo) => SIGLAS[String(rotulo).replace(/^\d+\s+/, '').trim()];
+// Código do IBGE de cada UF, que é como a malha do mapa identifica os estados
+const CODIGO_UF = {
+  RO: '11', AC: '12', AM: '13', RR: '14', PA: '15', AP: '16', TO: '17', MA: '21', PI: '22', CE: '23', RN: '24', PB: '25',
+  PE: '26', AL: '27', SE: '28', BA: '29', MG: '31', ES: '32', RJ: '33', SP: '35', PR: '41', SC: '42', RS: '43', MS: '50',
+  MT: '51', GO: '52', DF: '53',
+};
+const nomeDaUF = (rotulo) => String(rotulo).replace(/^\d+\s+/, '').trim();
 
 // Países da lista (além do Brasil, os dados vêm de public/dados/piramides/<id>.json)
 const PAISES = [
@@ -322,13 +334,13 @@ function criarPagina(def) {
   const campoMun = el('label', { for: 'piramide-mun', hidden: true }, el('span', { class: 'calc-rotulo-campo' }, 'Município'), selMun);
   const selAno = el('select', { id: 'piramide-ano', disabled: true }, el('option', {}, 'Carregando…'));
   const selComparar = el('select', { id: 'piramide-comparar', disabled: true }, el('option', { value: '' }, 'Nada'));
-  // Só o ícone; o nome da escala fica no aria-label e na dica (title)
+  // Só o ícone; o nome da escala fica no aria-label e na dica do site (data-dica)
   const ICONES_ESCALA = [
     ['% da população', '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'],
     ['Número de pessoas', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'],
   ];
   const chips = ICONES_ESCALA.map(([rotulo, desenho], i) => {
-    const b = el('button', { type: 'button', class: 'chip-estilo so-icone', 'aria-pressed': String(i === 0), 'aria-label': rotulo, title: rotulo });
+    const b = el('button', { type: 'button', class: 'chip-estilo so-icone', 'aria-pressed': String(i === 0), 'aria-label': rotulo, 'data-dica': rotulo });
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${desenho}</svg>`;
     return b;
   });
@@ -406,6 +418,9 @@ function criarPagina(def) {
   let pedido = 0;
   let larguraDesenhada = 0;
 
+  // Item escolhido numa lista (o valor é a posição); a primeira opção, "Todo o país" ou "Todo o estado",
+  // tem valor vazio e não é item nenhum (Number('') daria 0, o primeiro da lista)
+  const daLista = (lista, seletor) => (seletor.value === '' ? undefined : lista[Number(seletor.value)]);
   const doBrasil = (lugar) => lugar.tipo !== 'ext';
   const nacionalDe = (lugar) => (doBrasil(lugar) ? base.locais[0] : dadosPais.nacional);
   const ehNacional = (lugar) => lugar.tipo === 'brasil' || lugar.nacional;
@@ -549,12 +564,14 @@ function criarPagina(def) {
       piramide.ignoradas?.length
         ? el('p', { class: 'calc-detalhe' }, `Fora da pirâmide e do total: ${piramide.ignoradas.map((l) => `${int(l.pessoas)} em "${l.rotulo}"`).join('; ')}.`)
         : null,
-      // Ligação com os indicadores: a população vira o denominador das taxas
-      el('button', {
-        type: 'button', class: 'botao fantasma pequeno piramide-levar',
-        onclick: () => levarParaCalculadora('indicadores', { populacao: piramide.total },
-          `População de ${atual.local.nome} em ${atual.ano} (${int(piramide.total)} habitantes), trazida da pirâmide etária.`),
-      }, 'Usar esta população nos indicadores →'),
+      el('div', { class: 'piramide-acoes' },
+        // Ligação com os indicadores: a população vira o denominador das taxas
+        el('button', {
+          type: 'button', class: 'botao fantasma pequeno',
+          onclick: () => levarParaCalculadora('indicadores', { populacao: piramide.total },
+            `População de ${atual.local.nome} em ${atual.ano} (${int(piramide.total)} habitantes), trazida da pirâmide etária.`),
+        }, 'Usar esta população nos indicadores →'),
+        el('button', { type: 'button', class: 'botao fantasma pequeno', onclick: abrirMapa }, 'Ver no mapa')),
     ].filter(Boolean));
     larguraDesenhada = Math.max(300, Math.round(grafico.clientWidth || 680));
     const anterior = grafico.querySelector('svg');
@@ -573,6 +590,156 @@ function criarPagina(def) {
     const fontes = [...new Set([atual, comparacao].filter(Boolean).map((p) => p.fonte ?? p.local.fonte ?? FONTE_TABNET))];
     fonte.textContent = `${fontes.length > 1 ? 'Fontes' : 'Fonte'}: ${fontes.join(' ')}`;
   }
+
+  // Popup com o mapa de calor do local (mapa-local.js). Daqui sai a "vista": que malha desenhar, onde
+  // ela fica no mapa de fora, o que o clique escolhe e os indicadores de cada área. Clicar numa área
+  // escolhe esse lugar pelas listas do formulário, como se a pessoa tivesse escolhido ali.
+  const mudar = (seletor, valor) => { seletor.value = valor; seletor.dispatchEvent(new Event('change')); };
+  const maisPerto = (anos, ano) => anos.reduce((m, a) => (Math.abs(a - ano) < Math.abs(m - ano) ? a : m), anos[0]);
+  const notaDosAnos = (usados, fonte) => {
+    const anos = [...new Set(usados)].sort();
+    return `Números de ${anos.length > 1 ? `${anos[0]} a ${anos.at(-1)} (o ano mais perto que cada área tem)` : anos[0]}. ${fonte}`;
+  };
+  const FONTE_MALHA_IBGE = 'Malha: IBGE, simplificada.';
+  const FONTE_MALHA_NE = 'Malha: Natural Earth, simplificada.';
+  const calores = new Map(); // "chave|ano" → Promise de { valores, nota }
+  const comCache = (chave, buscar) => {
+    if (!calores.has(chave)) {
+      const promessa = Promise.resolve().then(buscar);
+      promessa.catch(() => calores.delete(chave));
+      calores.set(chave, promessa);
+    }
+    return calores.get(chave);
+  };
+  // Tabulação "lugar × faixa etária" do TabNet num ano
+  const tabelaPorFaixa = (linha, ano, filtros = {}) => tabular(base.form, {
+    linha, coluna: base.campos.colunaFaixa, incremento: base.campos.incremento,
+    arquivos: [base.anos.find((a) => a.ano === ano).arquivo], filtros,
+  }).then(lerTabelaPorFaixa);
+
+  // Estados do Brasil: TabNet até o último ano dele; depois, a projeção do IBGE
+  const calorDasUFs = (ano) => comCache(`br|${ano}`, async () => {
+    const valores = new Map();
+    if (ano > ultimoTabnet()) {
+      for (const [sigla, codigo] of Object.entries(CODIGO_UF)) {
+        const serie = projecaoIBGE?.locais[sigla]?.[ano];
+        if (serie) valores.set(codigo, indicadoresDemograficos(piramideDeSerie(projecaoIBGE.faixas, serie)));
+      }
+      return { valores, nota: `Números de ${ano} (projeção do IBGE). ${FONTE_MALHA_IBGE}` };
+    }
+    for (const l of await tabelaPorFaixa(base.campos.linhaUF, ano)) {
+      const codigo = CODIGO_UF[SIGLAS[l.rotulo.replace(/^[.\s\d]+/, '').trim()]];
+      if (codigo) valores.set(codigo, l.indicadores);
+    }
+    return { valores, nota: `Números de ${ano}, do TabNet. ${FONTE_MALHA_IBGE}` };
+  });
+  // Municípios de um estado: só o TabNet tem (depois do último ano dele, fica esse)
+  const calorDosMunicipios = (uf, ano) => {
+    const usado = Math.min(ano, ultimoTabnet());
+    return comCache(`uf:${uf.valor}|${usado}`, async () => {
+      const valores = new Map();
+      for (const l of await tabelaPorFaixa(base.campos.linhaMun, usado, { [uf.filtro]: [uf.valor] })) {
+        const codigo = l.rotulo.match(/^\d{6}/)?.[0];
+        if (codigo) valores.set(codigo, l.indicadores);
+      }
+      return { valores, nota: `Números de ${usado}, do TabNet${usado !== ano ? ' (o último ano com dados por município)' : ''}. ${FONTE_MALHA_IBGE}` };
+    });
+  };
+  // Estados ou províncias de outro país: já vieram no arquivo dele
+  const calorDoPais = (dados, id, ano) => comCache(`pais:${id}|${ano}`, () => {
+    const valores = new Map();
+    const usados = [];
+    for (const s of dados.subdivisoes) {
+      const a = maisPerto(Object.keys(s.anos).map(Number), ano);
+      usados.push(a);
+      valores.set(s.rotulo, indicadoresDemograficos(piramideDeSerie(s.faixas, s.anos[a])));
+    }
+    return { valores, nota: notaDosAnos(usados, FONTE_MALHA_NE) };
+  });
+  // Mundo: só os países da lista têm números
+  const calorDoMundo = (ano) => comCache(`mundo|${ano}`, async () => {
+    const valores = new Map();
+    const usados = [];
+    await Promise.allSettled(PAISES.filter((p) => p.id !== 'global').map(async (p) => {
+      let lugar;
+      if (p.id === 'brasil') { await garantirBase(); [lugar] = base.locais; } else lugar = (await carregarPais(p)).nacional;
+      const a = maisPerto(anosDe(lugar), ano);
+      valores.set(p.id, indicadoresDemograficos((await piramideDe(lugar, a)).piramide));
+      usados.push(a);
+    }));
+    return { valores, nota: `${notaDosAnos(usados, FONTE_MALHA_NE)} Só os países da lista têm números.` };
+  });
+
+  // Malhas do IBGE com o nome de cada área (a API só manda o código)
+  const NOME_UF = Object.fromEntries(Object.entries(SIGLAS).map(([nome, sigla]) => [CODIGO_UF[sigla], nome]));
+  const comNomes = (features, area) => features.map((f) => ({ ...f, properties: area(String(f.properties.codarea)) }));
+  const malhaBR = () => malhaDoBrasil().then((fs) => comNomes(fs, (c) => ({ codarea: c, nome: NOME_UF[c] })));
+  let nomesDosMunicipios = null;
+  const malhaUF = (codigoUF) => malhaDoEstado(codigoUF).then((fs) => {
+    nomesDosMunicipios ??= new Map(base.locais.filter((l) => l.tipo === 'mun').map((l) => [l.codigo, l.curto]));
+    // O TabNet identifica o município com 6 dígitos; a malha traz 7
+    return comNomes(fs, (c) => ({ codarea: c.slice(0, 6), nome: nomesDosMunicipios.get(c.slice(0, 6)) }));
+  });
+
+  const global = PAISES.find((p) => p.id === 'global');
+  const paraOMundo = { rotulo: '← Mundo', acao: () => escolherPais(global) };
+  function obterVista() {
+    const ano = Number(selAno.value);
+    if (pais.id === 'global') {
+      return {
+        chave: 'mundo', titulo: 'Mundo', dica: 'Clique num país colorido para ver a pirâmide dele.',
+        malha: () => malhaDoArquivo('mundo'),
+        clicavel: (c) => PAISES.some((p) => p.id === c),
+        aoClicar: (c) => escolherPais(PAISES.find((p) => p.id === c)),
+        calor: () => calorDoMundo(ano),
+      };
+    }
+    if (pais.id === 'brasil') {
+      if (local.tipo === 'brasil') {
+        return {
+          chave: 'br', titulo: 'Brasil', dica: 'Clique num estado para ver a pirâmide dele.',
+          malha: malhaBR, dentroDe: { chave: 'mundo', codigo: 'brasil' },
+          clicavel: () => true,
+          aoClicar: (c) => { const i = subdivisoes.findIndex((l) => CODIGO_UF[siglaDaUF(l.rotulo)] === c); if (i >= 0) mudar(selSub, String(i)); },
+          voltar: paraOMundo,
+          calor: () => calorDasUFs(ano),
+        };
+      }
+      const uf = local.tipo === 'uf' ? local : daLista(subdivisoes, selSub);
+      const codigoUF = CODIGO_UF[siglaDaUF(uf.rotulo)];
+      const noMunicipio = local.tipo === 'mun';
+      return {
+        chave: `uf:${codigoUF}`, titulo: noMunicipio ? `${local.curto} (${nomeDaUF(uf.rotulo)})` : nomeDaUF(uf.rotulo),
+        dica: noMunicipio ? 'Clique em outro município para trocar.' : 'Clique num município para ver a pirâmide dele.',
+        malha: () => malhaUF(codigoUF), dentroDe: { chave: 'br', codigo: codigoUF },
+        foco: noMunicipio ? local.codigo : null,
+        clicavel: (c) => municipios.some((l) => l.codigo === c),
+        aoClicar: (c) => { const i = municipios.findIndex((l) => l.codigo === c); if (i >= 0) mudar(selMun, String(i)); },
+        voltar: noMunicipio ? { rotulo: `← ${nomeDaUF(uf.rotulo)}`, acao: () => mudar(selMun, '') } : { rotulo: '← Brasil', acao: () => mudar(selSub, '') },
+        calor: () => calorDosMunicipios(uf, ano),
+      };
+    }
+    const dados = dadosPais;
+    const naSubdivisao = !local.nacional;
+    return {
+      chave: `pais:${pais.id}`, titulo: naSubdivisao ? local.nome : pais.nome,
+      dica: `Clique ${naSubdivisao ? 'em outra área para trocar' : `numa área para ver a pirâmide dela (${dados.tipoSubdivisao ?? 'subdivisão'})`}.`,
+      malha: () => malhaDoArquivo(pais.id), dentroDe: { chave: 'mundo', codigo: pais.id },
+      foco: naSubdivisao ? local.rotulo : null,
+      clicavel: (c) => subdivisoes.some((l) => l.rotulo === c),
+      aoClicar: (c) => { const i = subdivisoes.findIndex((l) => l.rotulo === c); if (i >= 0) mudar(selSub, String(i)); },
+      voltar: naSubdivisao ? { rotulo: `← ${pais.nome}`, acao: () => mudar(selSub, '') } : paraOMundo,
+      calor: () => calorDoPais(dados, pais.id, ano),
+    };
+  }
+  const compacto = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+  const INDICADORES_DO_MAPA = [
+    { id: 'pctIdosos', rotulo: 'Idosos (60 anos ou mais)', icone: '<circle cx="10" cy="4.5" r="2"/><path d="M10 8v6.5l-2.5 6"/><path d="M10 14.5l3 6"/><path d="M10 10.5l4.5 2"/><path d="M17.5 12.5v8"/>', legenda: '% de idosos (60 anos ou mais)', texto: (v) => `${pct(v)}% de idosos`, curto: (v) => `${pct(v)}%` },
+    { id: 'pctJovens', rotulo: 'Menores de 15 anos', icone: '<path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/>', legenda: '% de menores de 15 anos', texto: (v) => `${pct(v)}% de menores de 15 anos`, curto: (v) => `${pct(v)}%` },
+    { id: 'indiceEnvelhecimento', rotulo: 'Índice de envelhecimento', icone: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>', legenda: 'Idosos para cada 100 menores de 15', texto: (v) => `${int(v)} idosos para cada 100 menores de 15`, curto: (v) => int(v) },
+    { id: 'total', rotulo: 'População', icone: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', legenda: 'Habitantes', texto: (v) => `${int(v)} habitantes`, curto: (v) => compacto.format(v) },
+  ];
+  const abrirMapa = () => abrirMapaDoLocal({ obterVista, indicadores: INDICADORES_DO_MAPA });
 
   // Troca os papéis dos dois anos: as barras viram o outro ano, deslizando, e o contorno o de antes
   let alternando = false;
@@ -700,7 +867,7 @@ function criarPagina(def) {
 
   entradaPais.addEventListener('change', () => escolherPais(PAISES.find((p) => p.id === entradaPais.value)));
   selSub.addEventListener('change', () => {
-    const item = subdivisoes[Number(selSub.value)];
+    const item = daLista(subdivisoes, selSub);
     campoMun.hidden = !(item?.tipo === 'uf');
     if (item?.tipo === 'uf') {
       const sigla = siglaDaUF(item.rotulo);
@@ -711,7 +878,7 @@ function criarPagina(def) {
     }
     escolherLocal(item ?? nacionalDe(local));
   });
-  selMun.addEventListener('change', () => escolherLocal(municipios[Number(selMun.value)] ?? subdivisoes[Number(selSub.value)]));
+  selMun.addEventListener('change', () => escolherLocal(daLista(municipios, selMun) ?? daLista(subdivisoes, selSub)));
   selAno.addEventListener('change', () => { preencherComparacao(); atualizar(); });
   selComparar.addEventListener('change', atualizar);
 

@@ -767,6 +767,7 @@ export const circulacao = {
   disciplina: 'Biofísica',
   descricao: 'Mexa no raio do vaso e veja a resistência e o fluxo mudarem pela lei de Poiseuille. Comece pelo modo relativo; o modo com números serve para os exercícios.',
   icone: '<path d="M3 7c4 0 6-2 9-2s5 2 9 2M3 17c4 0 6 2 9 2s5-2 9-2"/><path d="M6 12h10m-3-3 3 3-3 3"/>',
+  gruposNaMesmaLinha: true,
   grupos: [
     {
       campos: [{
@@ -809,13 +810,13 @@ export const circulacao = {
       titulo: 'O trecho',
       mostrarSe: eModo('reynolds'),
       campos: [
+        { id: 'local', rotulo: 'Onde', escolha: [{ id: 'reto', rotulo: 'Trecho reto' }, { id: 'jato', rotulo: 'Bifurcação ou saída de estenose' }] },
         {
           id: 'velocidadeRe', rotulo: 'Velocidade',
           unidades: [{ id: 'ms', rotulo: 'm/s' }, { id: 'cms', rotulo: 'cm/s', de: (x) => x * 100, para: (x) => x / 100 }],
           min: 0.001, max: 10, dica: '0,2', dicaBase: 0.2, deslizante: { log: true },
         },
         { id: 'diametroRe', rotulo: 'Diâmetro', unidade: 'mm', min: 0.005, max: 40, dica: '25', deslizante: { log: true } },
-        { id: 'local', rotulo: 'Onde', escolha: [{ id: 'reto', rotulo: 'Trecho reto' }, { id: 'jato', rotulo: 'Bifurcação ou saída de estenose' }] },
       ],
     },
     {
